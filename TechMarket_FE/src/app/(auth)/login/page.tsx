@@ -88,7 +88,7 @@ export default function LoginPage() {
             <div className="space-y-1">
               <div className="flex justify-between items-center">
                 <label className="text-xs font-semibold text-slate-300">Mật khẩu</label>
-                <a href="#" className="text-[11px] text-cyan-400 hover:underline">Quên mật khẩu?</a>
+                <Link href="/forgot-password" className="text-[11px] text-cyan-400 hover:underline">Quên mật khẩu?</Link>
               </div>
               <div className="relative">
                 <input
