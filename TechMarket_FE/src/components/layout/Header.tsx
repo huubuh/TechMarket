@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Search,
   Bot,
@@ -13,13 +13,42 @@ import {
   X,
   Cpu,
   LogOut,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const { user, isAuthenticated, logout } = useAuthStore();
+  const [themeMode, setThemeMode] = useState<'dark' | 'light' | 'system'>('light');
+  const [showThemeMenu, setShowThemeMenu] = useState(false);
+
+  const { user, isAuthenticated, logout, initAuthFromStorage } = useAuthStore();
+
+  useEffect(() => {
+    initAuthFromStorage();
+  }, [initAuthFromStorage]);
+
+  useEffect(() => {
+    // Sync document class on theme change
+    const root = document.documentElement;
+    if (themeMode === 'dark') {
+      root.classList.add('dark');
+      root.classList.remove('light');
+    } else if (themeMode === 'light') {
+      root.classList.remove('dark');
+      root.classList.add('light');
+    } else {
+      // System preference
+      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+    }
+  }, [themeMode]);
 
   return (
     <header className="sticky top-0 z-50 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 text-white">
@@ -84,6 +113,57 @@ export default function Header() {
               <PlusCircle className="w-4 h-4" />
               <span>Đăng tin</span>
             </Link>
+
+            {/* Theme Selector Dropdown (Dark / Light / System) */}
+            <div className="relative">
+              <button
+                onClick={() => setShowThemeMenu(!showThemeMenu)}
+                className="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition"
+                title="Chế độ giao diện (Dark / Light / System)"
+              >
+                {themeMode === 'dark' && <Moon className="w-4 h-4 text-cyan-400" />}
+                {themeMode === 'light' && <Sun className="w-4 h-4 text-amber-400" />}
+                {themeMode === 'system' && <Monitor className="w-4 h-4 text-slate-300" />}
+              </button>
+
+              {showThemeMenu && (
+                <div className="absolute right-0 mt-2 w-36 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-1 text-xs space-y-0.5 z-50">
+                  <button
+                    onClick={() => {
+                      setThemeMode('dark');
+                      setShowThemeMenu(false);
+                    }}
+                    className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left transition ${
+                      themeMode === 'dark' ? 'bg-cyan-600/30 text-cyan-300 font-bold' : 'text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    <Moon className="w-3.5 h-3.5" /> Dark Mode
+                  </button>
+                  <button
+                    onClick={() => {
+                      setThemeMode('light');
+                      setShowThemeMenu(false);
+                    }}
+                    className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left transition ${
+                      themeMode === 'light' ? 'bg-amber-500/20 text-amber-300 font-bold' : 'text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    <Sun className="w-3.5 h-3.5" /> Light Mode
+                  </button>
+                  <button
+                    onClick={() => {
+                      setThemeMode('system');
+                      setShowThemeMenu(false);
+                    }}
+                    className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left transition ${
+                      themeMode === 'system' ? 'bg-slate-800 text-white font-bold' : 'text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    <Monitor className="w-3.5 h-3.5" /> System
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* User Profile / Auth */}
             {isAuthenticated && user ? (

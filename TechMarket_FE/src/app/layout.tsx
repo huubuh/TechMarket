@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
+import Providers from './providers';
 
 const inter = Inter({ subsets: ['latin', 'vietnamese'] });
 
@@ -26,11 +27,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={`${inter.className} h-full antialiased dark`}>
-      <body className="bg-slate-950 text-slate-100 min-h-full flex flex-col selection:bg-cyan-500 selection:text-white">
-        <Header />
-        <main className="flex-1">{children}</main>
-        <Footer />
+    <html lang="vi" className={`${inter.className} h-full antialiased light`}>
+      <body className="bg-slate-50 text-slate-900 min-h-full flex flex-col selection:bg-cyan-500 selection:text-white transition-colors duration-200">
+        <Providers>
+          <Header />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </Providers>
       </body>
     </html>
   );

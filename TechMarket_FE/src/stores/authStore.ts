@@ -9,19 +9,52 @@ interface AuthState {
   setAuth: (response: AuthResponse) => void;
   logout: () => void;
   updateUser: (user: Partial<User>) => void;
+  initAuthFromStorage: () => void;
 }
 
+const getInitialAuthState = () => {
+  if (typeof window === 'undefined') {
+    return { user: null, accessToken: null, refreshToken: null, isAuthenticated: false };
+  }
+  try {
+    const token = localStorage.getItem('accessToken');
+    const refresh = localStorage.getItem('refreshToken');
+    const userStr = localStorage.getItem('user');
+
+    if (token && userStr) {
+      const userObj = JSON.parse(userStr);
+      return {
+        accessToken: token,
+        refreshToken: refresh,
+        user: userObj,
+        isAuthenticated: true,
+      };
+    }
+  } catch (e) {
+    console.error('Failed to load auth state from localStorage:', e);
+  }
+  return { user: null, accessToken: null, refreshToken: null, isAuthenticated: false };
+};
+
 export const useAuthStore = create<AuthState>((set) => ({
-  user: null,
-  accessToken: typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null,
-  refreshToken: typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null,
-  isAuthenticated: false,
+  ...getInitialAuthState(),
+
+  initAuthFromStorage: () => {
+    set(getInitialAuthState());
+  },
 
   setAuth: (response: AuthResponse) => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('accessToken', response.accessToken);
       localStorage.setItem('refreshToken', response.refreshToken);
       localStorage.setItem('user', JSON.stringify(response.user));
+
+      // Broadcast to all open tabs that user has been verified & logged in!
+      try {
+        const channel = new BroadcastChannel('techmarket_auth_channel');
+        channel.postMessage({ type: 'AUTH_VERIFIED', response });
+        channel.close();
+      } catch (e) {}
     }
     set({
       user: response.user,
@@ -46,7 +79,11 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   updateUser: (updatedUser) =>
-    set((state) => ({
-      user: state.user ? { ...state.user, ...updatedUser } : null,
-    })),
+    set((state) => {
+      const newUser = state.user ? { ...state.user, ...updatedUser } : null;
+      if (typeof window !== 'undefined' && newUser) {
+        localStorage.setItem('user', JSON.stringify(newUser));
+      }
+      return { user: newUser };
+    }),
 }));
