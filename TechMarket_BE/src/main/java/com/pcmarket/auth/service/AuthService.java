@@ -11,6 +11,7 @@ import com.pcmarket.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -18,8 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
-import java.util.concurrent.TimeUnit;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -37,7 +38,7 @@ public class AuthService {
     private final SecureRandom random = new SecureRandom();
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public String register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new DuplicateResourceException("Email đã được sử dụng: " + request.getEmail());
         }
@@ -52,19 +53,25 @@ public class AuthService {
                 .isVerified(false)
                 .build();
 
-        user = userRepository.save(user);
+        userRepository.save(user);
 
-        // Send Email Verification OTP in background
+        // Send Email Verification OTP
         sendVerifyOtp(user.getEmail());
 
-        String accessToken = tokenProvider.generateAccessToken(
-                user.getId(), user.getEmail(), user.getRole().name());
-        String refreshToken = tokenProvider.generateRefreshToken(user.getId());
-
-        return buildAuthResponse(user, accessToken, refreshToken);
+        return user.getEmail();
     }
 
     public AuthResponse login(LoginRequest request) {
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản với email: " + request.getEmail()));
+
+        // STRICT REQUIREMENT: Check if email is verified
+        if (!Boolean.TRUE.equals(user.getIsVerified())) {
+            // Re-send verification OTP
+            sendVerifyOtp(user.getEmail());
+            throw new DisabledException("Tài khoản chưa xác thực Email. Chúng tôi đã gửi lại mã OTP đến " + user.getEmail());
+        }
+
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
         );
@@ -73,9 +80,6 @@ public class AuthService {
 
         String accessToken = tokenProvider.generateAccessToken(authentication);
         String refreshToken = tokenProvider.generateRefreshToken(userDetails.getId());
-
-        User user = userRepository.findById(userDetails.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userDetails.getId()));
 
         return buildAuthResponse(user, accessToken, refreshToken);
     }
@@ -103,25 +107,31 @@ public class AuthService {
         emailService.sendOtpEmail(
                 email,
                 otp,
-                "TechMarket.AI - Mã OTP xác thực email tài khoản",
-                "Xác thực Email tài khoản",
-                "Vui lòng sử dụng mã OTP bên dưới để xác thực email tài khoản TechMarket.AI của bạn:"
+                "TechMarket.AI - Mã OTP xác thực tài khoản",
+                "Xác thực Email tài khoản TechMarket.AI",
+                "Chào bạn, vui lòng nhập mã OTP 6 chữ số dưới đây để kích hoạt tài khoản:"
         );
     }
 
     @Transactional
-    public void verifyEmail(VerifyEmailRequest request) {
+    public AuthResponse verifyEmail(VerifyEmailRequest request) {
         String cachedOtp = (String) redisTemplate.opsForValue().get(OTP_PREFIX_VERIFY + request.getEmail());
         if (cachedOtp == null || !cachedOtp.equals(request.getOtpCode())) {
-            throw new IllegalArgumentException("Mã OTP không hợp lệ hoặc đã hết hạn");
+            throw new IllegalArgumentException("Mã OTP xác thực không đúng hoặc đã hết hạn");
         }
 
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", request.getEmail()));
 
         user.setIsVerified(true);
-        userRepository.save(user);
+        user = userRepository.save(user);
         redisTemplate.delete(OTP_PREFIX_VERIFY + request.getEmail());
+
+        // Upon successful OTP verification, generate tokens and log in user!
+        String accessToken = tokenProvider.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name());
+        String refreshToken = tokenProvider.generateRefreshToken(user.getId());
+
+        return buildAuthResponse(user, accessToken, refreshToken);
     }
 
     public void forgotPassword(ForgotPasswordRequest request) {
@@ -144,7 +154,7 @@ public class AuthService {
     public void resetPassword(ResetPasswordRequest request) {
         String cachedOtp = (String) redisTemplate.opsForValue().get(OTP_PREFIX_FORGOT + request.getEmail());
         if (cachedOtp == null || !cachedOtp.equals(request.getOtpCode())) {
-            throw new IllegalArgumentException("Mã OTP khôi phục mật khẩu không hợp lệ hoặc đã hết hạn");
+            throw new IllegalArgumentException("Mã OTP khôi phục mật khẩu không đúng hoặc đã hết hạn");
         }
 
         User user = userRepository.findByEmail(request.getEmail())
