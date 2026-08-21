@@ -5,12 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Cpu, Mail, Lock, User as UserIcon, Phone, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
-import { useAuthStore } from '@/stores/authStore';
-import { AuthResponse } from '@/types/auth';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const setAuth = useAuthStore((state) => state.setAuth);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -25,14 +22,14 @@ export default function RegisterPage() {
     setError(null);
 
     try {
-      const res = await fetchApi<AuthResponse>('/auth/register', {
+      const res = await fetchApi<string>('/auth/register', {
         method: 'POST',
         body: JSON.stringify({ fullName, email, password, phone }),
       });
 
-      if (res.success && res.data) {
-        setAuth(res.data);
-        router.push('/');
+      if (res.success) {
+        // Redirect to OTP verification page with email parameter
+        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
       }
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -139,11 +136,11 @@ export default function RegisterPage() {
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang tạo tài khoản...</span>
+                  <span>Đang gửi mã OTP...</span>
                 </>
               ) : (
                 <>
-                  <span>Tạo tài khoản</span>
+                  <span>Tạo tài khoản & Nhận OTP</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

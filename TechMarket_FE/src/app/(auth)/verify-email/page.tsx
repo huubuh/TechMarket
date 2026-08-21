@@ -1,0 +1,229 @@
+'use client';
+
+import { useState, useEffect, useRef, Suspense } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Cpu, ShieldCheck, ArrowRight, AlertCircle, Loader2, RefreshCw, Mail } from 'lucide-react';
+import { fetchApi } from '@/lib/api';
+import { useAuthStore } from '@/stores/authStore';
+import { AuthResponse } from '@/types/auth';
+
+function VerifyEmailContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const emailParam = searchParams.get('email') || '';
+
+  const setAuth = useAuthStore((state) => state.setAuth);
+
+  const [email] = useState(emailParam);
+  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [timer, setTimer] = useState(600); // 10 minutes
+
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  useEffect(() => {
+    const countdown = setInterval(() => {
+      setTimer((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(countdown);
+  }, []);
+
+  const handleChange = (index: number, value: string) => {
+    if (isNaN(Number(value))) return;
+    const newOtp = [...otp];
+    newOtp[index] = value.substring(value.length - 1);
+    setOtp(newOtp);
+
+    // Auto advance to next input
+    if (value && index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleVerify = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const otpCode = otp.join('');
+    if (otpCode.length !== 6) {
+      setError('Vui lòng nhập đủ 6 chữ số mã OTP.');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetchApi<AuthResponse>('/auth/verify-email', {
+        method: 'POST',
+        body: JSON.stringify({ email, otpCode }),
+      });
+
+      if (res.success && res.data) {
+        setSuccessMsg('Xác thực thành công! Đang đăng nhập...');
+        setAuth(res.data);
+        setTimeout(() => {
+          router.push('/');
+        }, 1500);
+      }
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('Mã OTP không hợp lệ hoặc đã hết hạn.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (resending || timer > 540) return; // Allow resend every 60s
+    setResending(true);
+    setError(null);
+    setSuccessMsg(null);
+
+    try {
+      const res = await fetchApi<void>('/auth/resend-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+
+      if (res.success) {
+        setSuccessMsg('Đã gửi lại mã OTP mới đến Gmail của bạn.');
+        setTimer(600);
+      }
+    } catch {
+      setError('Gửi lại mã OTP thất bại.');
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  };
+
+  return (
+    <div className="w-full max-w-md space-y-6">
+      {/* Header */}
+      <div className="text-center space-y-2">
+        <Link href="/" className="inline-flex items-center gap-2 font-bold text-2xl tracking-wide text-white">
+          <div className="p-2 rounded-xl bg-cyan-600 text-white shadow-lg shadow-cyan-600/30">
+            <Cpu className="w-6 h-6" />
+          </div>
+          <span>
+            TechMarket<span className="text-cyan-400">.AI</span>
+          </span>
+        </Link>
+        <h1 className="text-xl font-bold text-white pt-2 flex items-center justify-center gap-2">
+          <ShieldCheck className="w-6 h-6 text-emerald-400" />
+          <span>Xác thực Email tài khoản</span>
+        </h1>
+        <p className="text-xs text-slate-400">
+          Mã OTP 6 chữ số đã được gửi tới Gmail <strong className="text-cyan-400">{email}</strong>
+        </p>
+      </div>
+
+      {/* Card Form */}
+      <div className="p-6 sm:p-8 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl space-y-6">
+        {error && (
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2 text-rose-300 text-xs">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {successMsg && (
+          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-emerald-300 text-xs">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleVerify} className="space-y-6">
+          <div className="flex justify-between items-center gap-2">
+            {otp.map((digit, index) => (
+              <input
+                key={index}
+                ref={(el) => {
+                  inputRefs.current[index] = el;
+                }}
+                type="text"
+                inputMode="numeric"
+                maxLength={1}
+                value={digit}
+                onChange={(e) => handleChange(index, e.target.value)}
+                onKeyDown={(e) => handleKeyDown(index, e)}
+                className="w-11 h-13 sm:w-12 sm:h-14 bg-slate-800 border-2 border-slate-700 focus:border-cyan-400 rounded-xl text-center font-black text-xl text-cyan-300 focus:outline-none transition shadow-inner"
+              />
+            ))}
+          </div>
+
+          <div className="flex justify-between items-center text-xs text-slate-400">
+            <span>Hiệu lực OTP: <strong className="text-cyan-400">{formatTime(timer)}</strong></span>
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={resending || timer > 540}
+              className="text-cyan-400 hover:underline flex items-center gap-1 font-semibold disabled:opacity-40"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Gửi lại mã
+            </button>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading || otp.join('').length !== 6}
+            className="w-full py-3.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-cyan-600/30 flex items-center justify-center gap-2 transition disabled:opacity-50"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Đang xác thực...</span>
+              </>
+            ) : (
+              <>
+                <span>Kích hoạt tài khoản</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </button>
+        </form>
+
+        <div className="pt-4 border-t border-slate-800 text-center text-xs text-slate-500">
+          Chưa nhận được email? Kiểm tra thư mục Spams/Hộp thư rác hoặc{' '}
+          <Link href="/register" className="text-cyan-400 hover:underline font-semibold">
+            Đăng ký lại
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function VerifyEmailPage() {
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <Suspense
+        fallback={
+          <div className="text-xs text-slate-400 flex items-center gap-2">
+            <Loader2 className="w-4 h-4 text-cyan-400 animate-spin" /> Đang tải trang xác thực OTP...
+          </div>
+        }
+      >
+        <VerifyEmailContent />
+      </Suspense>
+    </div>
+  );
+}

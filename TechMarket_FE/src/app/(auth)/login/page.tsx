@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Cpu, Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
+import { Cpu, Mail, Lock, ArrowRight, AlertCircle, Loader2, ShieldAlert } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import { AuthResponse } from '@/types/auth';
@@ -16,11 +16,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isUnverified, setIsUnverified] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setIsUnverified(false);
 
     try {
       const res = await fetchApi<AuthResponse>('/auth/login', {
@@ -35,6 +37,9 @@ export default function LoginPage() {
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
+        if (err.message.toLowerCase().includes('chưa xác thực') || err.message.toLowerCase().includes('otp')) {
+          setIsUnverified(true);
+        }
       } else {
         setError('Đã có lỗi xảy ra. Vui lòng thử lại.');
       }
@@ -63,9 +68,19 @@ export default function LoginPage() {
         {/* Card Form */}
         <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl space-y-5">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2 text-rose-300 text-xs">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-2 text-rose-300 text-xs">
+              <div className="flex items-center gap-2 font-semibold">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              {isUnverified && (
+                <Link
+                  href={`/verify-email?email=${encodeURIComponent(email)}`}
+                  className="block text-center w-full py-2 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg transition"
+                >
+                  Nhập mã OTP để xác thực ngay &rarr;
+                </Link>
+              )}
             </div>
           )}
 
@@ -88,7 +103,9 @@ export default function LoginPage() {
             <div className="space-y-1">
               <div className="flex justify-between items-center">
                 <label className="text-xs font-semibold text-slate-300">Mật khẩu</label>
-                <Link href="/forgot-password" className="text-[11px] text-cyan-400 hover:underline">Quên mật khẩu?</Link>
+                <Link href="/forgot-password" className="text-[11px] text-cyan-400 hover:underline">
+                  Quên mật khẩu?
+                </Link>
               </div>
               <div className="relative">
                 <input
