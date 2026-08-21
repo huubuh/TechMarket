@@ -1,8 +1,6 @@
 package com.pcmarket.auth.controller;
 
-import com.pcmarket.auth.dto.AuthResponse;
-import com.pcmarket.auth.dto.LoginRequest;
-import com.pcmarket.auth.dto.RegisterRequest;
+import com.pcmarket.auth.dto.*;
 import com.pcmarket.auth.service.AuthService;
 import com.pcmarket.common.dto.ApiResponse;
 import jakarta.validation.Valid;
@@ -24,7 +22,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
         AuthResponse response = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Đăng ký thành công", response));
+                .body(ApiResponse.success("Đăng ký thành công. Mã OTP xác thực email đã được gửi đến email của bạn.", response));
     }
 
     @PostMapping("/login")
@@ -38,5 +36,23 @@ public class AuthController {
         String refreshToken = request.get("refreshToken");
         AuthResponse response = authService.refreshToken(refreshToken);
         return ResponseEntity.ok(ApiResponse.success("Token đã được làm mới", response));
+    }
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<ApiResponse<Void>> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        authService.verifyEmail(request);
+        return ResponseEntity.ok(ApiResponse.success("Xác thực email tài khoản thành công", null));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.forgotPassword(request);
+        return ResponseEntity.ok(ApiResponse.success("Mã OTP khôi phục mật khẩu đã được gửi đến email của bạn", null));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.success("Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.", null));
     }
 }
