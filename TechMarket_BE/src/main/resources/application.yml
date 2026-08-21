@@ -1,0 +1,106 @@
+# =======================================
+# PC MARKET - Application Configuration
+# =======================================
+
+spring:
+  application:
+    name: pcmarket-backend
+
+  # ===== PostgreSQL =====
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:pcmarket}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+    open-in-view: false
+
+  # ===== Flyway =====
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  # ===== MongoDB =====
+  data:
+    mongodb:
+      uri: mongodb://${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DB:pcmarket}
+      auto-index-creation: true
+
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 6000
+
+  # ===== Security / OAuth2 =====
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:dummy-google-client-id.apps.googleusercontent.com}
+            client-secret: ${GOOGLE_CLIENT_SECRET:dummy-google-client-secret}
+            scope: email, profile
+
+  # ===== File Upload =====
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+
+  # ===== Virtual Threads (Java 21) =====
+  threads:
+    virtual:
+      enabled: true
+
+# ===== Server =====
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /api
+
+# ===== JWT =====
+app:
+  jwt:
+    secret: ${JWT_SECRET:pcmarket-super-secret-key-that-is-at-least-256-bits-long-for-hs256}
+    access-token-expiration: 86400000    # 24 hours
+    refresh-token-expiration: 604800000  # 7 days
+
+  # ===== Cloudinary =====
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:demo}
+    api-key: ${CLOUDINARY_API_KEY:demo}
+    api-secret: ${CLOUDINARY_API_SECRET:demo}
+
+  # ===== CORS =====
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
+
+# ===== AI / Gemini =====
+langchain4j:
+  google-ai-gemini:
+    chat-model:
+      api-key: ${GEMINI_API_KEY:demo-key}
+      model-name: gemini-2.0-flash
+      temperature: 0.7
+      max-output-tokens: 4096
+
+# ===== Swagger =====
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
