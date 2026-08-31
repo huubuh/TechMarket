@@ -6,6 +6,8 @@ import com.pcmarket.admin.dto.UserAdminDto;
 import com.pcmarket.admin.service.AdminService;
 import com.pcmarket.common.dto.ApiResponse;
 import com.pcmarket.common.dto.PagedResponse;
+import com.pcmarket.report.dto.ReportResponseDto;
+import com.pcmarket.seller.dto.SellerRequestResponseDto;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -16,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -76,5 +79,69 @@ public class AdminController {
     public ResponseEntity<ApiResponse<Void>> deleteListing(@PathVariable UUID id) {
         adminService.deleteListing(id);
         return ResponseEntity.ok(ApiResponse.success("Xóa tin đăng thành công", null));
+    }
+
+    // --- SELLER APPLICATION APPROVAL ENDPOINTS ---
+    @GetMapping("/seller-requests")
+    public ResponseEntity<ApiResponse<PagedResponse<SellerRequestResponseDto>>> getSellerRequests(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        Page<SellerRequestResponseDto> reqPage = adminService.getSellerRequests(pageable);
+
+        PagedResponse<SellerRequestResponseDto> response = PagedResponse.<SellerRequestResponseDto>builder()
+                .content(reqPage.getContent())
+                .page(reqPage.getNumber())
+                .size(reqPage.getSize())
+                .totalElements(reqPage.getTotalElements())
+                .totalPages(reqPage.getTotalPages())
+                .last(reqPage.isLast())
+                .build();
+
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PutMapping("/seller-requests/{id}/approve")
+    public ResponseEntity<ApiResponse<SellerRequestResponseDto>> approveSellerRequest(@PathVariable UUID id) {
+        SellerRequestResponseDto dto = adminService.approveSellerRequest(id);
+        return ResponseEntity.ok(ApiResponse.success("Phê duyệt nâng cấp Seller thành công!", dto));
+    }
+
+    @PutMapping("/seller-requests/{id}/reject")
+    public ResponseEntity<ApiResponse<SellerRequestResponseDto>> rejectSellerRequest(
+            @PathVariable UUID id,
+            @RequestBody(required = false) Map<String, String> body) {
+        String reason = body != null ? body.getOrDefault("reason", "Thông tin đăng ký chưa đạt yêu cầu") : "Chưa đạt yêu cầu";
+        SellerRequestResponseDto dto = adminService.rejectSellerRequest(id, reason);
+        return ResponseEntity.ok(ApiResponse.success("Từ chối đơn đăng ký Seller", dto));
+    }
+
+    // --- REPORT MODERATION ENDPOINTS ---
+    @GetMapping("/reports")
+    public ResponseEntity<ApiResponse<PagedResponse<ReportResponseDto>>> getReports(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        Page<ReportResponseDto> reportPage = adminService.getReports(pageable);
+
+        PagedResponse<ReportResponseDto> response = PagedResponse.<ReportResponseDto>builder()
+                .content(reportPage.getContent())
+                .page(reportPage.getNumber())
+                .size(reportPage.getSize())
+                .totalElements(reportPage.getTotalElements())
+                .totalPages(reportPage.getTotalPages())
+                .last(reportPage.isLast())
+                .build();
+
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PutMapping("/reports/{id}/resolve")
+    public ResponseEntity<ApiResponse<ReportResponseDto>> resolveReport(
+            @PathVariable UUID id,
+            @RequestBody Map<String, String> body) {
+        String status = body.getOrDefault("status", "RESOLVED");
+        ReportResponseDto dto = adminService.resolveReport(id, status);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái báo cáo thành công", dto));
     }
 }
