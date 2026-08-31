@@ -5,6 +5,7 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -40,13 +41,44 @@ public class User {
     @Builder.Default
     private Role role = Role.USER;
 
+    // Location & Address Hierarchy
+    private String city;
+    private String district;
+    private String ward;
     private String address;
 
     private Double latitude;
-
     private Double longitude;
 
-    private String city;
+    // Identity Verification (CCCD)
+    @Column(name = "identity_number")
+    private String identityNumber;
+
+    @Column(name = "identity_issue_date")
+    private LocalDate identityIssueDate;
+
+    @Column(name = "identity_issue_place")
+    private String identityIssuePlace;
+
+    // Demographics & Bio
+    @Enumerated(EnumType.STRING)
+    private Gender gender;
+
+    @Column(name = "date_of_birth")
+    private LocalDate dateOfBirth;
+
+    @Column(columnDefinition = "TEXT")
+    private String bio;
+
+    // Bank Payout Account
+    @Column(name = "bank_name")
+    private String bankName;
+
+    @Column(name = "bank_account_number")
+    private String bankAccountNumber;
+
+    @Column(name = "bank_account_name")
+    private String bankAccountName;
 
     @Column(name = "is_verified")
     @Builder.Default
@@ -73,5 +105,9 @@ public class User {
 
     public enum AuthProvider {
         LOCAL, GOOGLE
+    }
+
+    public enum Gender {
+        MALE, FEMALE, OTHER
     }
 }

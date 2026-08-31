@@ -34,6 +34,8 @@ public class UserService {
                 .fullName(user.getFullName())
                 .avatarUrl(user.getAvatarUrl())
                 .city(user.getCity())
+                .district(user.getDistrict())
+                .bio(user.getBio())
                 .isVerified(user.getIsVerified())
                 .createdAt(user.getCreatedAt())
                 .build();
@@ -45,11 +47,32 @@ public class UserService {
 
         if (request.getFullName() != null) user.setFullName(request.getFullName());
         if (request.getPhone() != null) user.setPhone(request.getPhone());
+        if (request.getCity() != null) user.setCity(request.getCity());
+        if (request.getDistrict() != null) user.setDistrict(request.getDistrict());
+        if (request.getWard() != null) user.setWard(request.getWard());
         if (request.getAddress() != null) user.setAddress(request.getAddress());
         if (request.getLatitude() != null) user.setLatitude(request.getLatitude());
         if (request.getLongitude() != null) user.setLongitude(request.getLongitude());
-        if (request.getCity() != null) user.setCity(request.getCity());
         if (request.getAvatarUrl() != null) user.setAvatarUrl(request.getAvatarUrl());
+
+        // Identity verification (CCCD)
+        if (request.getIdentityNumber() != null) user.setIdentityNumber(request.getIdentityNumber());
+        if (request.getIdentityIssueDate() != null) user.setIdentityIssueDate(request.getIdentityIssueDate());
+        if (request.getIdentityIssuePlace() != null) user.setIdentityIssuePlace(request.getIdentityIssuePlace());
+
+        // Demographics & Bio
+        if (request.getGender() != null) {
+            try {
+                user.setGender(User.Gender.valueOf(request.getGender().toUpperCase()));
+            } catch (Exception ignored) {}
+        }
+        if (request.getDateOfBirth() != null) user.setDateOfBirth(request.getDateOfBirth());
+        if (request.getBio() != null) user.setBio(request.getBio());
+
+        // Bank Account
+        if (request.getBankName() != null) user.setBankName(request.getBankName());
+        if (request.getBankAccountNumber() != null) user.setBankAccountNumber(request.getBankAccountNumber());
+        if (request.getBankAccountName() != null) user.setBankAccountName(request.getBankAccountName());
 
         user = userRepository.save(user);
         return toProfileDto(user);
@@ -80,10 +103,28 @@ public class UserService {
                 .avatarUrl(user.getAvatarUrl())
                 .phone(user.getPhone())
                 .role(user.getRole().name())
+                .city(user.getCity())
+                .district(user.getDistrict())
+                .ward(user.getWard())
                 .address(user.getAddress())
                 .latitude(user.getLatitude())
                 .longitude(user.getLongitude())
-                .city(user.getCity())
+
+                // Identity (CCCD)
+                .identityNumber(user.getIdentityNumber())
+                .identityIssueDate(user.getIdentityIssueDate())
+                .identityIssuePlace(user.getIdentityIssuePlace())
+
+                // Demographics & Bio
+                .gender(user.getGender() != null ? user.getGender().name() : null)
+                .dateOfBirth(user.getDateOfBirth())
+                .bio(user.getBio())
+
+                // Bank Account
+                .bankName(user.getBankName())
+                .bankAccountNumber(user.getBankAccountNumber())
+                .bankAccountName(user.getBankAccountName())
+
                 .isVerified(user.getIsVerified())
                 .createdAt(user.getCreatedAt())
                 .build();

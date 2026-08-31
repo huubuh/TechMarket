@@ -2,6 +2,7 @@ package com.pcmarket.user.dto;
 
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import java.time.LocalDate;
 
 @Data
 public class UpdateProfileRequest {
@@ -10,9 +11,26 @@ public class UpdateProfileRequest {
     private String fullName;
 
     private String phone;
+    private String city;
+    private String district;
+    private String ward;
     private String address;
     private Double latitude;
     private Double longitude;
-    private String city;
     private String avatarUrl;
+
+    // Identity Verification (CCCD)
+    private String identityNumber;
+    private LocalDate identityIssueDate;
+    private String identityIssuePlace;
+
+    // Demographics & Bio
+    private String gender;
+    private LocalDate dateOfBirth;
+    private String bio;
+
+    // Bank Account
+    private String bankName;
+    private String bankAccountNumber;
+    private String bankAccountName;
 }
