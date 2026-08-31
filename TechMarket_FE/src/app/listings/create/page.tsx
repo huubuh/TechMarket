@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Cpu, PlusCircle, ArrowLeft, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Cpu, PlusCircle, ArrowLeft, Loader2, CheckCircle2, AlertCircle, Sparkles, Store } from 'lucide-react';
 import ImageUpload from '@/components/common/ImageUpload';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -25,7 +25,7 @@ interface CategoryOption {
 
 export default function CreateListingPage() {
   const router = useRouter();
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const { user, isAuthenticated } = useAuthStore();
 
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | ''>('');
@@ -79,7 +79,7 @@ export default function CreateListingPage() {
     setSelectedCategoryId(catId);
     const cat = availableCategories.find((c) => c.id === catId);
     setSelectedCategory(cat || null);
-    setSpecifications({}); // Reset specs when category changes
+    setSpecifications({});
   };
 
   const handleSpecChange = (key: string, value: any) => {
@@ -141,208 +141,242 @@ export default function CreateListingPage() {
     }
   };
 
-  return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <div className="flex items-center gap-2 mb-6">
-        <Link href="/" className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition">
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <PlusCircle className="w-6 h-6 text-cyan-400" />
-          <span>Đăng tin Mua / Bán Linh kiện</span>
-        </h1>
+  if (user?.role === 'USER') {
+    return (
+      <div className="min-h-screen bg-slate-50 py-12 px-4 flex items-center justify-center">
+        <div className="max-w-md w-full p-8 rounded-3xl bg-white border border-slate-200 shadow-xl text-center space-y-4">
+          <Store className="w-12 h-12 text-amber-500 mx-auto" />
+          <h2 className="text-xl font-bold text-slate-900">Yêu cầu Nâng cấp Quyền Seller</h2>
+          <p className="text-xs text-slate-500">
+            Để đảm bảo chất lượng sàn thương mại và phòng chống lừa đảo, chỉ tài khoản Seller được xác minh mới được phép đăng tin bán linh kiện PC.
+          </p>
+          <Link
+            href="/seller/register"
+            className="inline-flex items-center justify-center gap-2 w-full py-3 bg-amber-500 hover:bg-amber-400 text-white font-bold text-sm rounded-xl shadow-lg shadow-amber-500/20 transition"
+          >
+            <span>Đăng ký Bán hàng ngay</span>
+          </Link>
+        </div>
       </div>
+    );
+  }
 
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6 shadow-xl">
-        {error && (
-          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-3 text-rose-300 text-sm">
-            <AlertCircle className="w-5 h-5 shrink-0" />
-            <span>{error}</span>
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex items-center justify-between">
+          <Link
+            href="/"
+            className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-cyan-600 transition"
+          >
+            <ArrowLeft className="w-4 h-4" /> Quay lại Trang chủ
+          </Link>
+        </div>
+
+        <div className="text-center space-y-2">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-600 to-blue-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-cyan-600/20">
+            <PlusCircle className="w-7 h-7" />
           </div>
-        )}
+          <h1 className="text-2xl font-black text-slate-900">Đăng tin Bán linh kiện PC & Gear</h1>
+          <p className="text-xs text-slate-500 max-w-lg mx-auto">
+            Đăng bán sản phẩm chất lượng tới hàng ngàn người mua tiềm năng trên sàn giao dịch TechMarket.AI
+          </p>
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Category Select */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-              1. Chọn danh mục linh kiện <span className="text-cyan-400">*</span>
-            </label>
-            {fetchingCategories ? (
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <Loader2 className="w-4 h-4 animate-spin" /> Đang tải danh mục...
-              </div>
-            ) : (
-              <select
-                required
-                value={selectedCategoryId}
-                onChange={(e) => handleCategoryChange(Number(e.target.value))}
-                className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-cyan-500 transition"
-              >
-                <option value="">-- Chọn loại linh kiện --</option>
-                {availableCategories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          {/* Listing Type & Condition */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Nhu cầu</label>
-              <select
-                value={listingType}
-                onChange={(e) => setListingType(e.target.value)}
-                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none"
-              >
-                <option value="SELL">Cần bán (Thanh lý)</option>
-                <option value="BUY">Cần mua (Tìm mua)</option>
-                <option value="TRADE">Trao đổi (Đổi đồ)</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Tình trạng</label>
-              <select
-                value={itemCondition}
-                onChange={(e) => setItemCondition(e.target.value)}
-                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none"
-              >
-                <option value="NEW">Mới 100% (Fullbox)</option>
-                <option value="LIKE_NEW">Như mới (99%)</option>
-                <option value="GOOD">Tốt (90-95%)</option>
-                <option value="FAIR">Khá (Đã qua sử dụng)</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Khu vực</label>
-              <select
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none"
-              >
-                <option value="Hà Nội">Hà Nội</option>
-                <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh</option>
-                <option value="Đà Nẵng">Đà Nẵng</option>
-                <option value="Hải Phòng">Hải Phòng</option>
-                <option value="Cần Thơ">Cần Thơ</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Title & Price */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="sm:col-span-2 space-y-2">
-              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                Tiêu đề bài đăng <span className="text-cyan-400">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="VD: Card màn hình RTX 3070 8GB fullbox còn bảo hành"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                Giá (VNĐ) <span className="text-cyan-400">*</span>
-              </label>
-              <input
-                type="number"
-                required
-                min="0"
-                placeholder="VD: 5500000"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm text-cyan-400 font-bold placeholder-slate-500 focus:outline-none focus:border-cyan-500"
-              />
-            </div>
-          </div>
-
-          {/* Dynamic Specifications Form Fields generated from specTemplate */}
-          {selectedCategory && selectedCategory.specTemplate?.fields && (
-            <div className="p-4 rounded-xl bg-slate-950/60 border border-cyan-500/20 space-y-4">
-              <h3 className="text-xs font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Cpu className="w-4 h-4 text-cyan-400" />
-                Thông số kỹ thuật ({selectedCategory.name})
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {selectedCategory.specTemplate.fields.map((field) => (
-                  <div key={field.key} className="space-y-1">
-                    <label className="text-xs text-slate-300 font-medium">{field.label}</label>
-                    {field.type === 'select' && field.options ? (
-                      <select
-                        value={specifications[field.key] || ''}
-                        onChange={(e) => handleSpecChange(field.key, e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white"
-                      >
-                        <option value="">-- Chọn {field.label} --</option>
-                        {field.options.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type={field.type === 'number' ? 'number' : 'text'}
-                        value={specifications[field.key] || ''}
-                        onChange={(e) => handleSpecChange(field.key, e.target.value)}
-                        placeholder={`Nhập ${field.label}...`}
-                        className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500"
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xl">
+          {error && (
+            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-3 text-rose-700 text-xs font-semibold">
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+              <span>{error}</span>
             </div>
           )}
 
-          {/* Description */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-              Mô tả chi tiết <span className="text-cyan-400">*</span>
-            </label>
-            <textarea
-              rows={5}
-              required
-              placeholder="Mô tả tình trạng linh kiện, thời gian sử dụng, chính sách bao test/bảo hành..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
-            />
-          </div>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Category Select */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                1. Chọn danh mục linh kiện <span className="text-cyan-600">*</span>
+              </label>
+              {fetchingCategories ? (
+                <div className="flex items-center gap-2 text-xs text-slate-400">
+                  <Loader2 className="w-4 h-4 animate-spin text-cyan-600" /> Đang tải danh mục...
+                </div>
+              ) : (
+                <select
+                  required
+                  value={selectedCategoryId}
+                  onChange={(e) => handleCategoryChange(Number(e.target.value))}
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                >
+                  <option value="">-- Chọn loại linh kiện (VGA, CPU, RAM, Mainboard...) --</option>
+                  {availableCategories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
 
-          {/* Images Upload */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Hình ảnh linh kiện</label>
-            <ImageUpload images={images} onChange={setImages} maxFiles={6} />
-          </div>
+            {/* Listing Type & Condition */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Nhu cầu đăng</label>
+                <select
+                  value={listingType}
+                  onChange={(e) => setListingType(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
+                >
+                  <option value="SELL">Cần bán (Thanh lý)</option>
+                  <option value="BUY">Cần mua (Tìm mua)</option>
+                  <option value="TRADE">Trao đổi (Đổi đồ)</option>
+                </select>
+              </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-cyan-600/30 flex items-center justify-center gap-2 transition disabled:opacity-50"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span>Đang đăng bài...</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-5 h-5" />
-                <span>Đăng tin ngay</span>
-              </>
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Tình trạng</label>
+                <select
+                  value={itemCondition}
+                  onChange={(e) => setItemCondition(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
+                >
+                  <option value="NEW">Mới 100% (Fullbox)</option>
+                  <option value="LIKE_NEW">Như mới (99%)</option>
+                  <option value="GOOD">Tốt (90-95%)</option>
+                  <option value="FAIR">Khá (Đã qua sử dụng)</option>
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Khu vực giao dịch</label>
+                <select
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
+                >
+                  <option value="Hà Nội">Hà Nội</option>
+                  <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh</option>
+                  <option value="Đà Nẵng">Đà Nẵng</option>
+                  <option value="Hải Phòng">Hải Phòng</option>
+                  <option value="Cần Thơ">Cần Thơ</option>
+                  <option value="Khác">Tỉnh thành khác</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Title & Price */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2 space-y-2">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Tiêu đề bài đăng bán <span className="text-cyan-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="VD: Card màn hình RTX 3070 8GB ASUS TUF fullbox còn bảo hành 12 tháng"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Giá mong muốn (VNĐ) <span className="text-cyan-600">*</span>
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  placeholder="VD: 5500000"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-cyan-700 font-extrabold placeholder-slate-400 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                />
+              </div>
+            </div>
+
+            {/* Dynamic Specifications Form Fields generated from specTemplate */}
+            {selectedCategory && selectedCategory.specTemplate?.fields && (
+              <div className="p-5 rounded-2xl bg-cyan-50/60 border border-cyan-200 space-y-4">
+                <h3 className="text-xs font-bold text-cyan-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Cpu className="w-4 h-4 text-cyan-600" />
+                  Thông số kỹ thuật chi tiết ({selectedCategory.name})
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {selectedCategory.specTemplate.fields.map((field) => (
+                    <div key={field.key} className="space-y-1">
+                      <label className="text-xs text-slate-700 font-semibold">{field.label}</label>
+                      {field.type === 'select' && field.options ? (
+                        <select
+                          value={specifications[field.key] || ''}
+                          onChange={(e) => handleSpecChange(field.key, e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-cyan-600"
+                        >
+                          <option value="">-- Chọn {field.label} --</option>
+                          {field.options.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type={field.type === 'number' ? 'number' : 'text'}
+                          value={specifications[field.key] || ''}
+                          onChange={(e) => handleSpecChange(field.key, e.target.value)}
+                          placeholder={`Nhập ${field.label}...`}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
-          </button>
-        </form>
+
+            {/* Description */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Mô tả chi tiết sản phẩm <span className="text-cyan-600">*</span>
+              </label>
+              <textarea
+                rows={5}
+                required
+                placeholder="Mô tả chi tiết tình trạng linh kiện, thời gian đã dùng, phụ kiện đi kèm, chính sách bao test/bảo hành..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+              />
+            </div>
+
+            {/* Images Upload */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Hình ảnh thực tế linh kiện
+              </label>
+              <ImageUpload images={images} onChange={setImages} maxFiles={6} />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-cyan-600/30 flex items-center justify-center gap-2 transition disabled:opacity-50"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>Đang đăng tin...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-5 h-5" />
+                  <span>Đăng tin bán ngay</span>
+                </>
+              )}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
