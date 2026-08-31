@@ -16,4 +16,6 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     boolean existsByEmail(String email);
 
     Optional<User> findByProviderAndProviderId(User.AuthProvider provider, String providerId);
+
+    org.springframework.data.domain.Page<User> findByRoleIn(java.util.List<User.Role> roles, org.springframework.data.domain.Pageable pageable);
 }

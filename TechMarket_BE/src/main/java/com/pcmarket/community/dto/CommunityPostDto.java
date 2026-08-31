@@ -1,0 +1,22 @@
+package com.pcmarket.community.dto;
+
+import lombok.Builder;
+import lombok.Data;
+import java.time.LocalDateTime;
+
+@Data
+@Builder
+public class CommunityPostDto {
+    private String id;
+    private String channelId;
+    private String channelName;
+    private String authorId;
+    private String authorFullName;
+    private String authorAvatarUrl;
+    private String title;
+    private String content;
+    private String imageUrl;
+    private Integer likeCount;
+    private Boolean isPinned;
+    private LocalDateTime createdAt;
+}

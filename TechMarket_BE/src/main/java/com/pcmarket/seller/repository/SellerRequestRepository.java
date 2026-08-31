@@ -10,5 +10,6 @@ import java.util.UUID;
 @Repository
 public interface SellerRequestRepository extends JpaRepository<SellerRequest, UUID> {
     Optional<SellerRequest> findTopByUserIdOrderByCreatedAtDesc(UUID userId);
+    Optional<SellerRequest> findByUserId(UUID userId);
     boolean existsByUserIdAndStatus(UUID userId, SellerRequest.RequestStatus status);
 }
