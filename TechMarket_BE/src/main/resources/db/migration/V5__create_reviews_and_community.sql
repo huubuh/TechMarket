@@ -1,6 +1,6 @@
--- Migration V5: Create reviews, community_channels, and community_posts tables
+-- Migration V5: Create reviews, community_channels, and community_posts tables safely
 
-CREATE TABLE reviews (
+CREATE TABLE IF NOT EXISTS reviews (
     id UUID PRIMARY KEY,
     reviewer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     seller_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -11,7 +11,7 @@ CREATE TABLE reviews (
     updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE community_channels (
+CREATE TABLE IF NOT EXISTS community_channels (
     id UUID PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     slug VARCHAR(255) NOT NULL UNIQUE,
@@ -24,7 +24,7 @@ CREATE TABLE community_channels (
     updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE community_posts (
+CREATE TABLE IF NOT EXISTS community_posts (
     id UUID PRIMARY KEY,
     channel_id UUID NOT NULL REFERENCES community_channels(id) ON DELETE CASCADE,
     author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -37,7 +37,7 @@ CREATE TABLE community_posts (
     updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_reviews_seller ON reviews(seller_id);
-CREATE INDEX idx_reviews_listing ON reviews(listing_id);
-CREATE INDEX idx_community_posts_channel ON community_posts(channel_id);
-CREATE INDEX idx_community_posts_author ON community_posts(author_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_seller ON reviews(seller_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_listing ON reviews(listing_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_channel ON community_posts(channel_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_author ON community_posts(author_id);
