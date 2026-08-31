@@ -1,11 +1,13 @@
 package com.pcmarket.user.service;
 
 import com.pcmarket.common.exception.ResourceNotFoundException;
+import com.pcmarket.user.dto.ChangePasswordRequest;
 import com.pcmarket.user.dto.UpdateProfileRequest;
 import com.pcmarket.user.dto.UserProfileDto;
 import com.pcmarket.user.entity.User;
 import com.pcmarket.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +18,7 @@ import java.util.UUID;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional(readOnly = true)
     public UserProfileDto getProfile(UUID userId) {
@@ -50,6 +53,18 @@ public class UserService {
 
         user = userRepository.save(user);
         return toProfileDto(user);
+    }
+
+    @Transactional
+    public void changePassword(UUID userId, ChangePasswordRequest request) {
+        User user = findUserById(userId);
+
+        if (user.getPasswordHash() != null && !passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
     }
 
     private User findUserById(UUID userId) {

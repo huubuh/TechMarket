@@ -2,6 +2,7 @@ package com.pcmarket.user.controller;
 
 import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.common.dto.ApiResponse;
+import com.pcmarket.user.dto.ChangePasswordRequest;
 import com.pcmarket.user.dto.UpdateProfileRequest;
 import com.pcmarket.user.dto.UserProfileDto;
 import com.pcmarket.user.service.UserService;
@@ -33,6 +34,14 @@ public class UserController {
             @Valid @RequestBody UpdateProfileRequest request) {
         UserProfileDto profile = userService.updateProfile(currentUser.getId(), request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin thành công", profile));
+    }
+
+    @PutMapping("/me/password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        userService.changePassword(currentUser.getId(), request);
+        return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công", null));
     }
 
     @GetMapping("/{id}")
