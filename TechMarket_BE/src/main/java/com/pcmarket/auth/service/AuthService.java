@@ -37,7 +37,6 @@ public class AuthService {
 
     private static final String OTP_PREFIX_FORGOT = "otp:forgot:";
     private static final String OTP_PREFIX_VERIFY = "otp:verify:";
-    private static final String TOKEN_PREFIX_VERIFY = "token:verify:";
     private final SecureRandom random = new SecureRandom();
     private final RestTemplate restTemplate = new RestTemplate();
 
@@ -59,7 +58,7 @@ public class AuthService {
 
         userRepository.save(user);
 
-        // Send Hybrid Verification Email (Button + OTP)
+        // Send Email Verification OTP
         sendVerifyOtp(user.getEmail());
 
         return user.getEmail();
@@ -71,9 +70,9 @@ public class AuthService {
 
         // STRICT REQUIREMENT: Check if email is verified
         if (!Boolean.TRUE.equals(user.getIsVerified())) {
-            // Re-send verification email
+            // Re-send verification email OTP
             sendVerifyOtp(user.getEmail());
-            throw new DisabledException("Tài khoản chưa xác thực Email. Chúng tôi đã gửi lại email kích hoạt đến " + user.getEmail());
+            throw new DisabledException("Tài khoản chưa xác thực Email. Chúng tôi đã gửi lại mã OTP kích hoạt đến " + user.getEmail());
         }
 
         Authentication authentication = authenticationManager.authenticate(
@@ -153,47 +152,33 @@ public class AuthService {
 
     public void sendVerifyOtp(String email) {
         String otp = generateOtpCode();
-        String verifyToken = UUID.randomUUID().toString();
 
-        // Store OTP & Token in Redis for 10 minutes
+        // Store OTP in Redis for 10 minutes
         redisTemplate.opsForValue().set(OTP_PREFIX_VERIFY + email, otp, 10, TimeUnit.MINUTES);
-        redisTemplate.opsForValue().set(TOKEN_PREFIX_VERIFY + verifyToken, email, 10, TimeUnit.MINUTES);
 
-        emailService.sendHybridVerificationEmail(email, otp, verifyToken);
+        emailService.sendOtpEmail(
+                email,
+                otp,
+                "TechMarket.AI - Mã OTP xác thực tài khoản",
+                "Xác thực Email tài khoản",
+                "Chào bạn, vui lòng sử dụng mã OTP 6 chữ số dưới đây để kích hoạt tài khoản TechMarket.AI:"
+        );
     }
 
     @Transactional
     public AuthResponse verifyEmail(VerifyEmailRequest request) {
-        String targetEmail = request.getEmail();
-        boolean isValid = false;
+        String cachedOtp = (String) redisTemplate.opsForValue().get(OTP_PREFIX_VERIFY + request.getEmail());
 
-        // Check 1-Click Verification Token first if present
-        if (request.getToken() != null && !request.getToken().isBlank()) {
-            String cachedEmail = (String) redisTemplate.opsForValue().get(TOKEN_PREFIX_VERIFY + request.getToken());
-            if (cachedEmail != null && cachedEmail.equalsIgnoreCase(request.getEmail())) {
-                isValid = true;
-                redisTemplate.delete(TOKEN_PREFIX_VERIFY + request.getToken());
-            }
+        if (cachedOtp == null || !cachedOtp.equals(request.getOtpCode())) {
+            throw new IllegalArgumentException("Mã OTP xác thực không đúng hoặc đã hết hạn (sau 10 phút)");
         }
 
-        // Check OTP code if token check hasn't passed
-        if (!isValid && request.getOtpCode() != null && !request.getOtpCode().isBlank()) {
-            String cachedOtp = (String) redisTemplate.opsForValue().get(OTP_PREFIX_VERIFY + targetEmail);
-            if (cachedOtp != null && cachedOtp.equals(request.getOtpCode())) {
-                isValid = true;
-            }
-        }
-
-        if (!isValid) {
-            throw new IllegalArgumentException("Mã OTP hoặc Link kích hoạt không hợp lệ hoặc đã hết hạn");
-        }
-
-        User user = userRepository.findByEmail(targetEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "email", targetEmail));
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new ResourceNotFoundException("User", "email", request.getEmail()));
 
         user.setIsVerified(true);
         user = userRepository.save(user);
-        redisTemplate.delete(OTP_PREFIX_VERIFY + targetEmail);
+        redisTemplate.delete(OTP_PREFIX_VERIFY + request.getEmail());
 
         // Generate tokens & return AuthResponse for immediate login
         String accessToken = tokenProvider.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name());
