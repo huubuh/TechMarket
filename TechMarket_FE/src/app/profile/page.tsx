@@ -20,6 +20,10 @@ import {
   Trash2,
   ExternalLink,
   ShieldAlert,
+  CreditCard,
+  FileText,
+  Building,
+  UserCheck,
 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -32,8 +36,26 @@ interface UserProfileData {
   avatarUrl: string;
   phone: string;
   role: string;
-  address: string;
   city: string;
+  district: string;
+  ward: string;
+  address: string;
+
+  // Identity (CCCD)
+  identityNumber: string;
+  identityIssueDate: string;
+  identityIssuePlace: string;
+
+  // Demographics & Bio
+  gender: string;
+  dateOfBirth: string;
+  bio: string;
+
+  // Bank Account
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountName: String;
+
   isVerified: boolean;
   createdAt: string;
 }
@@ -46,22 +68,53 @@ interface UserListingItem {
   images: string[];
 }
 
+const VIETNAM_BANKS = [
+  'Vietcombank (VCB)',
+  'MB Bank (MB)',
+  'Techcombank (TCB)',
+  'BIDV',
+  'VPBank',
+  'Agribank',
+  'ACB',
+  'Sacombank',
+  'TPBank',
+  'VIB',
+  'VietinBank',
+];
+
 export default function ProfilePage() {
   const router = useRouter();
   const { user: authUser, isAuthenticated, updateUser, logout } = useAuthStore();
 
-  const [activeTab, setActiveTab] = useState<'info' | 'listings'>('info');
+  const [activeTab, setActiveTab] = useState<'info' | 'address' | 'bank' | 'listings'>('info');
   const [profile, setProfile] = useState<UserProfileData | null>(null);
   const [myListings, setMyListings] = useState<UserListingItem[]>([]);
 
-  // Profile Edit Form State
+  // Personal & Identity State
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [city, setCity] = useState('');
-  const [address, setAddress] = useState('');
+  const [gender, setGender] = useState('MALE');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [bio, setBio] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
 
-  // Password Change Form State
+  // Identity CCCD State
+  const [identityNumber, setIdentityNumber] = useState('');
+  const [identityIssueDate, setIdentityIssueDate] = useState('');
+  const [identityIssuePlace, setIdentityIssuePlace] = useState('');
+
+  // Address State
+  const [city, setCity] = useState('');
+  const [district, setDistrict] = useState('');
+  const [ward, setWard] = useState('');
+  const [address, setAddress] = useState('');
+
+  // Bank Account State
+  const [bankName, setBankName] = useState(VIETNAM_BANKS[0]);
+  const [bankAccountNumber, setBankAccountNumber] = useState('');
+  const [bankAccountName, setBankAccountName] = useState('');
+
+  // Password Change State
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
@@ -88,12 +141,27 @@ export default function ProfilePage() {
     try {
       const res = await fetchApi<UserProfileData>('/users/me');
       if (res.success && res.data) {
-        setProfile(res.data);
-        setFullName(res.data.fullName || '');
-        setPhone(res.data.phone || '');
-        setCity(res.data.city || '');
-        setAddress(res.data.address || '');
-        setAvatarUrl(res.data.avatarUrl || '');
+        const d = res.data;
+        setProfile(d);
+        setFullName(d.fullName || '');
+        setPhone(d.phone || '');
+        setGender(d.gender || 'MALE');
+        setDateOfBirth(d.dateOfBirth || '');
+        setBio(d.bio || '');
+        setAvatarUrl(d.avatarUrl || '');
+
+        setIdentityNumber(d.identityNumber || '');
+        setIdentityIssueDate(d.identityIssueDate || '');
+        setIdentityIssuePlace(d.identityIssuePlace || '');
+
+        setCity(d.city || '');
+        setDistrict(d.district || '');
+        setWard(d.ward || '');
+        setAddress(d.address || '');
+
+        setBankName(d.bankName || VIETNAM_BANKS[0]);
+        setBankAccountNumber(d.bankAccountNumber || '');
+        setBankAccountName(d.bankAccountName ? String(d.bankAccountName) : '');
       }
     } catch {
       setProfileError('Không thể tải thông tin hồ sơ.');
@@ -121,21 +189,40 @@ export default function ProfilePage() {
     setProfileError(null);
 
     try {
+      const payload = {
+        fullName,
+        phone,
+        gender,
+        dateOfBirth: dateOfBirth || null,
+        bio,
+        avatarUrl,
+        identityNumber,
+        identityIssueDate: identityIssueDate || null,
+        identityIssuePlace,
+        city,
+        district,
+        ward,
+        address,
+        bankName,
+        bankAccountNumber,
+        bankAccountName,
+      };
+
       const res = await fetchApi<UserProfileData>('/users/me', {
         method: 'PUT',
-        body: JSON.stringify({ fullName, phone, city, address, avatarUrl }),
+        body: JSON.stringify(payload),
       });
 
       if (res.success && res.data) {
         setProfile(res.data);
         updateUser({ fullName, avatarUrl, phone });
-        setProfileSuccess('Cập nhật thông tin hồ sơ thành công!');
+        setProfileSuccess('Cập nhật trọn bộ hồ sơ người dùng thành công!');
       }
     } catch (err: unknown) {
       if (err instanceof Error) {
         setProfileError(err.message);
       } else {
-        setProfileError('Cập nhật thông tin thất bại.');
+        setProfileError('Cập nhật hồ sơ thất bại.');
       }
     } finally {
       setUpdatingProfile(false);
@@ -195,7 +282,7 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto space-y-6">
-        {/* Header Profile Card */}
+        {/* Header Profile Banner Card */}
         <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-xl flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6 relative overflow-hidden">
           <div className="flex flex-col sm:flex-row items-center gap-5 z-10">
             <div className="relative group">
@@ -220,6 +307,13 @@ export default function ProfilePage() {
                     Chưa xác thực
                   </span>
                 )}
+
+                {profile?.identityNumber && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-700 text-xs font-bold flex items-center gap-1">
+                    <UserCheck className="w-3.5 h-3.5 text-cyan-600" /> Đã cập nhật CCCD
+                  </span>
+                )}
+
                 {profile?.role === 'ADMIN' && (
                   <span className="px-2.5 py-0.5 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-xs font-bold">
                     ADMIN
@@ -239,7 +333,7 @@ export default function ProfilePage() {
                 )}
                 {profile?.city && (
                   <span className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400" /> {profile.city}
+                    <MapPin className="w-3.5 h-3.5 text-slate-400" /> {profile.city} {profile.district ? `, ${profile.district}` : ''}
                   </span>
                 )}
                 <span className="flex items-center gap-1">
@@ -270,54 +364,71 @@ export default function ProfilePage() {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 gap-2">
+        <div className="flex border-b border-slate-200 gap-2 overflow-x-auto">
           <button
             onClick={() => setActiveTab('info')}
-            className={`pb-3 px-4 font-semibold text-sm flex items-center gap-2 border-b-2 transition ${
-              activeTab === 'info'
-                ? 'border-cyan-600 text-cyan-600'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
+            className={`pb-3 px-4 font-bold text-xs sm:text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+              activeTab === 'info' ? 'border-cyan-600 text-cyan-600' : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
             <UserIcon className="w-4 h-4" />
-            <span>Thông tin cá nhân</span>
+            <span>1. Cá nhân & Định danh CCCD</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('address')}
+            className={`pb-3 px-4 font-bold text-xs sm:text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+              activeTab === 'address' ? 'border-cyan-600 text-cyan-600' : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            <MapPin className="w-4 h-4" />
+            <span>2. Địa chỉ Giao nhận</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('bank')}
+            className={`pb-3 px-4 font-bold text-xs sm:text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+              activeTab === 'bank' ? 'border-cyan-600 text-cyan-600' : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            <CreditCard className="w-4 h-4" />
+            <span>3. Ngân hàng Thanh toán</span>
+          </button>
+
           <button
             onClick={() => setActiveTab('listings')}
-            className={`pb-3 px-4 font-semibold text-sm flex items-center gap-2 border-b-2 transition ${
-              activeTab === 'listings'
-                ? 'border-cyan-600 text-cyan-600'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
+            className={`pb-3 px-4 font-bold text-xs sm:text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+              activeTab === 'listings' ? 'border-cyan-600 text-cyan-600' : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
             <Package className="w-4 h-4" />
-            <span>Tin đăng của tôi ({myListings.length})</span>
+            <span>4. Tin đăng bán ({myListings.length})</span>
           </button>
         </div>
 
-        {/* Tab Content */}
+        {/* Global Notifications */}
+        {profileSuccess && (
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-emerald-700 text-xs font-medium">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{profileSuccess}</span>
+          </div>
+        )}
+
+        {profileError && (
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-xs">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{profileError}</span>
+          </div>
+        )}
+
+        {/* TAB 1: PERSONAL & IDENTITY CCCD */}
         {activeTab === 'info' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Left Column: Edit Info */}
-            <div className="md:col-span-2 p-6 sm:p-8 rounded-2xl bg-white border border-slate-200 shadow-lg space-y-6">
-              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <UserIcon className="w-5 h-5 text-cyan-600" />
-                <span>Chỉnh sửa hồ sơ</span>
+            <div className="md:col-span-2 p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-lg space-y-6">
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+                <FileText className="w-5 h-5 text-cyan-600" />
+                <span>Thông tin Định danh & Nhân khẩu học</span>
               </h2>
-
-              {profileSuccess && (
-                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-emerald-700 text-xs font-medium">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{profileSuccess}</span>
-                </div>
-              )}
-
-              {profileError && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-xs">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                  <span>{profileError}</span>
-                </div>
-              )}
 
               <form onSubmit={handleUpdateProfile} className="space-y-4">
                 <div className="space-y-1">
@@ -331,7 +442,7 @@ export default function ProfilePage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700">Họ và tên</label>
+                    <label className="text-xs font-semibold text-slate-700">Họ và tên *</label>
                     <input
                       type="text"
                       required
@@ -342,7 +453,7 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700">Số điện thoại</label>
+                    <label className="text-xs font-semibold text-slate-700">Số điện thoại *</label>
                     <input
                       type="tel"
                       value={phone}
@@ -355,26 +466,81 @@ export default function ProfilePage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700">Thành phố / Tỉnh</label>
-                    <input
-                      type="text"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder="TP. Hồ Chí Minh"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
-                    />
+                    <label className="text-xs font-semibold text-slate-700">Giới tính</label>
+                    <select
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 transition"
+                    >
+                      <option value="MALE">Nam</option>
+                      <option value="FEMALE">Nữ</option>
+                      <option value="OTHER">Khác</option>
+                    </select>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700">Địa chỉ chi tiết</label>
+                    <label className="text-xs font-semibold text-slate-700">Ngày tháng năm sinh</label>
                     <input
-                      type="text"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder="Số 123 Đường ABC, Quận 1"
+                      type="date"
+                      value={dateOfBirth}
+                      onChange={(e) => setDateOfBirth(e.target.value)}
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
                     />
                   </div>
+                </div>
+
+                {/* CCCD Identity Section */}
+                <div className="p-4 bg-cyan-50/50 rounded-2xl border border-cyan-200 space-y-4 pt-4">
+                  <h3 className="text-xs font-bold text-cyan-800 flex items-center gap-1.5">
+                    <UserCheck className="w-4 h-4 text-cyan-600" />
+                    <span>Xác minh Căn cước công dân (CCCD / CMND 12 số)</span>
+                  </h3>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Số CCCD / CMND (12 chữ số) *</label>
+                    <input
+                      type="text"
+                      maxLength={12}
+                      placeholder="001204012345"
+                      value={identityNumber}
+                      onChange={(e) => setIdentityNumber(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono text-slate-900 focus:outline-none focus:border-cyan-600 transition"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700">Ngày cấp CCCD</label>
+                      <input
+                        type="date"
+                        value={identityIssueDate}
+                        onChange={(e) => setIdentityIssueDate(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 transition"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700">Nơi cấp CCCD</label>
+                      <input
+                        type="text"
+                        placeholder="Cục CSQLHC về trật tự xã hội"
+                        value={identityIssuePlace}
+                        onChange={(e) => setIdentityIssuePlace(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 transition"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Tiểu sử / Mô tả bản thân & Cửa hàng</label>
+                  <textarea
+                    rows={3}
+                    placeholder="Giới thiệu kinh nghiệm mua bán linh kiện PC, bảo hành..."
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                  />
                 </div>
 
                 <button
@@ -382,24 +548,15 @@ export default function ProfilePage() {
                   disabled={updatingProfile}
                   className="px-6 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-cyan-600/20 flex items-center justify-center gap-2 transition disabled:opacity-50"
                 >
-                  {updatingProfile ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Đang lưu...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-4 h-4" />
-                      <span>Lưu thay đổi</span>
-                    </>
-                  )}
+                  {updatingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  <span>Lưu thông tin hồ sơ</span>
                 </button>
               </form>
             </div>
 
-            {/* Right Column: Change Password */}
-            <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-lg space-y-6">
-              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            {/* Right Column: Password Change */}
+            <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-lg space-y-6">
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <KeyRound className="w-5 h-5 text-cyan-600" />
                 <span>Đổi mật khẩu</span>
               </h2>
@@ -460,7 +617,142 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* Tab 2: My Listings */}
+        {/* TAB 2: ADDRESS DETAILS */}
+        {activeTab === 'address' && (
+          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-lg max-w-2xl space-y-6">
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+              <MapPin className="w-5 h-5 text-cyan-600" />
+              <span>Địa chỉ Giao nhận & Kinh doanh Cửa hàng</span>
+            </h2>
+
+            <form onSubmit={handleUpdateProfile} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Tỉnh / Thành phố *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="TP. Hồ Chí Minh"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Quận / Huyện *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Quận 1"
+                    value={district}
+                    onChange={(e) => setDistrict(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Phường / Xã *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Phường Bến Nghé"
+                    value={ward}
+                    onChange={(e) => setWard(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">Địa chỉ chi tiết (Số nhà, Tên đường) *</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Số 123 Đường Nguyễn Huệ"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                  />
+                  <Building className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={updatingProfile}
+                className="px-6 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-cyan-600/20 flex items-center justify-center gap-2 transition disabled:opacity-50"
+              >
+                {updatingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>Lưu địa chỉ giao nhận</span>
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* TAB 3: BANK PAYOUT DETAILS */}
+        {activeTab === 'bank' && (
+          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-lg max-w-2xl space-y-6">
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+              <CreditCard className="w-5 h-5 text-cyan-600" />
+              <span>Tài khoản Ngân hàng Thanh toán & Rút tiền</span>
+            </h2>
+
+            <form onSubmit={handleUpdateProfile} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">Tên Ngân hàng *</label>
+                <select
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:border-cyan-600 transition"
+                >
+                  {VIETNAM_BANKS.map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">Số tài khoản ngân hàng *</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    required
+                    placeholder="10123456789"
+                    value={bankAccountNumber}
+                    onChange={(e) => setBankAccountNumber(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                  />
+                  <CreditCard className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">Tên chủ tài khoản (Viết hoa không dấu) *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="NGUYEN VAN A"
+                  value={bankAccountName}
+                  onChange={(e) => setBankAccountName(e.target.value.toUpperCase())}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold uppercase text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={updatingProfile}
+                className="px-6 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-cyan-600/20 flex items-center justify-center gap-2 transition disabled:opacity-50"
+              >
+                {updatingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>Lưu thông tin ngân hàng</span>
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* TAB 4: MY LISTINGS */}
         {activeTab === 'listings' && (
           <div className="space-y-4">
             <div className="flex justify-between items-center">
