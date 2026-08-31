@@ -15,6 +15,7 @@ import {
   LogOut,
   ShieldAlert,
   ChevronDown,
+  Store,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -59,7 +60,7 @@ export default function Header() {
 
           {/* Action Navigation */}
           <nav className="hidden lg:flex items-center gap-3">
-            {/* AI Assistant Highlighted Button (Always visible) */}
+            {/* AI Assistant Highlighted Button */}
             <Link
               href="/ai-assistant"
               className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white text-xs font-bold shadow-md shadow-purple-500/20 transition transform hover:-translate-y-0.5"
@@ -68,7 +69,7 @@ export default function Header() {
               <span>Trợ lý AI PC</span>
             </Link>
 
-            {/* Map Search (Always visible) */}
+            {/* Map Search */}
             <Link
               href="/map"
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-cyan-600 hover:bg-slate-100 rounded-xl transition"
@@ -77,7 +78,7 @@ export default function Header() {
               <span>Tìm quanh đây</span>
             </Link>
 
-            {/* User-Only Features: Chat & Create Listing (HIDDEN for Guests) */}
+            {/* User-Only Features: Chat & Create Listing / Register Seller */}
             {mounted && isAuthenticated && (
               <>
                 {/* Direct Chat */}
@@ -89,18 +90,28 @@ export default function Header() {
                   <MessageSquare className="w-5 h-5" />
                 </Link>
 
-                {/* Create Listing Button */}
-                <Link
-                  href="/listings/create"
-                  className="flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-md shadow-cyan-600/20 transition"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  <span>Đăng tin bán</span>
-                </Link>
+                {/* Seller Guard: SELLER/ADMIN can post listings directly, USER is prompted to register */}
+                {user?.role === 'SELLER' || user?.role === 'ADMIN' ? (
+                  <Link
+                    href="/listings/create"
+                    className="flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-md shadow-cyan-600/20 transition"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    <span>Đăng tin bán</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/seller/register"
+                    className="flex items-center gap-1.5 px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold rounded-xl shadow-md shadow-amber-500/20 transition"
+                  >
+                    <Store className="w-4 h-4" />
+                    <span>Đăng ký Bán hàng (Seller)</span>
+                  </Link>
+                )}
               </>
             )}
 
-            {/* Auth Section: Dropdown for Logged-In Users / Login+Register for Guests */}
+            {/* Auth Section */}
             {!mounted ? (
               <div className="w-24 h-8 border-l border-slate-200 pl-3" />
             ) : isAuthenticated && user ? (
@@ -122,7 +133,7 @@ export default function Header() {
 
                 {/* User Dropdown Menu */}
                 {showUserMenu && (
-                  <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white border border-slate-200 shadow-2xl p-1.5 text-xs space-y-1 z-50">
+                  <div className="absolute right-0 mt-2 w-52 rounded-2xl bg-white border border-slate-200 shadow-2xl p-1.5 text-xs space-y-1 z-50">
                     <Link
                       href="/profile"
                       onClick={() => setShowUserMenu(false)}
@@ -130,6 +141,16 @@ export default function Header() {
                     >
                       <UserIcon className="w-4 h-4" /> Hồ sơ cá nhân
                     </Link>
+
+                    {user.role === 'USER' && (
+                      <Link
+                        href="/seller/register"
+                        onClick={() => setShowUserMenu(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-amber-700 hover:bg-amber-50 font-bold transition"
+                      >
+                        <Store className="w-4 h-4 text-amber-600" /> Nâng cấp lên Seller
+                      </Link>
+                    )}
 
                     {user.role === 'ADMIN' && (
                       <Link
@@ -156,7 +177,6 @@ export default function Header() {
                 )}
               </div>
             ) : (
-              /* Guest Actions: Only Login & Register */
               <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
                 <Link
                   href="/login"
@@ -216,14 +236,25 @@ export default function Header() {
 
             {mounted && isAuthenticated ? (
               <>
-                <Link
-                  href="/listings/create"
-                  onClick={() => setIsMenuOpen(false)}
-                  className="flex items-center gap-2 p-2.5 rounded-xl bg-cyan-600 text-white text-xs font-bold"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  <span>Đăng tin Mua / Bán</span>
-                </Link>
+                {user?.role === 'SELLER' || user?.role === 'ADMIN' ? (
+                  <Link
+                    href="/listings/create"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="flex items-center gap-2 p-2.5 rounded-xl bg-cyan-600 text-white text-xs font-bold"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    <span>Đăng tin Mua / Bán</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/seller/register"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold"
+                  >
+                    <Store className="w-4 h-4" />
+                    <span>Đăng ký Bán hàng (Seller)</span>
+                  </Link>
+                )}
 
                 <Link
                   href="/chat"
