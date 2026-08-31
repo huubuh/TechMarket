@@ -103,7 +103,6 @@ export default function RegisterPage() {
             <GoogleLogin
               onSuccess={handleGoogleSuccess}
               onError={() => setError('Đăng nhập Google thất bại')}
-              useOneTap
               shape="pill"
               theme="outline"
               text="signup_with"

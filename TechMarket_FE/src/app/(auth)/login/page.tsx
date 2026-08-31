@@ -116,7 +116,6 @@ export default function LoginPage() {
             <GoogleLogin
               onSuccess={handleGoogleSuccess}
               onError={() => setError('Đăng nhập Google thất bại')}
-              useOneTap
               shape="pill"
               theme="outline"
               text="continue_with"

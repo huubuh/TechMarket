@@ -24,10 +24,12 @@ export default function Header() {
   const [searchQuery, setSearchQuery] = useState('');
   const [themeMode, setThemeMode] = useState<'dark' | 'light' | 'system'>('light');
   const [showThemeMenu, setShowThemeMenu] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   const { user, isAuthenticated, logout, initAuthFromStorage } = useAuthStore();
 
   useEffect(() => {
+    setMounted(true);
     initAuthFromStorage();
   }, [initAuthFromStorage]);
 
@@ -165,8 +167,10 @@ export default function Header() {
               )}
             </div>
 
-            {/* User Profile / Auth */}
-            {isAuthenticated && user ? (
+            {/* User Profile / Auth (Rendered only after mount to prevent hydration mismatch) */}
+            {!mounted ? (
+              <div className="w-20 h-8 border-l border-slate-700 pl-3" />
+            ) : isAuthenticated && user ? (
               <div className="flex items-center gap-2 border-l border-slate-700 pl-3">
                 <Link
                   href="/profile"
@@ -258,7 +262,7 @@ export default function Header() {
               <span>Tin nhắn</span>
             </Link>
 
-            {isAuthenticated ? (
+            {mounted && isAuthenticated ? (
               <div className="pt-2 border-t border-slate-800 flex justify-between items-center">
                 <span className="text-xs text-slate-400">{user?.email}</span>
                 <button onClick={logout} className="text-xs text-rose-400 font-medium">
