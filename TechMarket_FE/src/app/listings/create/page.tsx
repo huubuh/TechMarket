@@ -141,25 +141,12 @@ export default function CreateListingPage() {
     }
   };
 
-  if (user?.role === 'USER') {
-    return (
-      <div className="min-h-screen bg-slate-50 py-12 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full p-8 rounded-3xl bg-white border border-slate-200 shadow-xl text-center space-y-4">
-          <Store className="w-12 h-12 text-amber-500 mx-auto" />
-          <h2 className="text-xl font-bold text-slate-900">Yêu cầu Nâng cấp Quyền Seller</h2>
-          <p className="text-xs text-slate-500">
-            Để đảm bảo chất lượng sàn thương mại và phòng chống lừa đảo, chỉ tài khoản Seller được xác minh mới được phép đăng tin bán linh kiện PC.
-          </p>
-          <Link
-            href="/seller/register"
-            className="inline-flex items-center justify-center gap-2 w-full py-3 bg-amber-500 hover:bg-amber-400 text-white font-bold text-sm rounded-xl shadow-lg shadow-amber-500/20 transition"
-          >
-            <span>Đăng ký Bán hàng ngay</span>
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  // If user is a normal USER, default listingType to BUY (Cần mua)
+  useEffect(() => {
+    if (user?.role === 'USER') {
+      setListingType('BUY');
+    }
+  }, [user]);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 py-8 px-4 sm:px-6 lg:px-8">
@@ -227,10 +214,18 @@ export default function CreateListingPage() {
                   onChange={(e) => setListingType(e.target.value)}
                   className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
                 >
-                  <option value="SELL">Cần bán (Thanh lý)</option>
-                  <option value="BUY">Cần mua (Tìm mua)</option>
-                  <option value="TRADE">Trao đổi (Đổi đồ)</option>
+                  <option value="BUY">Cần mua / Tìm mua (User & Seller)</option>
+                  <option value="SELL">Cần bán / Thanh lý (Chỉ Seller)</option>
+                  <option value="TRADE">Trao đổi / Đổi đồ (Chỉ Seller)</option>
                 </select>
+                {user?.role === 'USER' && listingType === 'SELL' && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-center justify-between gap-2">
+                    <span>Tài khoản Người dùng chỉ được phép đăng CẦN MUA. Bạn cần nâng cấp tài khoản Seller để ĐĂNG BÁN.</span>
+                    <Link href="/seller/register" className="px-3 py-1 bg-amber-500 text-white font-bold rounded-lg shrink-0">
+                      Nâng cấp Seller
+                    </Link>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">
