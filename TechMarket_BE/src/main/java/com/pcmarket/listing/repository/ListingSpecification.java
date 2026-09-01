@@ -63,6 +63,11 @@ public class ListingSpecification {
                 predicates.add(cb.equal(cb.lower(root.get("city")), filter.getCity().toLowerCase()));
             }
 
+            // Seller ID filter
+            if (filter.getSellerId() != null) {
+                predicates.add(cb.equal(root.get("seller").get("id"), filter.getSellerId()));
+            }
+
             return cb.and(predicates.toArray(new Predicate[0]));
         };
     }

@@ -19,6 +19,7 @@ public class ListingFilterDto {
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
     private String city;
+    private java.util.UUID sellerId;
     private Double latitude;
     private Double longitude;
     private Double radiusKm;
