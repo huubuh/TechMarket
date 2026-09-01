@@ -23,10 +23,16 @@ public class ListingController {
     private final ListingService listingService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('SELLER', 'ADMIN')")
     public ResponseEntity<ApiResponse<ListingDetailDto>> createListing(
             @AuthenticationPrincipal CustomUserDetails currentUser,
             @Valid @RequestBody CreateListingRequest request) {
+        boolean isSellerOrAdmin = currentUser.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_SELLER") || a.getAuthority().equals("ROLE_ADMIN"));
+
+        if (!isSellerOrAdmin && (request.getListingType() == com.pcmarket.listing.entity.ListingType.SELL || request.getListingType() == com.pcmarket.listing.entity.ListingType.TRADE)) {
+            throw new IllegalArgumentException("Chỉ tài khoản Seller hoặc Admin mới có quyền đăng tin CẦN BÁN. Người dùng vui lòng chọn nhu cầu CẦN MUA hoặc Đăng ký nâng cấp tài khoản Seller.");
+        }
+
         ListingDetailDto listing = listingService.createListing(currentUser.getId(), request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Đăng tin thành công", listing));
