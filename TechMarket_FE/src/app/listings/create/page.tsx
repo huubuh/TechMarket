@@ -101,6 +101,16 @@ export default function CreateListingPage() {
       return;
     }
 
+    if (!title || title.trim().length < 5) {
+      setError('Tiêu đề phải dài ít nhất 5 ký tự (Ví dụ: Cần mua VGA RTX 3060 12GB cũ).');
+      return;
+    }
+
+    if (!description || description.trim().length < 5) {
+      setError('Mô tả chi tiết bài đăng không được để trống.');
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
