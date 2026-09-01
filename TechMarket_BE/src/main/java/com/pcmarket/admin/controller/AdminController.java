@@ -28,7 +28,6 @@ import java.util.UUID;
 public class AdminController {
 
     private final AdminService adminService;
-    private final com.pcmarket.community.service.CommunityService communityService;
 
     @GetMapping("/stats")
     public ResponseEntity<ApiResponse<AdminStatsDto>> getStats() {
@@ -144,19 +143,5 @@ public class AdminController {
         String status = body.getOrDefault("status", "RESOLVED");
         ReportResponseDto dto = adminService.resolveReport(id, status);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái báo cáo thành công", dto));
-    }
-
-    // --- COMMUNITY FORUM MODERATION ENDPOINTS ---
-    @PostMapping("/community/channels")
-    public ResponseEntity<ApiResponse<com.pcmarket.community.entity.CommunityChannel>> createChannel(
-            @Valid @RequestBody com.pcmarket.community.dto.CreateCommunityChannelDto dto) {
-        com.pcmarket.community.entity.CommunityChannel channel = communityService.createChannel(dto);
-        return ResponseEntity.ok(ApiResponse.success("Tạo Box Diễn đàn thành công!", channel));
-    }
-
-    @DeleteMapping("/community/posts/{postId}")
-    public ResponseEntity<ApiResponse<Void>> deletePost(@PathVariable UUID postId) {
-        communityService.deletePost(postId, null, true);
-        return ResponseEntity.ok(ApiResponse.success("Xóa bài viết vi phạm thành công!", null));
     }
 }
