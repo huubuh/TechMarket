@@ -158,6 +158,16 @@ export default function Header() {
                       <UserIcon className="w-4 h-4" /> Hồ sơ cá nhân
                     </Link>
 
+                    {(user.role === 'SELLER' || user.role === 'ADMIN') && (
+                      <Link
+                        href={`/shops/${user.id}`}
+                        onClick={() => setShowUserMenu(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-amber-700 hover:bg-amber-50 font-bold transition"
+                      >
+                        <Store className="w-4 h-4 text-amber-600" /> Gian hàng của tôi
+                      </Link>
+                    )}
+
                     {user.role === 'USER' && (
                       <Link
                         href="/seller/register"

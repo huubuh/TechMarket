@@ -57,7 +57,7 @@ interface ReviewItem {
 
 export default function ShopStorefrontPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: shopId } = use(params);
-  const { isAuthenticated } = useAuthStore();
+  const { user, isAuthenticated } = useAuthStore();
 
   const [shop, setShop] = useState<ShopDetail | null>(null);
   const [products, setProducts] = useState<ListingItem[]>([]);
@@ -234,21 +234,32 @@ export default function ShopStorefrontPage({ params }: { params: Promise<{ id: s
               </div>
             </div>
 
-            {/* Direct Contact Buttons */}
-            <div className="flex items-center gap-2 pb-2">
-              <Link
-                href={`/chat?sellerId=${shop.id}`}
-                className="px-5 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-cyan-600/20 flex items-center gap-2 transition"
-              >
-                <MessageSquare className="w-4 h-4" /> Chat với Cửa hàng
-              </Link>
-              {shop.phone && (
-                <a
-                  href={`tel:${shop.phone}`}
-                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-bold text-xs rounded-xl transition flex items-center gap-1.5"
+            {/* Direct Contact Buttons / Owner Actions */}
+            <div className="flex flex-wrap items-center gap-2 pb-2">
+              {user?.id === shop.id ? (
+                <Link
+                  href="/listings/create"
+                  className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-extrabold text-xs rounded-xl shadow-lg shadow-amber-500/20 flex items-center gap-2 transition"
                 >
-                  <Phone className="w-4 h-4 text-cyan-600" /> Gọi điện
-                </a>
+                  <Package className="w-4 h-4" /> ➕ Đăng sản phẩm mới vào Shop
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href={`/chat?sellerId=${shop.id}`}
+                    className="px-5 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-cyan-600/20 flex items-center gap-2 transition"
+                  >
+                    <MessageSquare className="w-4 h-4" /> Chat với Cửa hàng
+                  </Link>
+                  {shop.phone && (
+                    <a
+                      href={`tel:${shop.phone}`}
+                      className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-bold text-xs rounded-xl transition flex items-center gap-1.5"
+                    >
+                      <Phone className="w-4 h-4 text-cyan-600" /> Gọi điện
+                    </a>
+                  )}
+                </>
               )}
             </div>
           </div>
