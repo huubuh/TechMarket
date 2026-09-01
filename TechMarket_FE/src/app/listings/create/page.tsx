@@ -214,9 +214,8 @@ export default function CreateListingPage() {
                   onChange={(e) => setListingType(e.target.value)}
                   className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
                 >
-                  <option value="BUY">Cần mua / Tìm mua (User & Seller)</option>
-                  <option value="SELL">Cần bán / Thanh lý (Chỉ Seller)</option>
-                  <option value="TRADE">Trao đổi / Đổi đồ (Chỉ Seller)</option>
+                  <option value="SELL">Cần bán / Thanh lý (Dành cho Seller)</option>
+                  <option value="BUY">Cần mua / Tìm mua (Dành cho tất cả User)</option>
                 </select>
                 {user?.role === 'USER' && listingType === 'SELL' && (
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-center justify-between gap-2">
