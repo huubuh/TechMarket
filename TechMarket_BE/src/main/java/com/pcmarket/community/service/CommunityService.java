@@ -1,12 +1,14 @@
 package com.pcmarket.community.service;
 
 import com.pcmarket.common.exception.ResourceNotFoundException;
-import com.pcmarket.community.dto.CommunityPostDto;
-import com.pcmarket.community.dto.CreateCommunityChannelDto;
-import com.pcmarket.community.dto.CreateCommunityPostDto;
+import com.pcmarket.community.dto.*;
 import com.pcmarket.community.entity.CommunityChannel;
+import com.pcmarket.community.entity.CommunityComment;
 import com.pcmarket.community.entity.CommunityPost;
+import com.pcmarket.community.entity.CommunityPostLike;
 import com.pcmarket.community.repository.CommunityChannelRepository;
+import com.pcmarket.community.repository.CommunityCommentRepository;
+import com.pcmarket.community.repository.CommunityPostLikeRepository;
 import com.pcmarket.community.repository.CommunityPostRepository;
 import com.pcmarket.user.entity.User;
 import com.pcmarket.user.repository.UserRepository;
@@ -19,8 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +32,8 @@ public class CommunityService {
 
     private final CommunityChannelRepository channelRepository;
     private final CommunityPostRepository postRepository;
+    private final CommunityPostLikeRepository postLikeRepository;
+    private final CommunityCommentRepository commentRepository;
     private final UserRepository userRepository;
 
     @Transactional
@@ -66,22 +72,83 @@ public class CommunityService {
                 .build();
 
         post = postRepository.save(post);
-        return toPostDto(post);
+        return toPostDto(post, authorId);
     }
 
     @Transactional(readOnly = true)
-    public Page<CommunityPostDto> getPostsByChannel(UUID channelId, Pageable pageable) {
-        return postRepository.findByChannelId(channelId, pageable).map(this::toPostDto);
+    public Page<CommunityPostDto> getPostsByChannel(UUID channelId, UUID currentUserId, Pageable pageable) {
+        return postRepository.findByChannelId(channelId, pageable)
+                .map(post -> toPostDto(post, currentUserId));
     }
 
     @Transactional
-    public CommunityPostDto likePost(UUID postId) {
+    public CommunityPostDto toggleLikePost(UUID postId, UUID userId) {
         CommunityPost post = postRepository.findById(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("Post", "id", postId));
 
-        post.setLikeCount(post.getLikeCount() + 1);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+
+        Optional<CommunityPostLike> existingLike = postLikeRepository.findByPostIdAndUserId(postId, userId);
+
+        if (existingLike.isPresent()) {
+            // Already liked -> UNLIKE (Delete row & decrement likeCount)
+            postLikeRepository.delete(existingLike.get());
+            post.setLikeCount(Math.max(0, post.getLikeCount() - 1));
+        } else {
+            // Not liked -> LIKE (Insert row & increment likeCount)
+            CommunityPostLike newLike = CommunityPostLike.builder()
+                    .post(post)
+                    .user(user)
+                    .build();
+            postLikeRepository.save(newLike);
+            post.setLikeCount(post.getLikeCount() + 1);
+        }
+
         post = postRepository.save(post);
-        return toPostDto(post);
+        return toPostDto(post, userId);
+    }
+
+    @Transactional
+    public CommunityCommentDto addComment(UUID postId, UUID authorId, CreateCommunityCommentDto dto) {
+        CommunityPost post = postRepository.findById(postId)
+                .orElseThrow(() -> new ResourceNotFoundException("Post", "id", postId));
+
+        User author = userRepository.findById(authorId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", authorId));
+
+        CommunityComment comment = CommunityComment.builder()
+                .post(post)
+                .author(author)
+                .content(dto.getContent())
+                .build();
+
+        comment = commentRepository.save(comment);
+
+        return CommunityCommentDto.builder()
+                .id(comment.getId().toString())
+                .postId(postId.toString())
+                .authorId(author.getId().toString())
+                .authorFullName(author.getFullName())
+                .authorAvatarUrl(author.getAvatarUrl())
+                .content(comment.getContent())
+                .createdAt(comment.getCreatedAt())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CommunityCommentDto> getCommentsByPost(UUID postId) {
+        return commentRepository.findByPostIdOrderByCreatedAtAsc(postId).stream()
+                .map(comment -> CommunityCommentDto.builder()
+                        .id(comment.getId().toString())
+                        .postId(postId.toString())
+                        .authorId(comment.getAuthor().getId().toString())
+                        .authorFullName(comment.getAuthor().getFullName())
+                        .authorAvatarUrl(comment.getAuthor().getAvatarUrl())
+                        .content(comment.getContent())
+                        .createdAt(comment.getCreatedAt())
+                        .build())
+                .collect(Collectors.toList());
     }
 
     @Transactional
@@ -96,7 +163,10 @@ public class CommunityService {
         postRepository.delete(post);
     }
 
-    private CommunityPostDto toPostDto(CommunityPost post) {
+    private CommunityPostDto toPostDto(CommunityPost post, UUID currentUserId) {
+        boolean isLiked = currentUserId != null && postLikeRepository.existsByPostIdAndUserId(post.getId(), currentUserId);
+        long commentCount = commentRepository.countByPostId(post.getId());
+
         return CommunityPostDto.builder()
                 .id(post.getId().toString())
                 .channelId(post.getChannel().getId().toString())
@@ -109,6 +179,8 @@ public class CommunityService {
                 .imageUrl(post.getImageUrl())
                 .likeCount(post.getLikeCount())
                 .isPinned(post.getIsPinned())
+                .isLikedByCurrentUser(isLiked)
+                .commentCount(commentCount)
                 .createdAt(post.getCreatedAt())
                 .build();
     }

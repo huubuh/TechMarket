@@ -3,8 +3,7 @@ package com.pcmarket.community.controller;
 import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.common.dto.ApiResponse;
 import com.pcmarket.common.dto.PagedResponse;
-import com.pcmarket.community.dto.CommunityPostDto;
-import com.pcmarket.community.dto.CreateCommunityPostDto;
+import com.pcmarket.community.dto.*;
 import com.pcmarket.community.entity.CommunityChannel;
 import com.pcmarket.community.service.CommunityService;
 import jakarta.validation.Valid;
@@ -36,10 +35,12 @@ public class CommunityController {
     @GetMapping("/channels/{channelId}/posts")
     public ResponseEntity<ApiResponse<PagedResponse<CommunityPostDto>>> getChannelPosts(
             @PathVariable UUID channelId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "30") int size) {
+        UUID currentUserId = currentUser != null ? currentUser.getId() : null;
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Page<CommunityPostDto> postPage = communityService.getPostsByChannel(channelId, pageable);
+        Page<CommunityPostDto> postPage = communityService.getPostsByChannel(channelId, currentUserId, pageable);
 
         PagedResponse<CommunityPostDto> response = PagedResponse.<CommunityPostDto>builder()
                 .content(postPage.getContent())
@@ -62,8 +63,31 @@ public class CommunityController {
     }
 
     @PostMapping("/posts/{postId}/like")
-    public ResponseEntity<ApiResponse<CommunityPostDto>> likePost(@PathVariable UUID postId) {
-        CommunityPostDto post = communityService.likePost(postId);
+    public ResponseEntity<ApiResponse<CommunityPostDto>> toggleLikePost(
+            @PathVariable UUID postId,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        if (currentUser == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("Vui lòng đăng nhập để thả cảm xúc"));
+        }
+        CommunityPostDto post = communityService.toggleLikePost(postId, currentUser.getId());
         return ResponseEntity.ok(ApiResponse.success(post));
+    }
+
+    @GetMapping("/posts/{postId}/comments")
+    public ResponseEntity<ApiResponse<List<CommunityCommentDto>>> getComments(@PathVariable UUID postId) {
+        List<CommunityCommentDto> comments = communityService.getCommentsByPost(postId);
+        return ResponseEntity.ok(ApiResponse.success(comments));
+    }
+
+    @PostMapping("/posts/{postId}/comments")
+    public ResponseEntity<ApiResponse<CommunityCommentDto>> addComment(
+            @PathVariable UUID postId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody CreateCommunityCommentDto dto) {
+        if (currentUser == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("Vui lòng đăng nhập để bình luận"));
+        }
+        CommunityCommentDto comment = communityService.addComment(postId, currentUser.getId(), dto);
+        return ResponseEntity.ok(ApiResponse.success("Đăng bình luận thành công!", comment));
     }
 }

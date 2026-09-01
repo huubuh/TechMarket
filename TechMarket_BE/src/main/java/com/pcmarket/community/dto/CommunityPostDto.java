@@ -18,5 +18,7 @@ public class CommunityPostDto {
     private String imageUrl;
     private Integer likeCount;
     private Boolean isPinned;
+    private Boolean isLikedByCurrentUser;
+    private Long commentCount;
     private LocalDateTime createdAt;
 }
