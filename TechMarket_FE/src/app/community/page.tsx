@@ -7,6 +7,7 @@ import {
   Users,
   PlusCircle,
   ThumbsUp,
+  Heart,
   Pin,
   Trash2,
   Image as ImageIcon,
@@ -18,6 +19,11 @@ import {
   Hash,
   X,
   CheckCircle2,
+  Flame,
+  Award,
+  ShieldCheck,
+  Share2,
+  HelpCircle,
 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -55,6 +61,7 @@ export default function CommunityPage() {
   const [channels, setChannels] = useState<ChannelItem[]>([]);
   const [selectedChannelId, setSelectedChannelId] = useState<string>('');
   const [posts, setPosts] = useState<PostItem[]>([]);
+  const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({});
 
   const [loadingChannels, setLoadingChannels] = useState(true);
   const [loadingPosts, setLoadingPosts] = useState(false);
@@ -159,6 +166,7 @@ export default function CommunityPage() {
     try {
       const res = await fetchApi<PostItem>(`/community/posts/${postId}/like`, { method: 'POST' });
       if (res.success && res.data) {
+        setLikedPosts((prev) => ({ ...prev, [postId]: !prev[postId] }));
         setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likeCount: res.data.likeCount } : p)));
       }
     } catch {
@@ -212,131 +220,167 @@ export default function CommunityPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-        {/* Header Hero */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 pb-6">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md">
-                <Users className="w-6 h-6" />
-              </div>
-              <h1 className="text-2xl font-black text-slate-900">Cộng Đồng Thảo Luận PC & Gaming Gear</h1>
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Discord / Steam Style Hero Banner Header */}
+        <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-purple-700 via-indigo-700 to-cyan-700 text-white shadow-xl relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="space-y-2 z-10">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold uppercase tracking-wider text-purple-100">
+              <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+              Cộng Đồng Hardware & Gaming PC Hub
             </div>
-            <p className="text-xs text-slate-500 pt-1">
-              Chia sẻ cấu hình, giải đáp thắc mắc ép xung, tư vấn linh kiện và kết nối cộng đồng yêu công nghệ.
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Kênh Thảo Luận Phần Cứng PC Chuẩn Discord</h1>
+            <p className="text-xs text-purple-100 max-w-2xl font-medium">
+              Góc chia sẻ dàn máy PC đẹp, tư vấn build cấu hình, bắt bệnh phần cứng và đàm phán linh kiện cùng hàng ngàn thành viên.
             </p>
           </div>
 
-          {user?.role === 'ADMIN' && (
-            <button
-              onClick={() => setShowAdminChannelModal(true)}
-              className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center gap-1.5"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>+ Tạo Kênh Thảo Luận Mới (Admin)</span>
-            </button>
-          )}
+          <div className="flex items-center gap-3 z-10 shrink-0">
+            {user?.role === 'ADMIN' && (
+              <button
+                onClick={() => setShowAdminChannelModal(true)}
+                className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-amber-500/30 transition flex items-center gap-1.5"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>+ Tạo Kênh Mới (Admin)</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {actionSuccess && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-emerald-700 text-xs font-medium">
+          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-emerald-700 text-xs font-bold shadow-sm">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{actionSuccess}</span>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Left Sidebar: Channels */}
-          <div className="lg:col-span-4 space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider px-1">Các Kênh Thảo Luận</h2>
+        {/* 3-Column Discord Layout Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* COLUMN 1: LEFT DISCORD CHANNELS SIDEBAR */}
+          <div className="lg:col-span-3 space-y-4">
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-4">
+              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h2 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                  <Hash className="w-4 h-4 text-purple-600" />
+                  <span>Danh Sách Kênh (#)</span>
+                </h2>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
+                  {channels.length} Kênh
+                </span>
+              </div>
 
-            {loadingChannels ? (
-              <div className="p-6 text-center text-slate-500 text-xs font-semibold flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 text-purple-600 animate-spin" /> Đang tải kênh...
-              </div>
-            ) : channels.length === 0 ? (
-              <div className="p-6 bg-white rounded-2xl border border-slate-200 text-center text-slate-500 text-xs">
-                Chưa có kênh nào.
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {channels.map((channel) => (
-                  <button
-                    key={channel.id}
-                    onClick={() => setSelectedChannelId(channel.id)}
-                    className={`w-full text-left p-4 rounded-2xl border transition flex items-start gap-3 ${
-                      selectedChannelId === channel.id
-                        ? 'bg-purple-50 border-purple-200 text-purple-900 shadow-sm'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <div className="p-2 rounded-xl bg-purple-100 text-purple-600 shrink-0">
-                      <Hash className="w-4 h-4" />
-                    </div>
-                    <div className="space-y-0.5">
-                      <div className="font-bold text-xs flex items-center gap-1.5">
-                        <span>{channel.name}</span>
-                        {channel.isPinned && <Pin className="w-3 h-3 text-amber-500" />}
+              {loadingChannels ? (
+                <div className="p-6 text-center text-slate-500 text-xs font-semibold flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 text-purple-600 animate-spin" /> Đang tải danh sách kênh...
+                </div>
+              ) : channels.length === 0 ? (
+                <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 text-center text-slate-500 text-xs font-bold">
+                  Chưa có kênh nào.
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {channels.map((channel) => (
+                    <button
+                      key={channel.id}
+                      onClick={() => setSelectedChannelId(channel.id)}
+                      className={`w-full text-left p-3 rounded-2xl border transition-all flex items-center justify-between group ${
+                        selectedChannelId === channel.id
+                          ? 'bg-purple-600 text-white border-purple-600 shadow-md shadow-purple-600/20 font-bold'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 overflow-hidden">
+                        <span className={`font-black text-base ${selectedChannelId === channel.id ? 'text-amber-300' : 'text-purple-600'}`}>
+                          #
+                        </span>
+                        <span className="text-xs font-extrabold truncate">{channel.name}</span>
                       </div>
-                      <p className="text-[11px] text-slate-500 line-clamp-1">{channel.description || 'Kênh thảo luận công nghệ'}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
+                      {channel.isPinned && <Pin className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Quick Community Guidelines Box */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-3">
+              <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <span>Nội Quy Cộng Đồng</span>
+              </h3>
+              <ul className="space-y-2 text-[11px] text-slate-600 font-medium">
+                <li className="flex items-start gap-1.5">
+                  <span className="text-purple-600 font-bold">•</span> Tôn trọng các thành viên và thảo luận văn minh.
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <span className="text-purple-600 font-bold">•</span> Cấm spam tin đăng lừa đảo hoặc gửi link độc hại.
+                </li>
+                <li className="flex items-start gap-1.5">
+                  <span className="text-purple-600 font-bold">•</span> Đăng bài đúng chủ đề của từng kênh (# channel).
+                </li>
+              </ul>
+            </div>
           </div>
 
-          {/* Right Main Feed */}
-          <div className="lg:col-span-8 space-y-6">
-            {/* Selected Channel Header */}
+          {/* COLUMN 2: MAIN DISCUSSION FEED */}
+          <div className="lg:col-span-6 space-y-6">
+            {/* Active Channel Banner */}
             {selectedChannel && (
-              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-1">
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Hash className="w-5 h-5 text-purple-600" />
-                  <span>{selectedChannel.name}</span>
-                </h2>
-                <p className="text-xs text-slate-500">{selectedChannel.description}</p>
+              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+                    <span className="text-purple-600 font-black text-xl">#</span>
+                    <span>{selectedChannel.name}</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 font-medium">{selectedChannel.description}</p>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 bg-purple-50 px-3 py-1.5 rounded-full border border-purple-200">
+                  <Users className="w-4 h-4" />
+                  <span>Cộng đồng Discord</span>
+                </div>
               </div>
             )}
 
-            {/* Create Discussion Post Form */}
-            {isAuthenticated && (
-              <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-lg space-y-4">
-                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <MessageSquare className="w-4 h-4 text-purple-600" />
-                  <span>Đăng bài thảo luận mới</span>
-                </h3>
+            {/* Post Composer Widget */}
+            {isAuthenticated ? (
+              <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-md space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white font-black flex items-center justify-center text-sm shadow-md overflow-hidden shrink-0">
+                    {user?.avatarUrl ? (
+                      <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
+                    ) : (
+                      <span>{user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'U'}</span>
+                    )}
+                  </div>
+                  <span className="text-xs font-bold text-slate-700">Tạo bài viết mới trong kênh #{selectedChannel?.name}</span>
+                </div>
 
                 <form onSubmit={handleCreatePost} className="space-y-3">
                   <input
                     type="text"
                     required
-                    placeholder="Tiêu đề bài viết (VD: Tư vấn cấu hình PC gaming 15 triệu chơi Valorant)..."
+                    placeholder="Tiêu đề bài viết (VD: Hỏi cách ép xung RAM DDR4 3200MHz trên Main B760)..."
                     value={postTitle}
                     onChange={(e) => setPostTitle(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-purple-600 focus:bg-white transition"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-2xl text-xs font-extrabold text-slate-900 focus:outline-none focus:border-purple-600 focus:bg-white transition"
                   />
 
                   <textarea
-                    rows={3}
+                    rows={4}
                     required
-                    placeholder="Nội dung bài viết chi tiết, thắc mắc cần giải đáp..."
+                    placeholder="Viết nội dung bài thảo luận, câu hỏi hoặc chia sẻ góc máy PC của bạn..."
                     value={postContent}
                     onChange={(e) => setPostContent(e.target.value)}
-                    className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-purple-600 focus:bg-white transition"
+                    className="w-full p-4 bg-slate-50 border border-slate-300 rounded-2xl text-xs font-medium text-slate-900 focus:outline-none focus:border-purple-600 focus:bg-white transition"
                   />
 
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-                    <ImageUpload
-                      images={postImages}
-                      onChange={setPostImages}
-                      maxFiles={1}
-                    />
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+                    <ImageUpload images={postImages} onChange={setPostImages} maxFiles={1} />
 
                     <button
                       type="submit"
                       disabled={submittingPost}
-                      className="px-6 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-1.5 disabled:opacity-50 shrink-0"
+                      className="px-6 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-purple-600/25 flex items-center gap-2 transition disabled:opacity-50 shrink-0"
                     >
                       {submittingPost ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                       <span>Đăng bài ngay</span>
@@ -344,24 +388,32 @@ export default function CommunityPage() {
                   </div>
                 </form>
               </div>
+            ) : (
+              <div className="p-6 rounded-3xl bg-white border border-slate-200 text-center space-y-3 shadow-sm">
+                <p className="text-xs font-bold text-slate-700">Đăng nhập ngay để tham gia thảo luận cùng cộng đồng PC Market!</p>
+                <Link href="/login" className="inline-block px-5 py-2 bg-purple-600 text-white text-xs font-extrabold rounded-xl shadow-md">
+                  Đăng nhập
+                </Link>
+              </div>
             )}
 
-            {/* Posts Feed */}
+            {/* Posts Feed Cards */}
             {loadingPosts ? (
-              <div className="p-12 text-center text-slate-500 text-xs font-semibold flex items-center justify-center gap-2">
-                <Loader2 className="w-5 h-5 text-purple-600 animate-spin" /> Đang tải bài thảo luận...
+              <div className="p-16 text-center text-slate-500 text-xs font-semibold flex items-center justify-center gap-2">
+                <Loader2 className="w-5 h-5 text-purple-600 animate-spin" /> Đang tải bài viết thảo luận...
               </div>
             ) : posts.length === 0 ? (
-              <div className="p-12 bg-white rounded-3xl border border-slate-200 text-center text-slate-500 text-xs shadow-sm">
-                Chưa có bài viết nào trong kênh này. Hãy là người đầu tiên mở chủ đề!
+              <div className="p-12 bg-white rounded-3xl border border-slate-200 text-center text-slate-500 text-xs font-bold shadow-sm">
+                Chưa có bài viết nào trong kênh này. Hãy là người đầu tiên chia sẻ!
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 {posts.map((post) => (
-                  <div key={post.id} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
-                    <div className="flex justify-between items-start gap-4">
+                  <div key={post.id} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-md hover:shadow-lg transition space-y-4">
+                    {/* Post Author Info */}
+                    <div className="flex justify-between items-start gap-4 border-b border-slate-100 pb-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-purple-50 text-purple-700 font-bold flex items-center justify-center text-xs overflow-hidden shrink-0">
+                        <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white font-black flex items-center justify-center text-xs overflow-hidden shrink-0 shadow-sm">
                           {post.authorAvatarUrl ? (
                             <img src={post.authorAvatarUrl} alt={post.authorFullName} className="w-full h-full object-cover" />
                           ) : (
@@ -369,8 +421,13 @@ export default function CommunityPage() {
                           )}
                         </div>
                         <div>
-                          <div className="font-bold text-slate-900 text-xs">{post.authorFullName}</div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5">
+                            <span>{post.authorFullName}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-[10px] font-bold">
+                              Member
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 font-medium">
                             {new Date(post.createdAt).toLocaleString('vi-VN')}
                           </div>
                         </div>
@@ -379,7 +436,7 @@ export default function CommunityPage() {
                       {user?.role === 'ADMIN' && (
                         <button
                           onClick={() => handleAdminDeletePost(post.id)}
-                          className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                          className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl transition"
                           title="Xóa bài vi phạm (Admin)"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -387,28 +444,101 @@ export default function CommunityPage() {
                       )}
                     </div>
 
-                    <h3 className="font-extrabold text-sm text-slate-900">{post.title}</h3>
-                    <p className="text-xs text-slate-700 whitespace-pre-line leading-relaxed">{post.content}</p>
+                    {/* Post Content */}
+                    <div className="space-y-2">
+                      <h3 className="font-black text-base text-slate-900 leading-snug">{post.title}</h3>
+                      <p className="text-xs text-slate-700 whitespace-pre-line leading-relaxed">{post.content}</p>
+                    </div>
 
+                    {/* Post Image Attachment */}
                     {post.imageUrl && (
-                      <div className="max-h-80 rounded-2xl overflow-hidden border border-slate-200">
-                        <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover" />
+                      <div className="max-h-96 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
+                        <img src={post.imageUrl} alt={post.title} className="w-full h-full object-contain max-h-96" />
                       </div>
                     )}
 
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                    {/* Interactive Action Bar */}
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                       <button
                         onClick={() => handleLikePost(post.id)}
-                        className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-purple-600 transition"
+                        className={`px-4 py-2 rounded-xl font-extrabold flex items-center gap-2 transition ${
+                          likedPosts[post.id]
+                            ? 'bg-rose-50 text-rose-600 border border-rose-200'
+                            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200'
+                        }`}
                       >
-                        <ThumbsUp className="w-4 h-4" />
+                        <Heart className={`w-4 h-4 ${likedPosts[post.id] ? 'fill-rose-500 text-rose-500 animate-pulse' : 'text-slate-500'}`} />
                         <span>{post.likeCount} Thích</span>
+                      </button>
+
+                      <button
+                        onClick={() => alert('Đã sao chép liên kết bài viết!')}
+                        className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold flex items-center gap-1.5 transition"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>Chia sẻ</span>
                       </button>
                     </div>
                   </div>
                 ))}
               </div>
             )}
+          </div>
+
+          {/* COLUMN 3: RIGHT SIDEBAR (HOT TOPICS & LEADERBOARD) */}
+          <div className="lg:col-span-3 space-y-6">
+            {/* Top Hot Discussions */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-4">
+              <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-3">
+                <Flame className="w-4 h-4 text-orange-500" />
+                <span>Chủ Đề Nổi Bật Hot</span>
+              </h3>
+
+              <div className="space-y-3 text-xs">
+                <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-1">
+                  <span className="text-[10px] font-bold text-amber-700 uppercase">🔥 #vga-card-màn-hình</span>
+                  <h4 className="font-bold text-slate-900 text-xs">So sánh RTX 3060 12GB vs RTX 4060 8GB mua loại nào tốt hơn năm 2026?</h4>
+                  <span className="text-[10px] text-slate-400 font-medium">128 thảo luận • 45 lượt thích</span>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-1">
+                  <span className="text-[10px] font-bold text-purple-700 uppercase">⚡ #cpu-mainboard</span>
+                  <h4 className="font-bold text-slate-900 text-xs">Hướng dẫn ép xung RAM DDR5 6000MHz chạy chuẩn XMP 3.0 mượt nhất</h4>
+                  <span className="text-[10px] text-slate-400 font-medium">89 thảo luận • 32 lượt thích</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Community Top Contributors */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-4">
+              <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-3">
+                <Award className="w-4 h-4 text-amber-500" />
+                <span>Top Thành Viên Tích Cực</span>
+              </h3>
+
+              <div className="space-y-3">
+                {[
+                  { name: 'Ngọc Hiển (Admin)', role: 'VIP Admin', score: '1,450 điểm' },
+                  { name: 'Minh Tuấn (Hardware Pro)', role: 'Verified Seller', score: '980 điểm' },
+                  { name: 'Hoàng Long (Overclocking)', role: 'VIP Member', score: '720 điểm' },
+                ].map((item, idx) => (
+                  <div key={item.name} className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-black text-[10px] flex items-center justify-center">
+                        {idx + 1}
+                      </span>
+                      <div>
+                        <div className="font-extrabold text-slate-900 text-xs">{item.name}</div>
+                        <div className="text-[10px] text-slate-400 font-medium">{item.role}</div>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-black text-purple-600 bg-purple-50 px-2 py-0.5 rounded-full">
+                      {item.score}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -424,7 +554,7 @@ export default function CommunityPage() {
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex items-center gap-2 text-purple-700 font-bold text-lg">
+            <div className="flex items-center gap-2 text-purple-700 font-extrabold text-lg">
               <ShieldAlert className="w-6 h-6 text-purple-600" />
               <span>Tạo Kênh Thảo Luận Mới (Admin)</span>
             </div>
@@ -453,7 +583,7 @@ export default function CommunityPage() {
                   placeholder="VD: Tư Vấn Build PC 15-20 Triệu..."
                   value={newChannelName}
                   onChange={(e) => setNewChannelName(e.target.value)}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none"
+                  className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none"
                 />
               </div>
 
