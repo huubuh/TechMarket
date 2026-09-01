@@ -5,10 +5,12 @@ import lombok.Data;
 
 @Data
 public class CreateCommunityPostDto {
-    @NotBlank(message = "ID kênh không được để trống")
+    @NotBlank(message = "Vui lòng chọn kênh thảo luận")
     private String channelId;
 
-    @NotBlank(message = "Tiêu đề không được để trống")
+    private String prefix = "[Tư vấn]";
+
+    @NotBlank(message = "Tiêu đề bài viết không được để trống")
     private String title;
 
     @NotBlank(message = "Nội dung bài viết không được để trống")

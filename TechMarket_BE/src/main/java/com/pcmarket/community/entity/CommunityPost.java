@@ -39,6 +39,14 @@ public class CommunityPost {
     @Column(name = "image_url")
     private String imageUrl;
 
+    @Column(name = "prefix", length = 50)
+    @Builder.Default
+    private String prefix = "[Tư vấn]";
+
+    @Column(name = "view_count")
+    @Builder.Default
+    private Integer viewCount = 0;
+
     @Column(name = "like_count")
     @Builder.Default
     private Integer likeCount = 0;

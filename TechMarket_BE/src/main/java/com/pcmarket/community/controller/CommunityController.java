@@ -54,6 +54,15 @@ public class CommunityController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
+    @GetMapping("/posts/{postId}")
+    public ResponseEntity<ApiResponse<CommunityPostDto>> getPostById(
+            @PathVariable UUID postId,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        UUID currentUserId = currentUser != null ? currentUser.getId() : null;
+        CommunityPostDto post = communityService.getPostById(postId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success(post));
+    }
+
     @PostMapping("/posts")
     public ResponseEntity<ApiResponse<CommunityPostDto>> createPost(
             @AuthenticationPrincipal CustomUserDetails currentUser,

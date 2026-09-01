@@ -13,9 +13,11 @@ public class CommunityPostDto {
     private String authorId;
     private String authorFullName;
     private String authorAvatarUrl;
+    private String prefix;
     private String title;
     private String content;
     private String imageUrl;
+    private Integer viewCount;
     private Integer likeCount;
     private Boolean isPinned;
     private Boolean isLikedByCurrentUser;

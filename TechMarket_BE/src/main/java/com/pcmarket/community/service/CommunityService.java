@@ -66,6 +66,7 @@ public class CommunityService {
         CommunityPost post = CommunityPost.builder()
                 .channel(channel)
                 .author(author)
+                .prefix(dto.getPrefix() != null ? dto.getPrefix() : "[Tư vấn]")
                 .title(dto.getTitle())
                 .content(dto.getContent())
                 .imageUrl(dto.getImageUrl())
@@ -73,6 +74,16 @@ public class CommunityService {
 
         post = postRepository.save(post);
         return toPostDto(post, authorId);
+    }
+
+    @Transactional
+    public CommunityPostDto getPostById(UUID postId, UUID currentUserId) {
+        CommunityPost post = postRepository.findById(postId)
+                .orElseThrow(() -> new ResourceNotFoundException("Post", "id", postId));
+
+        post.setViewCount((post.getViewCount() != null ? post.getViewCount() : 0) + 1);
+        post = postRepository.save(post);
+        return toPostDto(post, currentUserId);
     }
 
     @Transactional(readOnly = true)
@@ -174,9 +185,11 @@ public class CommunityService {
                 .authorId(post.getAuthor().getId().toString())
                 .authorFullName(post.getAuthor().getFullName())
                 .authorAvatarUrl(post.getAuthor().getAvatarUrl())
+                .prefix(post.getPrefix() != null ? post.getPrefix() : "[Tư vấn]")
                 .title(post.getTitle())
                 .content(post.getContent())
                 .imageUrl(post.getImageUrl())
+                .viewCount(post.getViewCount() != null ? post.getViewCount() : 0)
                 .likeCount(post.getLikeCount())
                 .isPinned(post.getIsPinned())
                 .isLikedByCurrentUser(isLiked)
