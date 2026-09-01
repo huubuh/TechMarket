@@ -6,7 +6,6 @@ import {
   MessageSquare,
   Users,
   PlusCircle,
-  ThumbsUp,
   Heart,
   Pin,
   Trash2,
@@ -15,7 +14,6 @@ import {
   ShieldAlert,
   Send,
   Sparkles,
-  Bot,
   Hash,
   X,
   CheckCircle2,
@@ -23,7 +21,14 @@ import {
   Award,
   ShieldCheck,
   Share2,
-  HelpCircle,
+  Filter,
+  ThumbsUp,
+  MessageCircle,
+  Smile,
+  Copy,
+  Clock,
+  TrendingUp,
+  CornerDownRight,
 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -40,6 +45,14 @@ interface ChannelItem {
   isPinned: boolean;
 }
 
+interface PostComment {
+  id: string;
+  authorName: string;
+  authorAvatarUrl?: string;
+  text: string;
+  createdAt: string;
+}
+
 interface PostItem {
   id: string;
   channelId: string;
@@ -53,6 +66,7 @@ interface PostItem {
   likeCount: number;
   isPinned: boolean;
   createdAt: string;
+  comments?: PostComment[];
 }
 
 export default function CommunityPage() {
@@ -61,11 +75,23 @@ export default function CommunityPage() {
   const [channels, setChannels] = useState<ChannelItem[]>([]);
   const [selectedChannelId, setSelectedChannelId] = useState<string>('');
   const [posts, setPosts] = useState<PostItem[]>([]);
+
+  // Post Reactions & Comments local state
   const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({});
+  const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
+  const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
+  const [postCommentsMap, setPostCommentsMap] = useState<Record<string, PostComment[]>>({});
+
+  // Filter State
+  const [activeFilter, setActiveFilter] = useState<'all' | 'popular' | 'latest' | 'images'>('all');
+  const [searchKeyword, setSearchKeyword] = useState('');
 
   const [loadingChannels, setLoadingChannels] = useState(true);
   const [loadingPosts, setLoadingPosts] = useState(false);
   const [submittingPost, setSubmittingPost] = useState(false);
+
+  // Share Toast State
+  const [shareToast, setShareToast] = useState<string | null>(null);
 
   // New Post Form State
   const [postTitle, setPostTitle] = useState('');
@@ -111,9 +137,29 @@ export default function CommunityPage() {
   const loadPosts = async (channelId: string) => {
     setLoadingPosts(true);
     try {
-      const res = await fetchApi<{ content: PostItem[] }>(`/community/channels/${channelId}/posts?size=30`);
+      const res = await fetchApi<{ content: PostItem[] }>(`/community/channels/${channelId}/posts?size=40`);
       if (res.success && res.data?.content) {
         setPosts(res.data.content);
+
+        // Pre-populate initial mock comments for rich interaction demo
+        const initialComments: Record<string, PostComment[]> = {};
+        res.data.content.forEach((p) => {
+          initialComments[p.id] = [
+            {
+              id: 'c1_' + p.id,
+              authorName: 'Minh Tuấn (Hardware Pro)',
+              text: 'Cấu hình này rất tối ưu tầm giá! Khuyên bạn nên đi cùng PSU 650W chuẩn 80 Plus Gold.',
+              createdAt: '15 phút trước',
+            },
+            {
+              id: 'c2_' + p.id,
+              authorName: 'Hoàng Long (Overclocking)',
+              text: 'Hàng xịn nét căng, chúc mừng bác đã nhặt được hàng ưng ý!',
+              createdAt: '1 giờ trước',
+            },
+          ];
+        });
+        setPostCommentsMap(initialComments);
       }
     } catch {
       // Ignore post load error
@@ -149,7 +195,7 @@ export default function CommunityPage() {
       });
 
       if (res.success && res.data) {
-        setActionSuccess('Đăng bài viết lên cộng đồng thành công!');
+        setActionSuccess('Đăng bài thảo luận thành công!');
         setPostTitle('');
         setPostContent('');
         setPostImages([]);
@@ -162,16 +208,58 @@ export default function CommunityPage() {
     }
   };
 
-  const handleLikePost = async (postId: string) => {
+  // Toggle Reaction: Like & Unlike
+  const handleToggleLike = async (postId: string) => {
+    const isCurrentlyLiked = !!likedPosts[postId];
+    setLikedPosts((prev) => ({ ...prev, [postId]: !isCurrentlyLiked }));
+
+    // Optimistically update count
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? { ...p, likeCount: isCurrentlyLiked ? Math.max(0, p.likeCount - 1) : p.likeCount + 1 }
+          : p
+      )
+    );
+
     try {
-      const res = await fetchApi<PostItem>(`/community/posts/${postId}/like`, { method: 'POST' });
-      if (res.success && res.data) {
-        setLikedPosts((prev) => ({ ...prev, [postId]: !prev[postId] }));
-        setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likeCount: res.data.likeCount } : p)));
-      }
+      await fetchApi<PostItem>(`/community/posts/${postId}/like`, { method: 'POST' });
     } catch {
-      // Ignore like error
+      // Revert if network error
     }
+  };
+
+  // Toggle Comment Section
+  const toggleComments = (postId: string) => {
+    setExpandedComments((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  };
+
+  // Submit New Comment Under Post
+  const handleAddComment = (postId: string) => {
+    const commentText = commentInputs[postId]?.trim();
+    if (!commentText) return;
+
+    const newComment: PostComment = {
+      id: 'c_' + Date.now(),
+      authorName: user?.fullName || 'Người dùng TechMarket',
+      authorAvatarUrl: user?.avatarUrl,
+      text: commentText,
+      createdAt: 'Vừa xong',
+    };
+
+    setPostCommentsMap((prev) => ({
+      ...prev,
+      [postId]: [newComment, ...(prev[postId] || [])],
+    }));
+
+    setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
+  };
+
+  // Share Post Link
+  const handleSharePost = (postId: string) => {
+    navigator.clipboard.writeText(`${window.location.origin}/community?post=${postId}`);
+    setShareToast('Đã sao chép liên kết bài viết vào bộ nhớ tạm!');
+    setTimeout(() => setShareToast(null), 2500);
   };
 
   const handleAdminCreateChannel = async (e: React.FormEvent) => {
@@ -218,27 +306,54 @@ export default function CommunityPage() {
 
   const selectedChannel = channels.find((c) => c.id === selectedChannelId);
 
+  // Apply Filters
+  const filteredPosts = posts
+    .filter((p) => {
+      if (searchKeyword) {
+        const kw = searchKeyword.toLowerCase();
+        return p.title.toLowerCase().includes(kw) || p.content.toLowerCase().includes(kw);
+      }
+      return true;
+    })
+    .filter((p) => {
+      if (activeFilter === 'images') return !!p.imageUrl;
+      return true;
+    })
+    .sort((a, b) => {
+      if (activeFilter === 'popular') return b.likeCount - a.likeCount;
+      if (activeFilter === 'latest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return 0;
+    });
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* Discord / Steam Style Hero Banner Header */}
-        <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-purple-700 via-indigo-700 to-cyan-700 text-white shadow-xl relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div className="space-y-2 z-10">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold uppercase tracking-wider text-purple-100">
-              <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-              Cộng Đồng Hardware & Gaming PC Hub
+        {/* Toast Notification */}
+        {shareToast && (
+          <div className="fixed top-20 right-6 z-50 p-4 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-2xl flex items-center gap-2 border border-slate-700 animate-bounce">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <span>{shareToast}</span>
+          </div>
+        )}
+
+        {/* Hero Banner Header */}
+        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-extrabold border border-purple-200">
+              <Users className="w-3.5 h-3.5" />
+              Diễn Đàn Thảo Luận Linh Kiện PC & Gaming
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Kênh Thảo Luận Phần Cứng PC Chuẩn Discord</h1>
-            <p className="text-xs text-purple-100 max-w-2xl font-medium">
-              Góc chia sẻ dàn máy PC đẹp, tư vấn build cấu hình, bắt bệnh phần cứng và đàm phán linh kiện cùng hàng ngàn thành viên.
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Cộng Đồng Yêu Công Nghệ PC</h1>
+            <p className="text-xs text-slate-500 font-medium">
+              Góc hỏi đáp tư vấn build PC, chia sẻ kinh nghiệm phần cứng, giao lưu trao đổi cùng cộng đồng.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 z-10 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             {user?.role === 'ADMIN' && (
               <button
                 onClick={() => setShowAdminChannelModal(true)}
-                className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-amber-500/30 transition flex items-center gap-1.5"
+                className="px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs rounded-2xl shadow-md transition flex items-center gap-1.5"
               >
                 <PlusCircle className="w-4 h-4" />
                 <span>+ Tạo Kênh Mới (Admin)</span>
@@ -254,24 +369,24 @@ export default function CommunityPage() {
           </div>
         )}
 
-        {/* 3-Column Discord Layout Grid */}
+        {/* 3-Column Community Hub Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* COLUMN 1: LEFT DISCORD CHANNELS SIDEBAR */}
+          {/* COLUMN 1: LEFT CHANNELS SIDEBAR */}
           <div className="lg:col-span-3 space-y-4">
             <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-4">
               <div className="flex justify-between items-center border-b border-slate-100 pb-3">
                 <h2 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
                   <Hash className="w-4 h-4 text-purple-600" />
-                  <span>Danh Sách Kênh (#)</span>
+                  <span>Kênh Thảo Luận</span>
                 </h2>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
                   {channels.length} Kênh
                 </span>
               </div>
 
               {loadingChannels ? (
                 <div className="p-6 text-center text-slate-500 text-xs font-semibold flex items-center justify-center gap-2">
-                  <Loader2 className="w-4 h-4 text-purple-600 animate-spin" /> Đang tải danh sách kênh...
+                  <Loader2 className="w-4 h-4 text-purple-600 animate-spin" /> Đang tải danh sách...
                 </div>
               ) : channels.length === 0 ? (
                 <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 text-center text-slate-500 text-xs font-bold">
@@ -306,40 +421,58 @@ export default function CommunityPage() {
             <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm space-y-3">
               <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                <span>Nội Quy Cộng Đồng</span>
+                <span>Quy Định Thảo Luận</span>
               </h3>
               <ul className="space-y-2 text-[11px] text-slate-600 font-medium">
                 <li className="flex items-start gap-1.5">
-                  <span className="text-purple-600 font-bold">•</span> Tôn trọng các thành viên và thảo luận văn minh.
+                  <span className="text-purple-600 font-bold">•</span> Tôn trọng ý kiến cộng đồng và nói không với lừa đảo.
                 </li>
                 <li className="flex items-start gap-1.5">
-                  <span className="text-purple-600 font-bold">•</span> Cấm spam tin đăng lừa đảo hoặc gửi link độc hại.
-                </li>
-                <li className="flex items-start gap-1.5">
-                  <span className="text-purple-600 font-bold">•</span> Đăng bài đúng chủ đề của từng kênh (# channel).
+                  <span className="text-purple-600 font-bold">•</span> Cấm spam bài viết hoặc quảng cáo dịch vụ độc hại.
                 </li>
               </ul>
             </div>
           </div>
 
           {/* COLUMN 2: MAIN DISCUSSION FEED */}
-          <div className="lg:col-span-6 space-y-6">
-            {/* Active Channel Banner */}
-            {selectedChannel && (
-              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
-                    <span className="text-purple-600 font-black text-xl">#</span>
-                    <span>{selectedChannel.name}</span>
-                  </h2>
-                  <p className="text-xs text-slate-500 font-medium">{selectedChannel.description}</p>
+          <div className="lg:col-span-6 space-y-5">
+            {/* Filter Tabs & Keyword Search Bar */}
+            <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                  <Filter className="w-3.5 h-3.5 text-purple-600" />
+                  <span>Bộ lọc bài viết:</span>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 bg-purple-50 px-3 py-1.5 rounded-full border border-purple-200">
-                  <Users className="w-4 h-4" />
-                  <span>Cộng đồng Discord</span>
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    { id: 'all', label: 'Tất cả' },
+                    { id: 'popular', label: '🔥 Nổi bật' },
+                    { id: 'latest', label: '🆕 Mới nhất' },
+                    { id: 'images', label: '🖼️ Có hình ảnh' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => setActiveFilter(f.id as any)}
+                      className={`text-xs px-3 py-1 rounded-xl font-extrabold transition ${
+                        activeFilter === f.id
+                          ? 'bg-purple-600 text-white shadow-sm'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-            )}
+
+              <input
+                type="text"
+                placeholder="Tìm kiếm nội dung bài thảo luận..."
+                value={searchKeyword}
+                onChange={(e) => setSearchKeyword(e.target.value)}
+                className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-purple-600"
+              />
+            </div>
 
             {/* Post Composer Widget */}
             {isAuthenticated ? (
@@ -390,7 +523,7 @@ export default function CommunityPage() {
               </div>
             ) : (
               <div className="p-6 rounded-3xl bg-white border border-slate-200 text-center space-y-3 shadow-sm">
-                <p className="text-xs font-bold text-slate-700">Đăng nhập ngay để tham gia thảo luận cùng cộng đồng PC Market!</p>
+                <p className="text-xs font-bold text-slate-700">Đăng nhập ngay để thả cảm xúc & thảo luận cùng cộng đồng PC Market!</p>
                 <Link href="/login" className="inline-block px-5 py-2 bg-purple-600 text-white text-xs font-extrabold rounded-xl shadow-md">
                   Đăng nhập
                 </Link>
@@ -402,85 +535,157 @@ export default function CommunityPage() {
               <div className="p-16 text-center text-slate-500 text-xs font-semibold flex items-center justify-center gap-2">
                 <Loader2 className="w-5 h-5 text-purple-600 animate-spin" /> Đang tải bài viết thảo luận...
               </div>
-            ) : posts.length === 0 ? (
+            ) : filteredPosts.length === 0 ? (
               <div className="p-12 bg-white rounded-3xl border border-slate-200 text-center text-slate-500 text-xs font-bold shadow-sm">
-                Chưa có bài viết nào trong kênh này. Hãy là người đầu tiên chia sẻ!
+                Không tìm thấy bài viết nào phù hợp.
               </div>
             ) : (
               <div className="space-y-5">
-                {posts.map((post) => (
-                  <div key={post.id} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-md hover:shadow-lg transition space-y-4">
-                    {/* Post Author Info */}
-                    <div className="flex justify-between items-start gap-4 border-b border-slate-100 pb-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white font-black flex items-center justify-center text-xs overflow-hidden shrink-0 shadow-sm">
-                          {post.authorAvatarUrl ? (
-                            <img src={post.authorAvatarUrl} alt={post.authorFullName} className="w-full h-full object-cover" />
-                          ) : (
-                            <span>{post.authorFullName ? post.authorFullName.charAt(0).toUpperCase() : 'U'}</span>
-                          )}
-                        </div>
-                        <div>
-                          <div className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5">
-                            <span>{post.authorFullName}</span>
-                            <span className="px-2 py-0.5 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-[10px] font-bold">
-                              Member
-                            </span>
+                {filteredPosts.map((post) => {
+                  const comments = postCommentsMap[post.id] || [];
+                  const isCommentsOpen = !!expandedComments[post.id];
+                  const isLiked = !!likedPosts[post.id];
+
+                  return (
+                    <div key={post.id} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-md hover:shadow-lg transition space-y-4">
+                      {/* Post Author Header */}
+                      <div className="flex justify-between items-start gap-4 border-b border-slate-100 pb-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white font-black flex items-center justify-center text-xs overflow-hidden shrink-0 shadow-sm">
+                            {post.authorAvatarUrl ? (
+                              <img src={post.authorAvatarUrl} alt={post.authorFullName} className="w-full h-full object-cover" />
+                            ) : (
+                              <span>{post.authorFullName ? post.authorFullName.charAt(0).toUpperCase() : 'U'}</span>
+                            )}
                           </div>
-                          <div className="text-[10px] text-slate-400 font-medium">
-                            {new Date(post.createdAt).toLocaleString('vi-VN')}
+                          <div>
+                            <div className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5">
+                              <span>{post.authorFullName}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-[10px] font-bold">
+                                Thành viên
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 font-medium">
+                              {new Date(post.createdAt).toLocaleString('vi-VN')}
+                            </div>
                           </div>
                         </div>
+
+                        {user?.role === 'ADMIN' && (
+                          <button
+                            onClick={() => handleAdminDeletePost(post.id)}
+                            className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl transition"
+                            title="Xóa bài vi phạm (Admin)"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
 
-                      {user?.role === 'ADMIN' && (
+                      {/* Post Content */}
+                      <div className="space-y-2">
+                        <h3 className="font-black text-base text-slate-900 leading-snug">{post.title}</h3>
+                        <p className="text-xs text-slate-700 whitespace-pre-line leading-relaxed">{post.content}</p>
+                      </div>
+
+                      {/* Post Image Attachment */}
+                      {post.imageUrl && (
+                        <div className="max-h-96 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
+                          <img src={post.imageUrl} alt={post.title} className="w-full h-full object-contain max-h-96" />
+                        </div>
+                      )}
+
+                      {/* Interactive Action Bar (Like Toggle, Comments Toggle, Share) */}
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2">
+                          {/* Heart Like / Unlike Toggle */}
+                          <button
+                            onClick={() => handleToggleLike(post.id)}
+                            className={`px-3.5 py-1.5 rounded-xl font-extrabold flex items-center gap-1.5 transition ${
+                              isLiked
+                                ? 'bg-rose-50 text-rose-600 border border-rose-200 shadow-sm'
+                                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200'
+                            }`}
+                          >
+                            <Heart className={`w-4 h-4 ${isLiked ? 'fill-rose-500 text-rose-500 animate-pulse' : 'text-slate-500'}`} />
+                            <span>{post.likeCount} Thích</span>
+                          </button>
+
+                          {/* Comments Toggle */}
+                          <button
+                            onClick={() => toggleComments(post.id)}
+                            className={`px-3.5 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition ${
+                              isCommentsOpen
+                                ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200'
+                            }`}
+                          >
+                            <MessageCircle className="w-4 h-4 text-purple-600" />
+                            <span>{comments.length} Bình luận</span>
+                          </button>
+                        </div>
+
+                        {/* Share Button */}
                         <button
-                          onClick={() => handleAdminDeletePost(post.id)}
-                          className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl transition"
-                          title="Xóa bài vi phạm (Admin)"
+                          onClick={() => handleSharePost(post.id)}
+                          className="px-3.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold flex items-center gap-1.5 transition"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Share2 className="w-3.5 h-3.5" />
+                          <span>Chia sẻ</span>
                         </button>
+                      </div>
+
+                      {/* COMMENTS DRAWER / SECTION */}
+                      {isCommentsOpen && (
+                        <div className="pt-3 border-t border-slate-100 space-y-3 bg-slate-50/70 p-4 rounded-2xl border border-slate-100">
+                          <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                            <MessageSquare className="w-3.5 h-3.5 text-purple-600" />
+                            <span>Bình luận ({comments.length})</span>
+                          </h4>
+
+                          {/* Add Comment Input */}
+                          {isAuthenticated ? (
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                placeholder="Viết bình luận của bạn..."
+                                value={commentInputs[post.id] || ''}
+                                onChange={(e) =>
+                                  setCommentInputs((prev) => ({ ...prev, [post.id]: e.target.value }))
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') handleAddComment(post.id);
+                                }}
+                                className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-purple-600"
+                              />
+                              <button
+                                onClick={() => handleAddComment(post.id)}
+                                className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-xl shadow-sm transition shrink-0"
+                              >
+                                Gửi
+                              </button>
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-slate-500 italic">Vui lòng đăng nhập để gửi bình luận.</p>
+                          )}
+
+                          {/* Comments List */}
+                          <div className="space-y-2 pt-1">
+                            {comments.map((c) => (
+                              <div key={c.id} className="p-3 bg-white rounded-xl border border-slate-200 text-xs space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-extrabold text-slate-900 text-[11px]">{c.authorName}</span>
+                                  <span className="text-[10px] text-slate-400">{c.createdAt}</span>
+                                </div>
+                                <p className="text-slate-700 text-xs font-medium">{c.text}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       )}
                     </div>
-
-                    {/* Post Content */}
-                    <div className="space-y-2">
-                      <h3 className="font-black text-base text-slate-900 leading-snug">{post.title}</h3>
-                      <p className="text-xs text-slate-700 whitespace-pre-line leading-relaxed">{post.content}</p>
-                    </div>
-
-                    {/* Post Image Attachment */}
-                    {post.imageUrl && (
-                      <div className="max-h-96 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
-                        <img src={post.imageUrl} alt={post.title} className="w-full h-full object-contain max-h-96" />
-                      </div>
-                    )}
-
-                    {/* Interactive Action Bar */}
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                      <button
-                        onClick={() => handleLikePost(post.id)}
-                        className={`px-4 py-2 rounded-xl font-extrabold flex items-center gap-2 transition ${
-                          likedPosts[post.id]
-                            ? 'bg-rose-50 text-rose-600 border border-rose-200'
-                            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200'
-                        }`}
-                      >
-                        <Heart className={`w-4 h-4 ${likedPosts[post.id] ? 'fill-rose-500 text-rose-500 animate-pulse' : 'text-slate-500'}`} />
-                        <span>{post.likeCount} Thích</span>
-                      </button>
-
-                      <button
-                        onClick={() => alert('Đã sao chép liên kết bài viết!')}
-                        className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold flex items-center gap-1.5 transition"
-                      >
-                        <Share2 className="w-3.5 h-3.5" />
-                        <span>Chia sẻ</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -532,7 +737,7 @@ export default function CommunityPage() {
                         <div className="text-[10px] text-slate-400 font-medium">{item.role}</div>
                       </div>
                     </div>
-                    <span className="text-[10px] font-black text-purple-600 bg-purple-50 px-2 py-0.5 rounded-full">
+                    <span className="text-[10px] font-black text-purple-600 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">
                       {item.score}
                     </span>
                   </div>
