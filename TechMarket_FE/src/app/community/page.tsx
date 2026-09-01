@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   MessageSquare,
   Users,
@@ -63,23 +64,23 @@ interface ThreadItem {
   createdAt: string;
 }
 
-const VOZ_BOXES = [
-  { id: 'f68', code: 'f68', name: 'Máy Tính Để Bàn & Phần Cứng', desc: 'Hỏi đáp bắt bệnh, tư vấn cấu hình PC, ép xung RAM/CPU', icon: Monitor, color: 'text-cyan-600 bg-cyan-50 border-cyan-200' },
-  { id: 'f17', code: 'f17', name: 'Chuyện Trò Công Nghệ & Tin Tức', desc: 'Đánh giá linh kiện mới, tin tức phần cứng hot, thảo luận chung', icon: Cpu, color: 'text-purple-600 bg-purple-50 border-purple-200' },
-  { id: 'f368', code: 'f368', name: 'Chợ VOZ - Mua Bán Linh Kiện PC', desc: 'Rao vặt thanh lý đồ cũ, trao đổi linh kiện giá tốt', icon: ShoppingCart, color: 'text-amber-600 bg-amber-50 border-amber-200' },
-  { id: 'f31', code: 'f31', name: 'Gaming Gear & Bàn Phím Cơ', desc: 'Bàn phím cơ custom, chuột gaming, tai nghe, màn hình', icon: Headphones, color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
+const VOZ_BOX_CARDS = [
+  { code: 'f68', name: 'f68 - Máy Tính Để Bàn', desc: 'Tư vấn build PC, hỏi đáp phần cứng, ép xung', icon: Monitor, color: 'text-cyan-600 bg-cyan-50 border-cyan-200' },
+  { code: 'f17', name: 'f17 - Chuyện Trò Công Nghệ', desc: 'Đánh giá linh kiện mới, tin tức hot', icon: Cpu, color: 'text-purple-600 bg-purple-50 border-purple-200' },
+  { code: 'f368', name: 'f368 - Chợ VOZ Linh Kiện', desc: 'Rao vặt thanh lý đồ cũ giá tốt', icon: ShoppingCart, color: 'text-amber-600 bg-amber-50 border-amber-200' },
+  { code: 'f31', name: 'f31 - Gaming Gear', desc: 'Bàn phím cơ, chuột gaming, tai nghe', icon: Headphones, color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
 ];
 
 const PREFIX_OPTIONS = ['[Tư vấn]', '[Review]', '[Hỏi ngu]', '[Tin tức]', '[Thanh lý]', '[Thắc mắc]'];
 
 export default function VozCommunityPage() {
+  const router = useRouter();
   const { user, isAuthenticated } = useAuthStore();
 
   const [channels, setChannels] = useState<ChannelItem[]>([]);
   const [selectedChannelId, setSelectedChannelId] = useState<string>('');
   const [threads, setThreads] = useState<ThreadItem[]>([]);
 
-  const [activeBoxCode, setActiveBoxCode] = useState<string>('f68');
   const [selectedPrefix, setSelectedPrefix] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -233,32 +234,33 @@ export default function VozCommunityPage() {
           </div>
         )}
 
-        {/* VOZ Box Category Grid Selector */}
+        {/* VOZ Box Cards Grid Selector */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {VOZ_BOXES.map((box) => {
-            const Icon = box.icon;
-            const isActive = activeBoxCode === box.code;
+          {channels.map((chan, idx) => {
+            const boxCard = VOZ_BOX_CARDS[idx] || VOZ_BOX_CARDS[0];
+            const Icon = boxCard.icon;
+            const isActive = selectedChannelId === chan.id;
             return (
               <button
-                key={box.id}
-                onClick={() => setActiveBoxCode(box.code)}
+                key={chan.id}
+                onClick={() => setSelectedChannelId(chan.id)}
                 className={`p-4 rounded-3xl border text-left transition flex items-start gap-3.5 ${
                   isActive
                     ? 'bg-white border-cyan-600 shadow-md ring-2 ring-cyan-600/20'
                     : 'bg-white border-slate-200 hover:bg-slate-100/80 shadow-sm'
                 }`}
               >
-                <div className={`p-3 rounded-2xl border ${box.color} shrink-0`}>
+                <div className={`p-3 rounded-2xl border ${boxCard.color} shrink-0`}>
                   <Icon className="w-5 h-5" />
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 uppercase">
-                      {box.code}
+                      {boxCard.code}
                     </span>
-                    <h3 className="font-extrabold text-xs text-slate-900 line-clamp-1">{box.name}</h3>
+                    <h3 className="font-extrabold text-xs text-slate-900 line-clamp-1">{chan.name}</h3>
                   </div>
-                  <p className="text-[11px] text-slate-500 line-clamp-2">{box.desc}</p>
+                  <p className="text-[11px] text-slate-500 line-clamp-2">{chan.description || boxCard.desc}</p>
                 </div>
               </button>
             );
@@ -274,7 +276,7 @@ export default function VozCommunityPage() {
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-1 rounded-xl bg-cyan-600 text-white font-black text-xs">
-                    {activeBoxCode}
+                    BOX
                   </span>
                   <h2 className="text-base font-black text-slate-900">
                     {selectedChannel?.name || 'Máy Tính Để Bàn & Phần Cứng'}
@@ -337,14 +339,15 @@ export default function VozCommunityPage() {
                 <div className="hidden sm:grid grid-cols-12 gap-4 px-6 py-3 bg-slate-50 text-[11px] font-black text-slate-500 uppercase tracking-wider">
                   <div className="col-span-7">Chủ đề / Tiêu đề thớt</div>
                   <div className="col-span-2 text-center">Trả lời / Xem</div>
-                  <div className="col-span-3 text-right">Bài cuối</div>
+                  <div className="col-span-3 text-right">Xem thớt</div>
                 </div>
 
                 {/* Thread Items */}
                 {filteredThreads.map((thread) => (
                   <div
                     key={thread.id}
-                    className="p-4 sm:px-6 sm:py-4 hover:bg-slate-50/80 transition flex flex-col sm:grid sm:grid-cols-12 gap-3 items-start sm:items-center"
+                    onClick={() => router.push(`/community/thread/${thread.id}`)}
+                    className="p-4 sm:px-6 sm:py-4 hover:bg-slate-50 transition flex flex-col sm:grid sm:grid-cols-12 gap-3 items-start sm:items-center cursor-pointer group"
                   >
                     {/* Title & Author Info */}
                     <div className="sm:col-span-7 space-y-1">
@@ -357,12 +360,9 @@ export default function VozCommunityPage() {
                         <span className="px-2 py-0.5 rounded bg-cyan-100 text-cyan-800 font-black text-[10px]">
                           {thread.prefix || '[Tư vấn]'}
                         </span>
-                        <Link
-                          href={`/community/thread/${thread.id}`}
-                          className="font-extrabold text-sm text-slate-900 hover:text-cyan-600 transition line-clamp-1"
-                        >
+                        <span className="font-extrabold text-sm text-slate-900 group-hover:text-cyan-600 transition line-clamp-1">
                           {thread.title}
-                        </Link>
+                        </span>
                       </div>
 
                       <div className="flex items-center gap-2 text-[11px] text-slate-500">
@@ -389,15 +389,12 @@ export default function VozCommunityPage() {
                       </span>
                     </div>
 
-                    {/* Last Reply Info / Direct Link */}
+                    {/* Action Button Link */}
                     <div className="sm:col-span-3 text-right space-y-1 w-full sm:w-auto flex sm:block justify-between items-center border-t sm:border-t-0 border-slate-100 pt-2 sm:pt-0">
-                      <Link
-                        href={`/community/thread/${thread.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-cyan-50 hover:text-cyan-600 text-xs font-bold text-slate-700 transition"
-                      >
+                      <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 group-hover:bg-cyan-600 group-hover:text-white text-xs font-bold text-slate-700 transition">
                         <span>Xem thớt</span>
                         <ChevronRight className="w-3.5 h-3.5" />
-                      </Link>
+                      </span>
                     </div>
                   </div>
                 ))}
