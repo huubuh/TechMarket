@@ -20,6 +20,11 @@ import {
   AlertTriangle,
   FileText,
   Building,
+  MessageSquare,
+  PlusCircle,
+  Hash,
+  Eye,
+  X,
 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -76,11 +81,29 @@ interface ReportItem {
   createdAt: string;
 }
 
+interface ChannelItem {
+  id: string;
+  name: string;
+  description: string;
+  categoryName: string;
+}
+
+interface ForumThreadItem {
+  id: string;
+  channelName: string;
+  authorFullName: string;
+  prefix: string;
+  title: string;
+  viewCount: number;
+  commentCount: number;
+  createdAt: string;
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter();
   const { user: authUser, isAuthenticated } = useAuthStore();
 
-  const [activeTab, setActiveTab] = useState<'users' | 'sellers' | 'reports'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'sellers' | 'reports' | 'forum'>('users');
   const [stats, setStats] = useState<AdminStats | null>(null);
 
   // Users Tab
@@ -95,6 +118,18 @@ export default function AdminDashboardPage() {
   // Reports Tab
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
+
+  // Forum Tab
+  const [channels, setChannels] = useState<ChannelItem[]>([]);
+  const [threads, setThreads] = useState<ForumThreadItem[]>([]);
+  const [loadingForum, setLoadingForum] = useState(false);
+
+  // Admin Modal Create Channel
+  const [showChannelModal, setShowChannelModal] = useState(false);
+  const [newBoxName, setNewBoxName] = useState('');
+  const [newBoxDesc, setNewBoxDesc] = useState('');
+  const [newBoxCategory, setNewBoxCategory] = useState('BUILD PC & TƯ VẤN');
+  const [creatingBox, setCreatingBox] = useState(false);
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
@@ -112,6 +147,7 @@ export default function AdminDashboardPage() {
     loadUsers();
     loadSellerRequests();
     loadReports();
+    loadForumData();
   }, [isAuthenticated, authUser, router]);
 
   const loadAdminStats = async () => {
@@ -165,6 +201,28 @@ export default function AdminDashboardPage() {
       // Ignore reports load error
     } finally {
       setLoadingReports(false);
+    }
+  };
+
+  const loadForumData = async () => {
+    setLoadingForum(true);
+    try {
+      const resChan = await fetchApi<ChannelItem[]>('/community/channels');
+      if (resChan.success && resChan.data) {
+        setChannels(resChan.data);
+        if (resChan.data.length > 0) {
+          const resPosts = await fetchApi<{ content: ForumThreadItem[] }>(
+            `/community/channels/${resChan.data[0].id}/posts?size=50`
+          );
+          if (resPosts.success && resPosts.data?.content) {
+            setThreads(resPosts.data.content);
+          }
+        }
+      }
+    } catch {
+      // Ignore forum load error
+    } finally {
+      setLoadingForum(false);
     }
   };
 
@@ -286,6 +344,49 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Forum Moderation Actions
+  const handleDeleteThread = async (postId: string) => {
+    if (!confirm('Bạn có chắc chắn muốn xóa thớt diễn đàn vi phạm này?')) return;
+
+    try {
+      const res = await fetchApi<void>(`/admin/community/posts/${postId}`, { method: 'DELETE' });
+      if (res.success) {
+        setActionSuccess('Xóa thớt diễn đàn vi phạm thành công!');
+        setThreads((prev) => prev.filter((t) => t.id !== postId));
+      }
+    } catch {
+      alert('Xóa thớt thất bại.');
+    }
+  };
+
+  const handleCreateBoxChannel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingBox(true);
+
+    try {
+      const res = await fetchApi<ChannelItem>('/admin/community/channels', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newBoxName,
+          description: newBoxDesc,
+          categoryName: newBoxCategory,
+        }),
+      });
+
+      if (res.success && res.data) {
+        setActionSuccess('Tạo Box Diễn Đàn mới thành công!');
+        setShowChannelModal(false);
+        setNewBoxName('');
+        setNewBoxDesc('');
+        loadForumData();
+      }
+    } catch {
+      alert('Tạo Box thất bại.');
+    } finally {
+      setCreatingBox(false);
+    }
+  };
+
   if (authUser?.role !== 'ADMIN') {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -317,7 +418,7 @@ export default function AdminDashboardPage() {
               <h1 className="text-2xl font-bold text-slate-900">Bảng Quản trị Admin (Admin Console)</h1>
             </div>
             <p className="text-xs text-slate-500 pt-1">
-              Duyệt đơn đăng ký Seller, xử lý tố cáo lừa đảo & quản lý hệ thống phân quyền
+              Duyệt đơn Seller, kiểm duyệt thớt VOZ, xử lý báo cáo vi phạm & phân quyền hệ thống
             </p>
           </div>
 
@@ -381,10 +482,10 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 gap-3">
+        <div className="flex border-b border-slate-200 gap-3 overflow-x-auto">
           <button
             onClick={() => setActiveTab('users')}
-            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition ${
+            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
               activeTab === 'users' ? 'border-purple-600 text-purple-700' : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
@@ -394,25 +495,32 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveTab('sellers')}
-            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition relative ${
+            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
               activeTab === 'sellers' ? 'border-purple-600 text-purple-700' : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
             <Store className="w-4 h-4 text-amber-600" />
             <span>Duyệt Đăng ký Seller ({sellerRequests.filter(r => r.status === 'PENDING').length})</span>
-            {sellerRequests.some(r => r.status === 'PENDING') && (
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('forum')}
+            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+              activeTab === 'forum' ? 'border-purple-600 text-purple-700' : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            <MessageSquare className="w-4 h-4 text-cyan-600" />
+            <span>Quản lý Diễn Đàn VOZ ({threads.length} thớt)</span>
           </button>
 
           <button
             onClick={() => setActiveTab('reports')}
-            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition relative ${
+            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
               activeTab === 'reports' ? 'border-purple-600 text-purple-700' : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
             <AlertTriangle className="w-4 h-4 text-rose-600" />
-            <span>Xử lý Tố cáo Lừa đảo ({reports.filter(r => r.status === 'PENDING').length})</span>
+            <span>Xử lý Tố cáo ({reports.filter(r => r.status === 'PENDING').length})</span>
           </button>
         </div>
 
@@ -521,7 +629,7 @@ export default function AdminDashboardPage() {
                 <Loader2 className="w-5 h-5 text-amber-600 animate-spin" /> Đang tải danh sách đăng ký Seller...
               </div>
             ) : sellerRequests.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-xs">Hiện tại không có đơn đăng ký Seller nào.</div>
+              <div className="p-8 text-center text-slate-400 text-xs font-bold">Hiện tại không có đơn đăng ký Seller nào.</div>
             ) : (
               <div className="overflow-x-auto rounded-2xl border border-slate-200">
                 <table className="w-full text-left text-xs text-slate-700">
@@ -602,7 +710,98 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 3: REPORTS QUEUE */}
+        {/* TAB 3: VOZ FORUM MODERATION */}
+        {activeTab === 'forum' && (
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xl space-y-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div className="space-y-0.5">
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <MessageSquare className="w-5 h-5 text-cyan-600" />
+                  <span>Quản Lý & Kiểm Duyệt Thớt Diễn Đàn VOZ</span>
+                </h2>
+                <p className="text-xs text-slate-500">Quản lý Box chuyên mục và xóa các thớt vi phạm bản quyền hoặc nội quy</p>
+              </div>
+
+              <button
+                onClick={() => setShowChannelModal(true)}
+                className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center gap-1.5 shrink-0"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>+ Tạo Box Chuyên Mục Mới</span>
+              </button>
+            </div>
+
+            {/* Channels Summary */}
+            <div className="flex flex-wrap gap-2">
+              {channels.map((chan) => (
+                <div key={chan.id} className="px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 flex items-center gap-2">
+                  <Hash className="w-3.5 h-3.5 text-cyan-600" />
+                  <span>{chan.name}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Threads Moderation Table */}
+            {loadingForum ? (
+              <div className="p-12 text-center text-slate-500 text-xs font-semibold flex items-center justify-center gap-2">
+                <Loader2 className="w-5 h-5 text-cyan-600 animate-spin" /> Đang tải danh sách thớt diễn đàn...
+              </div>
+            ) : threads.length === 0 ? (
+              <div className="p-8 text-center text-slate-400 text-xs font-bold">Hiện không có thớt nào.</div>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                <table className="w-full text-left text-xs text-slate-700">
+                  <thead className="bg-slate-100 font-bold text-slate-900 uppercase text-[11px] border-b border-slate-200">
+                    <tr>
+                      <th className="p-3.5">Tiêu đề Thớt</th>
+                      <th className="p-3.5">Thớt thủ</th>
+                      <th className="p-3.5">Xem / Trả lời</th>
+                      <th className="p-3.5">Ngày lập</th>
+                      <th className="p-3.5 text-right">Xử lý Admin</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {threads.map((t) => (
+                      <tr key={t.id} className="hover:bg-slate-50/80 transition">
+                        <td className="p-3.5 max-w-xs space-y-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded bg-cyan-100 text-cyan-800 font-bold text-[10px]">
+                              {t.prefix || '[Tư vấn]'}
+                            </span>
+                            <span className="font-bold text-slate-900 line-clamp-1">{t.title}</span>
+                          </div>
+                        </td>
+                        <td className="p-3.5 font-semibold text-slate-800">{t.authorFullName}</td>
+                        <td className="p-3.5 font-mono text-slate-700">
+                          {t.viewCount || 0} lượt xem • {t.commentCount || 0} trả lời
+                        </td>
+                        <td className="p-3.5 text-slate-500">
+                          {new Date(t.createdAt).toLocaleDateString('vi-VN')}
+                        </td>
+                        <td className="p-3.5 text-right space-x-2">
+                          <Link
+                            href={`/community/thread/${t.id}`}
+                            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-[11px] inline-block"
+                          >
+                            Xem thớt
+                          </Link>
+                          <button
+                            onClick={() => handleDeleteThread(t.id)}
+                            className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg text-[11px] shadow-sm"
+                          >
+                            Xóa thớt vi phạm
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: REPORTS QUEUE */}
         {activeTab === 'reports' && (
           <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xl space-y-6">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -615,7 +814,7 @@ export default function AdminDashboardPage() {
                 <Loader2 className="w-5 h-5 text-rose-600 animate-spin" /> Đang tải danh sách tố cáo...
               </div>
             ) : reports.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-xs">Hiện chưa có báo cáo vi phạm nào từ người dùng.</div>
+              <div className="p-8 text-center text-slate-400 text-xs font-bold">Hiện chưa có báo cáo vi phạm nào từ người dùng.</div>
             ) : (
               <div className="overflow-x-auto rounded-2xl border border-slate-200">
                 <table className="w-full text-left text-xs text-slate-700">
@@ -685,6 +884,49 @@ export default function AdminDashboardPage() {
           </div>
         )}
       </div>
+
+      {/* CREATE BOX MODAL */}
+      {showChannelModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 border border-slate-200 relative text-slate-900">
+            <button onClick={() => setShowChannelModal(false)} className="absolute top-4 right-4 p-1 text-slate-400 hover:text-slate-600">
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2 text-purple-700 font-extrabold text-lg">
+              <PlusCircle className="w-6 h-6 text-purple-600" />
+              <span>Tạo Box Chuyên Mục Diễn Đàn Mới</span>
+            </div>
+
+            <form onSubmit={handleCreateBoxChannel} className="space-y-4 text-xs">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Chủ đề phân loại *</label>
+                <select value={newBoxCategory} onChange={(e) => setNewBoxCategory(e.target.value)} className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none">
+                  <option value="BUILD PC & TƯ VẤN">BUILD PC & TƯ VẤN</option>
+                  <option value="GAMING GEAR">GAMING GEAR & PHÍM CƠ</option>
+                  <option value="THỜI NGHỆ MUA BÁN">THỜI NGHỆ MUA BÁN</option>
+                  <option value="THẢO LUẬN CHUNG">THẢO LUẬN CHUNG</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Tên Box Diễn Đàn (VD: f68 - Máy Tính)*</label>
+                <input type="text" required placeholder="VD: f68 - Máy Tính Để Bàn..." value={newBoxName} onChange={(e) => setNewBoxName(e.target.value)} className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none" />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Mô tả Box</label>
+                <textarea rows={3} placeholder="Mô tả mục đích box..." value={newBoxDesc} onChange={(e) => setNewBoxDesc(e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none" />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowChannelModal(false)} className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-xl">Hủy bỏ</button>
+                <button type="submit" disabled={creatingBox} className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl shadow-md transition">{creatingBox ? 'Đang tạo...' : 'Tạo Box ngay'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
