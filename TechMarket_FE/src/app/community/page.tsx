@@ -22,13 +22,7 @@ import {
   ShieldCheck,
   Share2,
   Filter,
-  ThumbsUp,
   MessageCircle,
-  Smile,
-  Copy,
-  Clock,
-  TrendingUp,
-  CornerDownRight,
 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -47,9 +41,11 @@ interface ChannelItem {
 
 interface PostComment {
   id: string;
-  authorName: string;
-  authorAvatarUrl?: string;
-  text: string;
+  postId: string;
+  authorId: string;
+  authorFullName: string;
+  authorAvatarUrl: string;
+  content: string;
   createdAt: string;
 }
 
@@ -65,8 +61,9 @@ interface PostItem {
   imageUrl: string;
   likeCount: number;
   isPinned: boolean;
+  isLikedByCurrentUser?: boolean;
+  commentCount?: number;
   createdAt: string;
-  comments?: PostComment[];
 }
 
 export default function CommunityPage() {
@@ -76,11 +73,11 @@ export default function CommunityPage() {
   const [selectedChannelId, setSelectedChannelId] = useState<string>('');
   const [posts, setPosts] = useState<PostItem[]>([]);
 
-  // Post Reactions & Comments local state
-  const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({});
+  // Local state for expanded comments & comments map
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
   const [postCommentsMap, setPostCommentsMap] = useState<Record<string, PostComment[]>>({});
+  const [loadingCommentsMap, setLoadingCommentsMap] = useState<Record<string, boolean>>({});
 
   // Filter State
   const [activeFilter, setActiveFilter] = useState<'all' | 'popular' | 'latest' | 'images'>('all');
@@ -140,26 +137,6 @@ export default function CommunityPage() {
       const res = await fetchApi<{ content: PostItem[] }>(`/community/channels/${channelId}/posts?size=40`);
       if (res.success && res.data?.content) {
         setPosts(res.data.content);
-
-        // Pre-populate initial mock comments for rich interaction demo
-        const initialComments: Record<string, PostComment[]> = {};
-        res.data.content.forEach((p) => {
-          initialComments[p.id] = [
-            {
-              id: 'c1_' + p.id,
-              authorName: 'Minh Tuấn (Hardware Pro)',
-              text: 'Cấu hình này rất tối ưu tầm giá! Khuyên bạn nên đi cùng PSU 650W chuẩn 80 Plus Gold.',
-              createdAt: '15 phút trước',
-            },
-            {
-              id: 'c2_' + p.id,
-              authorName: 'Hoàng Long (Overclocking)',
-              text: 'Hàng xịn nét căng, chúc mừng bác đã nhặt được hàng ưng ý!',
-              createdAt: '1 giờ trước',
-            },
-          ];
-        });
-        setPostCommentsMap(initialComments);
       }
     } catch {
       // Ignore post load error
@@ -208,51 +185,85 @@ export default function CommunityPage() {
     }
   };
 
-  // Toggle Reaction: Like & Unlike
+  // Toggle Reaction: Real Backend Persistent Like & Unlike
   const handleToggleLike = async (postId: string) => {
-    const isCurrentlyLiked = !!likedPosts[postId];
-    setLikedPosts((prev) => ({ ...prev, [postId]: !isCurrentlyLiked }));
-
-    // Optimistically update count
-    setPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId
-          ? { ...p, likeCount: isCurrentlyLiked ? Math.max(0, p.likeCount - 1) : p.likeCount + 1 }
-          : p
-      )
-    );
+    if (!isAuthenticated) {
+      alert('Vui lòng đăng nhập để thả cảm xúc bài viết.');
+      return;
+    }
 
     try {
-      await fetchApi<PostItem>(`/community/posts/${postId}/like`, { method: 'POST' });
+      const res = await fetchApi<PostItem>(`/community/posts/${postId}/like`, { method: 'POST' });
+      if (res.success && res.data) {
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.id === postId
+              ? {
+                  ...p,
+                  likeCount: res.data.likeCount,
+                  isLikedByCurrentUser: res.data.isLikedByCurrentUser,
+                }
+              : p
+          )
+        );
+      }
     } catch {
       // Revert if network error
     }
   };
 
-  // Toggle Comment Section
-  const toggleComments = (postId: string) => {
-    setExpandedComments((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  // Toggle & Fetch Persistent Comments from Backend
+  const toggleComments = async (postId: string) => {
+    const isOpening = !expandedComments[postId];
+    setExpandedComments((prev) => ({ ...prev, [postId]: isOpening }));
+
+    if (isOpening && !postCommentsMap[postId]) {
+      setLoadingCommentsMap((prev) => ({ ...prev, [postId]: true }));
+      try {
+        const res = await fetchApi<PostComment[]>(`/community/posts/${postId}/comments`);
+        if (res.success && res.data) {
+          setPostCommentsMap((prev) => ({ ...prev, [postId]: res.data }));
+        }
+      } catch {
+        // Ignore load comments error
+      } fontFinally: {
+        setLoadingCommentsMap((prev) => ({ ...prev, [postId]: false }));
+      }
+    }
   };
 
-  // Submit New Comment Under Post
-  const handleAddComment = (postId: string) => {
+  // Submit Persistent Comment to Backend DB
+  const handleAddComment = async (postId: string) => {
+    if (!isAuthenticated) {
+      alert('Vui lòng đăng nhập để gửi bình luận.');
+      return;
+    }
+
     const commentText = commentInputs[postId]?.trim();
     if (!commentText) return;
 
-    const newComment: PostComment = {
-      id: 'c_' + Date.now(),
-      authorName: user?.fullName || 'Người dùng TechMarket',
-      authorAvatarUrl: user?.avatarUrl,
-      text: commentText,
-      createdAt: 'Vừa xong',
-    };
+    try {
+      const res = await fetchApi<PostComment>(`/community/posts/${postId}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({ content: commentText }),
+      });
 
-    setPostCommentsMap((prev) => ({
-      ...prev,
-      [postId]: [newComment, ...(prev[postId] || [])],
-    }));
+      if (res.success && res.data) {
+        setPostCommentsMap((prev) => ({
+          ...prev,
+          [postId]: [...(prev[postId] || []), res.data],
+        }));
 
-    setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
+        // Increment comment count locally
+        setPosts((prev) =>
+          prev.map((p) => (p.id === postId ? { ...p, commentCount: (p.commentCount || 0) + 1 } : p))
+        );
+
+        setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
+      }
+    } catch {
+      alert('Gửi bình luận thất bại.');
+    }
   };
 
   // Share Post Link
@@ -544,7 +555,8 @@ export default function CommunityPage() {
                 {filteredPosts.map((post) => {
                   const comments = postCommentsMap[post.id] || [];
                   const isCommentsOpen = !!expandedComments[post.id];
-                  const isLiked = !!likedPosts[post.id];
+                  const isLoadingComments = !!loadingCommentsMap[post.id];
+                  const isLiked = !!post.isLikedByCurrentUser;
 
                   return (
                     <div key={post.id} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-md hover:shadow-lg transition space-y-4">
@@ -598,7 +610,7 @@ export default function CommunityPage() {
                       {/* Interactive Action Bar (Like Toggle, Comments Toggle, Share) */}
                       <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2">
-                          {/* Heart Like / Unlike Toggle */}
+                          {/* Heart Like / Unlike Toggle (Persistent) */}
                           <button
                             onClick={() => handleToggleLike(post.id)}
                             className={`px-3.5 py-1.5 rounded-xl font-extrabold flex items-center gap-1.5 transition ${
@@ -621,7 +633,7 @@ export default function CommunityPage() {
                             }`}
                           >
                             <MessageCircle className="w-4 h-4 text-purple-600" />
-                            <span>{comments.length} Bình luận</span>
+                            <span>{post.commentCount || comments.length} Bình luận</span>
                           </button>
                         </div>
 
@@ -635,12 +647,12 @@ export default function CommunityPage() {
                         </button>
                       </div>
 
-                      {/* COMMENTS DRAWER / SECTION */}
+                      {/* REAL PERSISTENT COMMENTS DRAWER */}
                       {isCommentsOpen && (
                         <div className="pt-3 border-t border-slate-100 space-y-3 bg-slate-50/70 p-4 rounded-2xl border border-slate-100">
                           <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                             <MessageSquare className="w-3.5 h-3.5 text-purple-600" />
-                            <span>Bình luận ({comments.length})</span>
+                            <span>Bình luận ({post.commentCount || comments.length})</span>
                           </h4>
 
                           {/* Add Comment Input */}
@@ -670,17 +682,29 @@ export default function CommunityPage() {
                           )}
 
                           {/* Comments List */}
-                          <div className="space-y-2 pt-1">
-                            {comments.map((c) => (
-                              <div key={c.id} className="p-3 bg-white rounded-xl border border-slate-200 text-xs space-y-1">
-                                <div className="flex items-center justify-between">
-                                  <span className="font-extrabold text-slate-900 text-[11px]">{c.authorName}</span>
-                                  <span className="text-[10px] text-slate-400">{c.createdAt}</span>
+                          {isLoadingComments ? (
+                            <div className="p-4 text-center text-xs text-slate-500 flex items-center justify-center gap-1.5">
+                              <Loader2 className="w-4 h-4 text-purple-600 animate-spin" /> Đang tải bình luận...
+                            </div>
+                          ) : comments.length === 0 ? (
+                            <div className="p-4 text-center text-xs text-slate-400 italic bg-white rounded-xl border border-slate-200">
+                              Chưa có bình luận nào. Hãy là người đầu tiên để lại ý kiến!
+                            </div>
+                          ) : (
+                            <div className="space-y-2 pt-1">
+                              {comments.map((c) => (
+                                <div key={c.id} className="p-3 bg-white rounded-xl border border-slate-200 text-xs space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-extrabold text-slate-900 text-[11px]">{c.authorFullName}</span>
+                                    <span className="text-[10px] text-slate-400">
+                                      {new Date(c.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                  </div>
+                                  <p className="text-slate-700 text-xs font-medium">{c.content}</p>
                                 </div>
-                                <p className="text-slate-700 text-xs font-medium">{c.text}</p>
-                              </div>
-                            ))}
-                          </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
