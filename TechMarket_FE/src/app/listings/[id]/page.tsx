@@ -232,7 +232,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               <div>
                 <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Bảo hành chính hãng</div>
                 <div className="text-xs font-black text-slate-900">
-                  {specs.warrantyMonths ? String(specs.warrantyMonths).replace('_MONTHS', ' Tháng') : 'Kiểm tra tem bảo hành'}
+                  {specs.warrantyText || specs.warrantyMonths ? String(specs.warrantyText || specs.warrantyMonths).replace('_MONTHS', ' Tháng') : 'Còn bảo hành chính hãng'}
                 </div>
               </div>
             </div>
@@ -244,7 +244,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               <div>
                 <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Chính sách bao test</div>
                 <div className="text-xs font-black text-slate-900">
-                  {specs.testDays ? String(specs.testDays).replace('_DAYS', ' Ngày 1 đổi 1') : 'Bao test tại chỗ'}
+                  {specs.testDaysText || specs.testDays ? String(specs.testDaysText || specs.testDays).replace('_DAYS', ' Ngày 1 đổi 1') : 'Bao test 7 ngày'}
                 </div>
               </div>
             </div>

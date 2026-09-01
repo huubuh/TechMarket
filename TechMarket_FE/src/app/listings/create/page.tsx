@@ -21,6 +21,8 @@ import {
   HelpCircle,
   Wrench,
   Store,
+  Clock,
+  Building,
 } from 'lucide-react';
 import ImageUpload from '@/components/common/ImageUpload';
 import { fetchApi } from '@/lib/api';
@@ -59,14 +61,14 @@ export default function CreateListingPage() {
   const [contactPhone, setContactPhone] = useState('');
   const [images, setImages] = useState<Array<{ url: string; publicId: string; isPrimary?: boolean }>>([]);
 
-  // Hardware Specs & Warranty Details
-  const [warrantyMonths, setWarrantyMonths] = useState('12_MONTHS');
-  const [distributor, setDistributor] = useState('Chính hãng Mai Hoàng / Viễn Sơn / SPC');
-  const [testDays, setTestDays] = useState('7_DAYS');
+  // Hardware Specs & Custom Warranty Details (Free text + Quick select)
+  const [warrantyText, setWarrantyText] = useState('Còn BH chính hãng 12 tháng');
+  const [distributor, setDistributor] = useState('Mai Hoàng / Viễn Sơn / SPC');
+  const [testDaysText, setTestDaysText] = useState('Bao test 7 ngày 1 đổi 1');
   const [allowInPersonTest, setAllowInPersonTest] = useState(true);
   const [allowCodShipping, setAllowCodShipping] = useState(true);
 
-  // Hardware Specs
+  // Dynamic Hardware Specs
   const [brand, setBrand] = useState('');
   const [vram, setVram] = useState('');
   const [busSpeed, setBusSpeed] = useState('');
@@ -152,7 +154,7 @@ export default function CreateListingPage() {
         : 'Nguyên bản';
     const brandText = brand ? `${brand} ` : '';
     const typeText = listingType === 'SELL' ? '[CẦN BÁN]' : '[CẦN MUA]';
-    const newTitle = `${typeText} ${selectedCategory.name} ${brandText}- ${condText} (BH ${warrantyMonths.replace('_MONTHS', 'T')})`;
+    const newTitle = `${typeText} ${selectedCategory.name} ${brandText}- ${condText} (${warrantyText})`;
     setTitle(newTitle);
     setError(null);
   };
@@ -171,8 +173,8 @@ export default function CreateListingPage() {
 - Phụ kiện đi kèm: Fullbox đầy đủ hộp, sách hướng dẫn & phụ kiện kèm theo.
 
 🛡️ CHÍNH SÁCH BẢO HÀNH & BAO TEST:
-- Bảo hành chính hãng: ${distributor} (${warrantyMonths.replace('_MONTHS', ' tháng')}).
-- Bao test 1 đổi 1 hoặc hoàn tiền trong ${testDays.replace('_DAYS', ' ngày')} nếu có lỗi từ NSX.
+- Bảo hành chính hãng: ${distributor} (${warrantyText}).
+- Bao test đổi trả: ${testDaysText}.
 
 🚚 GIAO DỊCH & VẬN CHUYỂN:
 - ${allowInPersonTest ? '✓ Hỗ trợ xem hàng và cắm test thoải mái tại chỗ.' : '× Không giao dịch tại nhà.'}
@@ -209,9 +211,11 @@ export default function CreateListingPage() {
     // Merge custom hardware specs into specifications object
     const finalSpecs: Record<string, any> = {
       ...specifications,
-      warrantyMonths,
+      warrantyText,
+      warrantyMonths: warrantyText,
       distributor,
-      testDays,
+      testDaysText,
+      testDays: testDaysText,
       brand,
       vram,
       busSpeed,
@@ -279,9 +283,9 @@ export default function CreateListingPage() {
           <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-cyan-600 to-blue-600 text-white flex items-center justify-center mx-auto shadow-xl shadow-cyan-600/25">
             <PlusCircle className="w-8 h-8" />
           </div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight">Đăng Tin Linh Kiện PC Chuẩn Thương Mại</h1>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight">Đăng Tin Linh Kiện PC Thân Thiện & Dễ Dàng</h1>
           <p className="text-xs text-slate-500 max-w-xl mx-auto">
-            Hệ thống hỗ trợ tự động gợi ý tiêu đề chuẩn SEO, cấu hình phần cứng động & cam kết bảo hành minh bạch.
+            Hệ thống hỗ trợ tự động gợi ý tiêu đề chuẩn SEO, tùy chỉnh thông tin bảo hành & cấu hình linh kiện linh hoạt.
           </p>
         </div>
 
@@ -293,15 +297,15 @@ export default function CreateListingPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-8">
-          {/* STEP 1: CARD 1 - CƠ BẢN & BẢO HÀNH */}
+          {/* STEP 1: CARD 1 - CƠ BẢN & BẢO HÀNH (CUSTOMIZABLE) */}
           <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm hover:shadow-md transition">
             <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
               <div className="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-700 font-black text-sm flex items-center justify-center">
                 1
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-slate-900">Danh Mục & Quyền Lợi Bảo Hành</h2>
-                <p className="text-xs text-slate-500">Phân loại linh kiện và các cam kết tem bảo hành chính hãng</p>
+                <h2 className="text-base font-extrabold text-slate-900">Danh Mục & Thông Tin Bảo Hành</h2>
+                <p className="text-xs text-slate-500">Phân loại linh kiện và nhập thông tin bảo hành chính hãng linh hoạt</p>
               </div>
             </div>
 
@@ -369,7 +373,7 @@ export default function CreateListingPage() {
                     type="button"
                     key={item.key}
                     onClick={() => setItemCondition(item.key)}
-                    className={`p-3 rounded-2xl border text-left transition ${
+                    className={`p-3.5 rounded-2xl border text-left transition ${
                       itemCondition === item.key
                         ? 'border-cyan-600 bg-cyan-50/70 text-cyan-950 font-bold ring-2 ring-cyan-600/20'
                         : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
@@ -382,50 +386,102 @@ export default function CreateListingPage() {
               </div>
             </div>
 
-            {/* Bảo hành & Nhà phân phối */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" />
-                  Bảo hành chính hãng
+            {/* Bảo hành & Nhà phân phối - CHO PHÉP NHẬP CHỮ TỰ DO */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-3 border-t border-slate-100">
+              {/* Warranty Free Text Input */}
+              <div className="space-y-2 sm:col-span-2">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-cyan-600" />
+                    Bảo hành chính hãng (Nhập tự do)
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-normal">Nhấp gợi ý bên dưới hoặc tự gõ</span>
                 </label>
-                <select
-                  value={warrantyMonths}
-                  onChange={(e) => setWarrantyMonths(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
-                >
-                  <option value="EXPIRED">Hết bảo hành</option>
-                  <option value="1_MONTH">Còn 1 - 3 tháng</option>
-                  <option value="6_MONTHS">Còn 6 - 12 tháng</option>
-                  <option value="12_MONTHS">Còn 12 - 24 tháng</option>
-                  <option value="24_MONTHS">Còn &gt; 24 tháng</option>
-                </select>
+                <input
+                  type="text"
+                  placeholder="VD: Còn BH chính hãng 18 tháng Mai Hoàng (Đến tháng 12/2026)..."
+                  value={warrantyText}
+                  onChange={(e) => setWarrantyText(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                />
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {[
+                    'Hết bảo hành',
+                    'Còn BH 3 tháng',
+                    'Còn BH 6 tháng',
+                    'Còn BH 12 tháng (1 năm)',
+                    'Còn BH 24 tháng (2 năm)',
+                    'Còn BH 36 tháng chính hãng',
+                  ].map((tag) => (
+                    <button
+                      type="button"
+                      key={tag}
+                      onClick={() => setWarrantyText(tag)}
+                      className={`text-[11px] px-3 py-1 rounded-xl border font-bold transition ${
+                        warrantyText === tag
+                          ? 'bg-cyan-600 text-white border-cyan-600 shadow-sm'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Hãng / Nhà phân phối</label>
+              {/* Nhà phân phối */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <Building className="w-4 h-4 text-cyan-600" />
+                  Hãng / Nhà phân phối
+                </label>
                 <input
                   type="text"
                   placeholder="Mai Hoàng, Viễn Sơn, SPC, KTC..."
                   value={distributor}
                   onChange={(e) => setDistributor(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-cyan-600"
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Bao test 1 đổi 1</label>
-                <select
-                  value={testDays}
-                  onChange={(e) => setTestDays(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
-                >
-                  <option value="3_DAYS">Bao test 3 ngày</option>
-                  <option value="7_DAYS">Bao test 7 ngày</option>
-                  <option value="14_DAYS">Bao test 14 ngày</option>
-                  <option value="30_DAYS">Bao test 30 ngày</option>
-                  <option value="IN_PERSON">Test trực tiếp tại nhà</option>
-                </select>
+              {/* Bao test đổi trả - CHO PHÉP NHẬP CHỮ TỰ DO */}
+              <div className="space-y-2 sm:col-span-3">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <Wrench className="w-4 h-4 text-cyan-600" />
+                    Chính sách bao test đổi trả (Nhập tự do)
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-normal">Nhấp gợi ý bên dưới hoặc tự gõ</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: Bao test 7 ngày 1 đổi 1 hoặc hoàn tiền nếu lỗi NSX..."
+                  value={testDaysText}
+                  onChange={(e) => setTestDaysText(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                />
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {[
+                    'Bao test 3 ngày',
+                    'Bao test 7 ngày 1 đổi 1',
+                    'Bao test 14 ngày',
+                    'Bao test 30 ngày',
+                    'Hỗ trợ cắm test trực tiếp tại nhà',
+                  ].map((tag) => (
+                    <button
+                      type="button"
+                      key={tag}
+                      onClick={() => setTestDaysText(tag)}
+                      className={`text-[11px] px-3 py-1 rounded-xl border font-bold transition ${
+                        testDaysText === tag
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -451,7 +507,7 @@ export default function CreateListingPage() {
                   placeholder="ASUS, MSI, Gigabyte, Intel, AMD..."
                   value={brand}
                   onChange={(e) => setBrand(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-cyan-600"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
                 />
               </div>
 
@@ -460,29 +516,23 @@ export default function CreateListingPage() {
                 <>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Dung lượng VRAM</label>
-                    <select
+                    <input
+                      type="text"
+                      placeholder="VD: 8GB GDDR6X, 12GB..."
                       value={vram}
                       onChange={(e) => setVram(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
-                    >
-                      <option value="">-- Chọn VRAM --</option>
-                      <option value="4GB GDDR6">4GB GDDR6</option>
-                      <option value="6GB GDDR6">6GB GDDR6</option>
-                      <option value="8GB GDDR6">8GB GDDR6</option>
-                      <option value="12GB GDDR6X">12GB GDDR6X</option>
-                      <option value="16GB GDDR6X">16GB GDDR6X</option>
-                      <option value="24GB GDDR6X">24GB GDDR6X</option>
-                    </select>
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
+                    />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Chuẩn VRAM</label>
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Chuẩn VRAM / Bus</label>
                     <input
                       type="text"
-                      placeholder="GDDR6X / GDDR6..."
+                      placeholder="GDDR6X, GDDR6 256-bit..."
                       value={busSpeed}
                       onChange={(e) => setBusSpeed(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-cyan-600"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
                     />
                   </div>
                 </>
@@ -495,7 +545,7 @@ export default function CreateListingPage() {
                       placeholder="LGA1700, AM5, AM4, LGA1200..."
                       value={socket}
                       onChange={(e) => setSocket(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-cyan-600"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -505,7 +555,7 @@ export default function CreateListingPage() {
                       placeholder="6 nhân 12 luồng, 4.4GHz..."
                       value={vram}
                       onChange={(e) => setVram(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-cyan-600"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
                     />
                   </div>
                 </>
@@ -513,17 +563,13 @@ export default function CreateListingPage() {
                 <>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Dung lượng RAM</label>
-                    <select
+                    <input
+                      type="text"
+                      placeholder="VD: Kit 16GB (2x8GB)..."
                       value={storageCapacity}
                       onChange={(e) => setStorageCapacity(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
-                    >
-                      <option value="">-- Chọn dung lượng --</option>
-                      <option value="8GB (1x8GB)">8GB (1x8GB)</option>
-                      <option value="16GB (2x8GB)">16GB (Kit 2x8GB)</option>
-                      <option value="32GB (2x16GB)">32GB (Kit 2x16GB)</option>
-                      <option value="64GB (2x32GB)">64GB (Kit 2x32GB)</option>
-                    </select>
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Chuẩn RAM & Bus</label>
@@ -532,34 +578,7 @@ export default function CreateListingPage() {
                       placeholder="DDR4 3200MHz, DDR5 6000MHz..."
                       value={busSpeed}
                       onChange={(e) => setBusSpeed(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-cyan-600"
-                    />
-                  </div>
-                </>
-              ) : selectedCategory?.name.toLowerCase().includes('ssd') || selectedCategory?.name.toLowerCase().includes('ổ cứng') ? (
-                <>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Dung lượng ổ cứng</label>
-                    <select
-                      value={storageCapacity}
-                      onChange={(e) => setStorageCapacity(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
-                    >
-                      <option value="">-- Chọn dung lượng --</option>
-                      <option value="256GB">256GB</option>
-                      <option value="512GB">512GB</option>
-                      <option value="1TB">1TB (1024GB)</option>
-                      <option value="2TB">2TB</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Chuẩn kết nối</label>
-                    <input
-                      type="text"
-                      placeholder="NVMe PCIe 4.0 M.2, SATA 3..."
-                      value={busSpeed}
-                      onChange={(e) => setBusSpeed(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-cyan-600"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
                     />
                   </div>
                 </>
@@ -571,7 +590,7 @@ export default function CreateListingPage() {
                     placeholder="Nhập thông số phụ nếu có..."
                     value={busSpeed}
                     onChange={(e) => setBusSpeed(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-cyan-600"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-cyan-600"
                   />
                 </div>
               )}
@@ -600,7 +619,7 @@ export default function CreateListingPage() {
                 <button
                   type="button"
                   onClick={generateMagicTitle}
-                  className="text-xs font-bold text-cyan-600 hover:text-cyan-700 flex items-center gap-1 bg-cyan-50 hover:bg-cyan-100 px-3 py-1 rounded-xl transition"
+                  className="text-xs font-bold text-cyan-600 hover:text-cyan-700 flex items-center gap-1 bg-cyan-50 hover:bg-cyan-100 px-3 py-1.5 rounded-xl transition"
                 >
                   <Sparkles className="w-3.5 h-3.5" /> Gợi ý tiêu đề chuẩn SEO
                 </button>
@@ -611,7 +630,7 @@ export default function CreateListingPage() {
                 placeholder="VD: Card màn hình RTX 3070 8GB ASUS TUF fullbox còn bảo hành 12 tháng Mai Hoàng"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-2xl text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 focus:bg-white transition"
+                className="w-full px-4 py-3.5 bg-slate-50 border border-slate-300 rounded-2xl text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 focus:bg-white transition shadow-inner"
               />
             </div>
 
@@ -701,7 +720,7 @@ export default function CreateListingPage() {
                 <button
                   type="button"
                   onClick={generateDescriptionTemplate}
-                  className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded-xl transition"
+                  className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-xl transition"
                 >
                   <Sparkles className="w-3.5 h-3.5" /> Gợi ý khung mô tả chuẩn
                 </button>
@@ -724,7 +743,7 @@ export default function CreateListingPage() {
                 4
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-slate-900">Hình Ảnh Thực Tế Linh Kiện (Thối Đa 6 Ảnh)</h2>
+                <h2 className="text-base font-extrabold text-slate-900">Hình Ảnh Thực Tế Linh Kiện (Tối Đa 6 Ảnh)</h2>
                 <p className="text-xs text-slate-500">Tải lên ảnh chụp rõ nét tem bảo hành, mã seri và chân cắm</p>
               </div>
             </div>
