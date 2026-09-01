@@ -38,7 +38,7 @@ public class ListingSpecification {
                 predicates.add(cb.equal(root.get("category").get("slug"), filter.getCategorySlug()));
             }
 
-            // Listing Type filter (SELL, BUY, TRADE)
+            // Listing Type filter (SELL, BUY)
             if (filter.getListingType() != null) {
                 predicates.add(cb.equal(root.get("listingType"), filter.getListingType()));
             }
