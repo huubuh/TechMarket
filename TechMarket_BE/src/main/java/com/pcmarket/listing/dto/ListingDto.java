@@ -22,6 +22,7 @@ public class ListingDto {
     private BigDecimal price;
     private ItemCondition itemCondition;
     private ListingType listingType;
+    private Integer quantity;
     private ListingStatus status;
     private String primaryImageUrl;
     private String categoryName;

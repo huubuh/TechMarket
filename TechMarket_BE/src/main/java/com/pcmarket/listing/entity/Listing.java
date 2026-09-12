@@ -58,6 +58,10 @@ public class Listing {
     @Builder.Default
     private ItemCondition itemCondition = ItemCondition.GOOD;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer quantity = 1;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "listing_type", nullable = false)
     @Builder.Default

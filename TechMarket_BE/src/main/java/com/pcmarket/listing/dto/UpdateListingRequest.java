@@ -17,6 +17,7 @@ public class UpdateListingRequest {
     private BigDecimal price;
     private ItemCondition itemCondition;
     private ListingType listingType;
+    private Integer quantity;
     private ListingStatus status;
     private Map<String, Object> specifications;
     private Double latitude;

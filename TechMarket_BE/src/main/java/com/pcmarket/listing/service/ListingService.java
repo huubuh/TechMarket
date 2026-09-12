@@ -49,7 +49,8 @@ public class ListingService {
                 .description(request.getDescription())
                 .price(request.getPrice())
                 .itemCondition(request.getItemCondition())
-                .listingType(request.getListingType())
+                .listingType(request.getListingType() != null ? request.getListingType() : com.pcmarket.listing.entity.ListingType.SELL)
+                .quantity(request.getQuantity() != null ? request.getQuantity() : 1)
                 .status(ListingStatus.ACTIVE) // Default ACTIVE for now
                 .specifications(request.getSpecifications())
                 .latitude(request.getLatitude())
@@ -121,6 +122,7 @@ public class ListingService {
         if (request.getPrice() != null) listing.setPrice(request.getPrice());
         if (request.getItemCondition() != null) listing.setItemCondition(request.getItemCondition());
         if (request.getListingType() != null) listing.setListingType(request.getListingType());
+        if (request.getQuantity() != null) listing.setQuantity(request.getQuantity());
         if (request.getStatus() != null) listing.setStatus(request.getStatus());
         if (request.getSpecifications() != null) listing.setSpecifications(request.getSpecifications());
         if (request.getCity() != null) listing.setCity(request.getCity());
@@ -156,6 +158,7 @@ public class ListingService {
                 .price(listing.getPrice())
                 .itemCondition(listing.getItemCondition())
                 .listingType(listing.getListingType())
+                .quantity(listing.getQuantity())
                 .status(listing.getStatus())
                 .primaryImageUrl(primaryImage)
                 .categoryName(listing.getCategory().getName())
@@ -186,6 +189,7 @@ public class ListingService {
                 .price(listing.getPrice())
                 .itemCondition(listing.getItemCondition())
                 .listingType(listing.getListingType())
+                .quantity(listing.getQuantity())
                 .status(listing.getStatus())
                 .specifications(listing.getSpecifications())
                 .latitude(listing.getLatitude())

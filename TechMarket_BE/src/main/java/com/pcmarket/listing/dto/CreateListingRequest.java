@@ -32,8 +32,10 @@ public class CreateListingRequest {
     @NotNull(message = "Tình trạng linh kiện không được để trống")
     private ItemCondition itemCondition;
 
-    @NotNull(message = "Loại tin đăng không được để trống")
-    private ListingType listingType;
+    private ListingType listingType = ListingType.SELL;
+
+    @DecimalMin(value = "1", message = "Số lượng phải ít nhất là 1")
+    private Integer quantity = 1;
 
     private Map<String, Object> specifications;
 
