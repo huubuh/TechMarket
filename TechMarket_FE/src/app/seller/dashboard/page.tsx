@@ -58,8 +58,10 @@ export default function SellerDashboardPage() {
   const [savingEdit, setSavingEdit] = useState(false);
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     if (!isAuthenticated) {
       router.push('/login');
       return;
@@ -173,7 +175,7 @@ export default function SellerDashboardPage() {
       return item.title.toLowerCase().includes(searchQuery.toLowerCase());
     });
 
-  if (!user) return null;
+  if (!mounted || !user) return null;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 py-8 px-4 sm:px-6 lg:px-8">

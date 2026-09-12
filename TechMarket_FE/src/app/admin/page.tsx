@@ -132,8 +132,10 @@ export default function AdminDashboardPage() {
   const [creatingBox, setCreatingBox] = useState(false);
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     if (!isAuthenticated) {
       router.push('/login');
       return;
@@ -386,6 +388,17 @@ export default function AdminDashboardPage() {
       setCreatingBox(false);
     }
   };
+
+  if (!mounted) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="flex items-center gap-2 text-slate-500 font-semibold text-xs">
+          <Loader2 className="w-5 h-5 text-purple-600 animate-spin" />
+          <span>Đang xác thực quyền Admin...</span>
+        </div>
+      </div>
+    );
+  }
 
   if (authUser?.role !== 'ADMIN') {
     return (
