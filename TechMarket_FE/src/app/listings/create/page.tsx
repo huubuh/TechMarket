@@ -99,8 +99,10 @@ export default function CreateListingPage() {
   const [loading, setLoading] = useState(false);
   const [fetchingCategories, setFetchingCategories] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     fetchCategories();
   }, []);
 
@@ -268,7 +270,7 @@ export default function CreateListingPage() {
           </div>
 
           <span className="hidden sm:inline-flex items-center gap-1 px-3 py-1 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs font-bold">
-            <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" /> Địa chỉ Shop: {user?.city || 'Hà Nội'}
+            <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" /> Địa chỉ Shop: {mounted ? (user?.city || 'Hà Nội') : 'Hà Nội'}
           </span>
         </div>
 
@@ -490,9 +492,9 @@ export default function CreateListingPage() {
                 <ShieldCheck className="w-4 h-4" /> Thông tin Gian hàng mặc định
               </div>
               <div className="text-xs space-y-1 text-slate-300 font-medium">
-                <div>Chủ shop: <span className="font-bold text-white">{user?.fullName}</span></div>
-                <div>Khu vực đăng: <span className="font-bold text-cyan-400">{user?.city || 'Hà Nội'}</span></div>
-                <div>SĐT liên hệ: <span className="font-bold text-white">{user?.phone || 'Theo hồ sơ shop'}</span></div>
+                <div>Chủ shop: <span className="font-bold text-white">{mounted ? user?.fullName : ''}</span></div>
+                <div>Khu vực đăng: <span className="font-bold text-cyan-400">{mounted ? (user?.city || 'Hà Nội') : 'Hà Nội'}</span></div>
+                <div>SĐT liên hệ: <span className="font-bold text-white">{mounted ? (user?.phone || 'Theo hồ sơ shop') : ''}</span></div>
               </div>
             </div>
 
