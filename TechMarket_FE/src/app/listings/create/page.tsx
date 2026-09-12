@@ -81,7 +81,7 @@ export default function CreateListingPage() {
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
   const [quantity, setQuantity] = useState('1');
-  const [itemCondition, setItemCondition] = useState('LIKE_NEW_99');
+  const [itemCondition, setItemCondition] = useState('LIKE_NEW');
   const [description, setDescription] = useState('');
   const [images, setImages] = useState<Array<{ url: string; publicId: string; isPrimary?: boolean }>>([]);
 
@@ -418,10 +418,10 @@ export default function CreateListingPage() {
                     onChange={(e) => setItemCondition(e.target.value)}
                     className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl font-bold text-xs text-slate-900 focus:outline-none"
                   >
-                    <option value="NEW_100">Mới 100% Fullbox</option>
-                    <option value="LIKE_NEW_99">Likenew 99% Cực mới</option>
-                    <option value="GOOD_90_95">Tốt (90-95%) Đang dùng</option>
-                    <option value="FAIR_80">Bình thường (80%) Trầy xước</option>
+                    <option value="NEW">Mới 100% Fullbox</option>
+                    <option value="LIKE_NEW">Likenew 99% Cực mới</option>
+                    <option value="GOOD">Tốt (90-95%) Đang dùng</option>
+                    <option value="FAIR">Bình thường (80%) Trầy xước</option>
                   </select>
                 </div>
               </div>

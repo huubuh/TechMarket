@@ -88,7 +88,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const [showEditModal, setShowEditModal] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editPrice, setEditPrice] = useState<number>(0);
-  const [editCondition, setEditCondition] = useState('LIKE_NEW_99');
+  const [editCondition, setEditCondition] = useState('LIKE_NEW');
   const [editDescription, setEditDescription] = useState('');
   const [updatingListing, setUpdatingListing] = useState(false);
 
@@ -568,10 +568,10 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                     onChange={(e) => setEditCondition(e.target.value)}
                     className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl font-bold text-xs"
                   >
-                    <option value="NEW_100">Mới 100% Fullbox</option>
-                    <option value="LIKE_NEW_99">Likenew 99% Cực mới</option>
-                    <option value="GOOD_90_95">Tốt (90-95%) Đang dùng</option>
-                    <option value="FAIR_80">Bình thường (80%) Trầy xước</option>
+                    <option value="NEW">Mới 100% Fullbox</option>
+                    <option value="LIKE_NEW">Likenew 99% Cực mới</option>
+                    <option value="GOOD">Tốt (90-95%) Đang dùng</option>
+                    <option value="FAIR">Bình thường (80%) Trầy xước</option>
                   </select>
                 </div>
               </div>
