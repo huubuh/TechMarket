@@ -26,11 +26,13 @@ import {
   BarChart2,
   Lock,
   Eye,
-  Check,
   Video,
   FileUp,
-  Download,
   BadgeCheck,
+  Sparkles,
+  PackageCheck,
+  ChevronRight,
+  ExternalLink,
 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -93,7 +95,7 @@ const renderVideoPlayer = (url: string) => {
     return (
       <iframe
         src={embedUrl}
-        className="w-full h-80 rounded-2xl border border-slate-200 shadow-md"
+        className="w-full h-80 sm:h-96 rounded-2xl border border-slate-200 shadow-md"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen
       />
@@ -128,7 +130,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const [showEditModal, setShowEditModal] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editPrice, setEditPrice] = useState<number>(0);
-  const [editCondition, setEditCondition] = useState('LIKE_NEW');
+  const [editCondition, setEditCondition] = useState('NEW');
   const [editDescription, setEditDescription] = useState('');
   const [updatingListing, setUpdatingListing] = useState(false);
 
@@ -154,10 +156,10 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         setEditCondition(res.data.itemCondition);
         setEditDescription(res.data.description);
       } else {
-        setError('Không tìm thấy tin đăng.');
+        setError('Không tìm thấy sản phẩm.');
       }
     } catch {
-      setError('Lỗi khi tải thông tin bài đăng.');
+      setError('Lỗi khi tải thông tin sản phẩm.');
     } finally {
       setLoading(false);
     }
@@ -203,7 +205,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
       if (res.success && res.data) {
         setListing(res.data);
-        alert(`Đã cập nhật trạng thái tin thành: ${newStatus}`);
+        alert(`Đã cập nhật trạng thái bài đăng thành: ${newStatus}`);
       }
     } catch {
       alert('Cập nhật trạng thái thất bại.');
@@ -228,7 +230,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       if (res.success && res.data) {
         setListing(res.data);
         setShowEditModal(false);
-        alert('Cập nhật thông tin bài đăng thành công!');
+        alert('Cập nhật bài đăng thành công!');
       }
     } catch {
       alert('Cập nhật bài đăng thất bại.');
@@ -238,16 +240,16 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   };
 
   const handleDeleteListing = async () => {
-    if (!confirm('Bạn có chắc chắn muốn xóa tin bán này khỏi sàn TechMarket?')) return;
+    if (!confirm('Bạn có chắc chắn muốn xóa sản phẩm này khỏi cửa hàng?')) return;
 
     try {
       const res = await fetchApi<void>(`/listings/${id}`, { method: 'DELETE' });
       if (res.success) {
-        alert('Đã xóa bài đăng thành công!');
+        alert('Đã xóa sản phẩm thành công!');
         router.push('/seller/dashboard');
       }
     } catch {
-      alert('Xóa bài đăng thất bại.');
+      alert('Xóa sản phẩm thất bại.');
     }
   };
 
@@ -259,9 +261,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="flex items-center gap-2 text-slate-600 font-semibold text-sm">
-          <div className="w-5 h-5 border-2 border-cyan-600 border-t-transparent rounded-full animate-spin" />
-          Đang tải chi tiết linh kiện...
+        <div className="flex flex-col items-center gap-3 text-slate-600 font-bold text-xs">
+          <div className="w-8 h-8 border-3 border-cyan-600 border-t-transparent rounded-full animate-spin" />
+          <span>Đang tải thông tin linh kiện...</span>
         </div>
       </div>
     );
@@ -270,9 +272,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   if (error || !listing) {
     return (
       <div className="max-w-md mx-auto my-16 p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-4 shadow-xl">
-        <p className="text-sm text-rose-600 font-semibold">{error || 'Bài đăng không tồn tại.'}</p>
-        <Link href="/listings" className="inline-block px-4 py-2 bg-slate-900 text-xs text-white font-bold rounded-xl">
-          Quay lại chợ linh kiện
+        <p className="text-sm text-rose-600 font-bold">{error || 'Sản phẩm không tồn tại.'}</p>
+        <Link href="/listings" className="inline-block px-5 py-2.5 bg-slate-900 text-xs text-white font-extrabold rounded-2xl">
+          Quay lại Chợ Linh Kiện
         </Link>
       </div>
     );
@@ -281,315 +283,344 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const specs = listing.specifications || {};
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 text-slate-900">
-      {/* Header Bar */}
-      <div className="flex items-center justify-between">
-        <Link href="/listings" className="flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-cyan-600 transition">
-          <ArrowLeft className="w-4 h-4" /> Quay lại danh sách linh kiện
-        </Link>
-        <div className="flex gap-2">
-          {/* Show Report button ONLY IF NOT owner */}
-          {!isOwnListing ? (
-            <button
-              onClick={() => setShowReportModal(true)}
-              className="p-2.5 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition flex items-center gap-1.5 text-xs font-bold shadow-sm"
-              title="Tố cáo bài đăng vi phạm"
-            >
-              <Flag className="w-4 h-4 text-rose-600" />
-              <span className="hidden sm:inline">Tố cáo vi phạm</span>
-            </button>
-          ) : (
-            <span className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-black flex items-center gap-1">
-              <Store className="w-3.5 h-3.5 text-amber-600" /> Cửa hàng của tôi
-            </span>
-          )}
+    <div className="min-h-screen bg-slate-50/50 py-6 px-4 sm:px-6 lg:px-8 text-slate-900">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Navigation Breadcrumb Bar */}
+        <div className="flex items-center justify-between bg-white p-3.5 px-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 overflow-x-auto">
+            <Link href="/listings" className="hover:text-cyan-600 transition flex items-center gap-1 shrink-0 font-bold">
+              <ArrowLeft className="w-4 h-4" /> Chợ Linh Kiện
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span className="text-cyan-700 font-bold shrink-0">{listing.category.name}</span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:inline" />
+            <span className="text-slate-900 font-extrabold truncate hidden sm:inline max-w-xs">{listing.title}</span>
+          </div>
 
-          <button className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-rose-600 transition shadow-sm">
-            <Heart className="w-4 h-4" />
-          </button>
-          <button className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-cyan-600 transition shadow-sm">
-            <Share2 className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left Gallery & Spec Details */}
-        <div className="lg:col-span-8 space-y-6">
-          {/* Main Image Gallery */}
-          <div className="space-y-3">
-            <div className="h-96 sm:h-[480px] bg-slate-100 rounded-3xl border border-slate-200 overflow-hidden relative shadow-sm">
-              <img
-                src={
-                  activeImage ||
-                  'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=800&q=80'
-                }
-                alt={listing.title}
-                className="w-full h-full object-contain"
-              />
-              <span
-                className={`absolute top-4 left-4 px-3.5 py-1.5 rounded-full text-xs font-extrabold text-white shadow-md uppercase tracking-wider ${
-                  listing.listingType === 'SELL' ? 'bg-cyan-600' : 'bg-amber-500'
-                }`}
+          <div className="flex items-center gap-2 shrink-0">
+            {!isOwnListing ? (
+              <button
+                onClick={() => setShowReportModal(true)}
+                className="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition flex items-center gap-1.5"
+                title="Báo cáo sản phẩm"
               >
-                {listing.listingType === 'SELL' ? 'CẦN BÁN' : 'CẦN MUA'}
+                <Flag className="w-3.5 h-3.5 text-rose-600" />
+                <span className="hidden sm:inline">Tố cáo vi phạm</span>
+              </button>
+            ) : (
+              <span className="px-3 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-black flex items-center gap-1.5">
+                <Store className="w-3.5 h-3.5 text-amber-600" />
+                <span>Shop Của Tôi</span>
               </span>
-            </div>
-
-            {/* Thumbnails List */}
-            {listing.images && listing.images.length > 1 && (
-              <div className="flex gap-3 overflow-x-auto pb-2">
-                {listing.images.map((img) => (
-                  <button
-                    key={img.id}
-                    onClick={() => setActiveImage(img.url)}
-                    className={`w-20 h-20 rounded-2xl overflow-hidden border-2 transition shrink-0 ${
-                      activeImage === img.url ? 'border-cyan-600 scale-95 shadow-md' : 'border-slate-200 hover:border-slate-400'
-                    }`}
-                  >
-                    <img src={img.url} alt="thumbnail" className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
             )}
+
+            <button className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition">
+              <Share2 className="w-4 h-4" />
+            </button>
           </div>
+        </div>
 
-          {/* Warranty & Guarantee Highlights Card */}
-          <div className="p-6 rounded-3xl bg-gradient-to-br from-cyan-50/70 to-blue-50/70 border border-cyan-200/80 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-md">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Bảo hành chính hãng</div>
-                <div className="text-xs font-black text-slate-900">
-                  {specs.warrantyText || specs.warrantyMonths ? String(specs.warrantyText || specs.warrantyMonths).replace('_MONTHS', ' Tháng') : 'Còn bảo hành chính hãng'}
+        {/* Main Product Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* LEFT COLUMN: Gallery & Main Content (7 cols) */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Gallery Card */}
+            <div className="p-4 sm:p-6 rounded-3xl bg-white border border-slate-200/80 shadow-sm space-y-4">
+              <div className="h-80 sm:h-[450px] bg-slate-50 rounded-2xl border border-slate-100 overflow-hidden relative flex items-center justify-center">
+                <img
+                  src={
+                    activeImage ||
+                    'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=800&q=80'
+                  }
+                  alt={listing.title}
+                  className="w-full h-full object-contain p-4 transition-all duration-300"
+                />
+
+                <div className="absolute top-4 left-4 flex gap-2">
+                  <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-black uppercase shadow-md flex items-center gap-1">
+                    <BadgeCheck className="w-3.5 h-3.5" /> Mới 100% Fullbox
+                  </span>
+                  {listing.status === 'SOLD' && (
+                    <span className="px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] font-black uppercase shadow-md">
+                      Đã Bán 🔒
+                    </span>
+                  )}
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-md">
-                <Wrench className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Chính sách bao test</div>
-                <div className="text-xs font-black text-slate-900">
-                  {specs.testDaysText || specs.testDays ? String(specs.testDaysText || specs.testDays).replace('_DAYS', ' Ngày 1 đổi 1') : 'Bao test 7 ngày'}
+              {/* Thumbnails */}
+              {listing.images && listing.images.length > 1 && (
+                <div className="flex gap-3 overflow-x-auto pb-1">
+                  {listing.images.map((img) => (
+                    <button
+                      key={img.id}
+                      onClick={() => setActiveImage(img.url)}
+                      className={`w-20 h-20 rounded-2xl overflow-hidden border-2 transition shrink-0 bg-slate-50 ${
+                        activeImage === img.url ? 'border-cyan-600 scale-95 shadow-md' : 'border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      <img src={img.url} alt="thumbnail" className="w-full h-full object-cover" />
+                    </button>
+                  ))}
                 </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md">
-                <Building className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Nhà phân phối</div>
-                <div className="text-xs font-black text-slate-900 line-clamp-1">
-                  {specs.distributor || 'Mai Hoàng / Viễn Sơn / SPC'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Video Clip Short Demo Section */}
-          {specs.videoUrl && (
-            <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
-              <h2 className="text-base font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
-                <Video className="w-5 h-5 text-rose-600" />
-                <span>Video Clip Thực Tế / Unbox Linh Kiện</span>
-              </h2>
-              <div className="pt-2">
-                {renderVideoPlayer(specs.videoUrl)}
-              </div>
-            </div>
-          )}
-
-          {/* Detailed Hardware Specifications Table (KCCShop / GearVN Style) */}
-          <div id="box-content-read-detail" className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
-              <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
-                <Cpu className="w-5 h-5 text-cyan-600" />
-                <span>Bảng Thông Số Kỹ Thuật Sản Phẩm</span>
-              </h2>
-
-              {specs.pdfUrl && (
-                <a
-                  href={specs.pdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold rounded-2xl border border-blue-200 transition flex items-center gap-1.5 shadow-sm"
-                >
-                  <FileUp className="w-4 h-4 text-blue-600" />
-                  <span>Tải Datasheet Kỹ Thuật (PDF)</span>
-                </a>
               )}
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200">
-              <table className="w-full text-left text-xs">
-                <tbody>
-                  <tr className="bg-slate-50 border-b border-slate-100">
-                    <td className="p-3.5 font-bold text-slate-500 w-1/3 border-r border-slate-100">Tình trạng linh kiện</td>
-                    <td className="p-3.5 font-black text-emerald-700 flex items-center gap-1.5">
-                      <BadgeCheck className="w-4 h-4 text-emerald-600" />
-                      <span>{formatConditionLabel(listing.itemCondition)}</span>
-                    </td>
-                  </tr>
-                  <tr className="bg-white border-b border-slate-100">
-                    <td className="p-3.5 font-bold text-slate-500 w-1/3 border-r border-slate-100">Số lượng còn hàng</td>
-                    <td className="p-3.5 font-black text-emerald-600">Còn {listing.quantity || 1} sản phẩm có sẵn trong kho</td>
-                  </tr>
-
-                  {/* Custom Key-Value Specs */}
-                  {specs.customSpecs &&
-                    Object.entries(specs.customSpecs).map(([k, v], idx) => (
-                      <tr
-                        key={k}
-                        className={`${idx % 2 === 0 ? 'bg-slate-50' : 'bg-white'} border-b border-slate-100`}
-                      >
-                        <td className="p-3.5 font-bold text-slate-600 w-1/3 border-r border-slate-100">{k}</td>
-                        <td className="p-3.5 font-semibold text-slate-900">{String(v)}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Description Card */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
-            <h2 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">Mô tả sản phẩm chi tiết</h2>
-            <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">{listing.description}</p>
-          </div>
-        </div>
-
-        {/* Right Info Sidebar & Seller Actions */}
-        <div className="lg:col-span-4 space-y-6">
-          {/* Main Pricing & Quick Specs Card */}
-          <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-5 shadow-lg">
-            <div className="space-y-2">
-              <span className="text-xs font-bold text-cyan-600 uppercase tracking-wider flex items-center gap-1">
-                <Tag className="w-3.5 h-3.5" />
-                {listing.category.name}
-              </span>
-              <h1 className="text-xl font-black text-slate-900 leading-snug">{listing.title}</h1>
-              <div className="text-3xl font-black text-cyan-600 pt-1">{formatPrice(listing.price)}</div>
-            </div>
-
-            <div className="space-y-2.5 pt-3 border-t border-slate-100 text-xs text-slate-700">
-              <div className="flex justify-between py-1.5 border-b border-slate-100">
-                <span className="text-slate-500 font-medium">Tình trạng:</span>
-                <span className="font-extrabold text-emerald-700">{formatConditionLabel(listing.itemCondition)}</span>
+            {/* Highlights Grid Bar */}
+            <div className="p-5 rounded-3xl bg-gradient-to-br from-cyan-950 via-slate-900 to-cyan-950 text-white shadow-xl grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow-lg font-black">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">Bảo hành chính hãng</div>
+                  <div className="text-xs font-black text-white">
+                    {specs.warrantyText || specs.warrantyMonths ? String(specs.warrantyText || specs.warrantyMonths).replace('_MONTHS', ' Tháng') : '36 Tháng BH hãng'}
+                  </div>
+                </div>
               </div>
-              <div className="flex justify-between py-1.5 border-b border-slate-100">
-                <span className="text-slate-500 font-medium">Trạng thái tin:</span>
-                <span className={`font-black ${listing.status === 'ACTIVE' ? 'text-emerald-600' : 'text-rose-600'}`}>
-                  {listing.status === 'ACTIVE' ? 'ĐANG RAO BÁN' : listing.status === 'SOLD' ? 'ĐÃ BÁN' : 'ĐÃ ẨN'}
-                </span>
+
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-cyan-500 text-slate-950 flex items-center justify-center shrink-0 shadow-lg font-black">
+                  <Wrench className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider">Bao test 1 đổi 1</div>
+                  <div className="text-xs font-black text-white">
+                    {specs.testDaysText || specs.testDays ? String(specs.testDaysText || specs.testDays).replace('_DAYS', ' Ngày 1 đổi 1') : '7 Ngày đổi trả'}
+                  </div>
+                </div>
               </div>
-              <div className="flex justify-between py-1.5 border-b border-slate-100">
-                <span className="text-slate-500 font-medium">Khu vực:</span>
-                <span className="font-extrabold text-slate-900 flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-cyan-600" /> {listing.city || 'Toàn quốc'}
-                </span>
-              </div>
-              <div className="flex justify-between py-1.5">
-                <span className="text-slate-500 font-medium">Lượt xem bài đăng:</span>
-                <span className="font-extrabold text-slate-900">{listing.viewCount} lượt xem</span>
+
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0 shadow-lg font-black">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Giao hàng & Kiểm tra</div>
+                  <div className="text-xs font-black text-white">Đồng kiểm hàng trước khi trả</div>
+                </div>
               </div>
             </div>
 
-            {/* ACTION BUTTONS: CUSTOMER VS OWN SHOP PRODUCT */}
-            {!isOwnListing ? (
-              <div className="space-y-3 pt-2">
-                <Link
-                  href={`/chat?sellerId=${listing.seller.id}&listingId=${listing.id}`}
-                  className="w-full py-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-cyan-600/30 flex items-center justify-center gap-2 transition"
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  <span>Chat đàm phán với người bán</span>
-                </Link>
+            {/* Video Clip Short Demo Section */}
+            {specs.videoUrl && (
+              <div className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-sm space-y-3">
+                <h2 className="text-sm font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3 uppercase tracking-wider">
+                  <Video className="w-4 h-4 text-rose-600" />
+                  <span>Video Clip Thực Tế / Unbox Linh Kiện</span>
+                </h2>
+                <div className="pt-1">{renderVideoPlayer(specs.videoUrl)}</div>
+              </div>
+            )}
 
-                {(specs.contactPhone || listing.seller.phone) && (
+            {/* Hardware Specifications Table (KCCShop / GearVN Style) */}
+            <div id="box-content-read-detail" className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+                <h2 className="text-sm font-black text-slate-900 flex items-center gap-2 uppercase tracking-wider">
+                  <Cpu className="w-4 h-4 text-cyan-600" />
+                  <span>Bảng Thông Số Kỹ Thuật Chi Tiết</span>
+                </h2>
+
+                {specs.pdfUrl && (
                   <a
-                    href={`tel:${specs.contactPhone || listing.seller.phone}`}
-                    className="w-full py-3 bg-white hover:bg-slate-50 border-2 border-cyan-600 text-cyan-700 text-xs font-black rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
+                    href={specs.pdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-extrabold rounded-xl border border-blue-200 transition flex items-center gap-1.5 shadow-sm"
                   >
-                    <Phone className="w-4 h-4 text-cyan-600" />
-                    <span>Gọi điện / Zalo: {specs.contactPhone || listing.seller.phone}</span>
+                    <FileUp className="w-4 h-4 text-blue-600" />
+                    <span>Tải Datasheet Kỹ Thuật (PDF)</span>
                   </a>
                 )}
               </div>
-            ) : (
-              /* OWN SHOP ACTION PANEL */
-              <div className="space-y-3 pt-2 border-t border-slate-200">
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] font-bold text-amber-800 flex items-center gap-2">
-                  <Store className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>Sản phẩm này thuộc Gian Hàng của bạn</span>
-                </div>
 
-                <button
-                  onClick={() => setShowEditModal(true)}
-                  className="w-full py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold text-xs rounded-2xl shadow-md flex items-center justify-center gap-2 transition"
-                >
-                  <Edit className="w-4 h-4" />
-                  <span>Chỉnh sửa thông tin tin bán</span>
-                </button>
+              <div className="overflow-hidden rounded-2xl border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <tbody>
+                    <tr className="bg-slate-50 border-b border-slate-100">
+                      <td className="p-3.5 font-bold text-slate-500 w-5/12 border-r border-slate-100">Tình trạng niêm yết</td>
+                      <td className="p-3.5 font-black text-emerald-700 flex items-center gap-1.5">
+                        <BadgeCheck className="w-4 h-4 text-emerald-600" />
+                        <span>{formatConditionLabel(listing.itemCondition)}</span>
+                      </td>
+                    </tr>
+                    <tr className="bg-white border-b border-slate-100">
+                      <td className="p-3.5 font-bold text-slate-500 w-5/12 border-r border-slate-100">Số lượng có sẵn trong kho</td>
+                      <td className="p-3.5 font-black text-emerald-600">Còn {listing.quantity || 1} sản phẩm</td>
+                    </tr>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => handleUpdateStatus(listing.status === 'ACTIVE' ? 'SOLD' : 'ACTIVE')}
-                    className="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition"
-                  >
-                    <Lock className="w-3.5 h-3.5 text-slate-600" />
-                    <span>{listing.status === 'ACTIVE' ? 'Đổi sang ĐÃ BÁN' : 'Mở lại tin bán'}</span>
-                  </button>
-
-                  <button
-                    onClick={handleDeleteListing}
-                    className="py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition border border-rose-200"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                    <span>Xóa tin này</span>
-                  </button>
-                </div>
-
-                <Link
-                  href="/seller/dashboard"
-                  className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-2xl flex items-center justify-center gap-2 transition shadow-md"
-                >
-                  <BarChart2 className="w-4 h-4 text-amber-400" />
-                  <span>Vào Kênh Quản Lý Cửa Hàng của Tôi</span>
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* Seller Profile Card */}
-          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-md space-y-4">
-            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Thông tin chủ shop / Người bán</h3>
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-cyan-600 text-white flex items-center justify-center font-black text-lg shadow-md">
-                {listing.seller.fullName ? listing.seller.fullName.charAt(0).toUpperCase() : 'S'}
-              </div>
-              <div>
-                <div className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                  <span>{listing.seller.fullName}</span>
-                  {listing.seller.isVerified && <ShieldCheck className="w-4 h-4 text-emerald-600" />}
-                </div>
-                <div className="text-xs text-slate-500 font-medium">Tham gia từ {new Date(listing.seller.joinedAt).toLocaleDateString('vi-VN')}</div>
+                    {/* Custom Key-Value Specs */}
+                    {specs.customSpecs &&
+                      Object.entries(specs.customSpecs).map(([k, v], idx) => (
+                        <tr key={k} className={`${idx % 2 === 0 ? 'bg-slate-50' : 'bg-white'} border-b border-slate-100`}>
+                          <td className="p-3.5 font-bold text-slate-700 w-5/12 border-r border-slate-100">{k}</td>
+                          <td className="p-3.5 font-extrabold text-slate-900">{String(v)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
               </div>
             </div>
 
-            <Link
-              href={`/shops/${listing.seller.id}`}
-              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition"
-            >
-              <Store className="w-4 h-4 text-amber-600" />
-              <span>Xem gian hàng công khai này</span>
-            </Link>
+            {/* Description Card */}
+            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-sm space-y-4">
+              <h2 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3 uppercase tracking-wider flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-500" />
+                <span>Mô tả chi tiết sản phẩm</span>
+              </h2>
+              <div className="text-xs text-slate-700 font-medium whitespace-pre-wrap leading-relaxed space-y-2">
+                {listing.description}
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN: Sticky Purchase Sidebar & Shop Card (5 cols) */}
+          <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-6">
+            {/* Purchase & Pricing Card */}
+            <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200/80 shadow-xl space-y-6">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-md bg-cyan-50 border border-cyan-200 text-cyan-800 text-[10px] font-black uppercase">
+                    {listing.category.name}
+                  </span>
+                  <span className="text-xs text-slate-400 font-semibold">• {listing.viewCount || 0} lượt xem</span>
+                </div>
+
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900 leading-snug">{listing.title}</h1>
+
+                {/* Price Display */}
+                <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-cyan-950 text-white shadow-inner flex items-baseline justify-between">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase text-amber-400 tracking-wider">Giá Bán Niêm Yết</div>
+                    <div className="text-2xl sm:text-3xl font-black text-cyan-400">{formatPrice(listing.price)}</div>
+                  </div>
+                  <span className="px-2.5 py-1 bg-white/10 backdrop-blur-md rounded-xl text-emerald-300 text-[11px] font-bold">
+                    Hóa đơn chính hãng
+                  </span>
+                </div>
+              </div>
+
+              {/* Status Details */}
+              <div className="space-y-2 text-xs text-slate-700 pt-2 border-t border-slate-100">
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Tình trạng:</span>
+                  <span className="font-extrabold text-emerald-700">{formatConditionLabel(listing.itemCondition)}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Kho hàng:</span>
+                  <span className="font-extrabold text-slate-900 flex items-center gap-1">
+                    <PackageCheck className="w-3.5 h-3.5 text-emerald-600" /> Sẵn {listing.quantity || 1} sản phẩm
+                  </span>
+                </div>
+                <div className="flex justify-between py-1">
+                  <span className="text-slate-500 font-medium">Khu vực cửa hàng:</span>
+                  <span className="font-extrabold text-slate-900 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-cyan-600" /> {listing.city || 'Hà Nội'}
+                  </span>
+                </div>
+              </div>
+
+              {/* ACTION BUTTONS */}
+              {!isOwnListing ? (
+                <div className="space-y-3 pt-2">
+                  <Link
+                    href={`/chat?sellerId=${listing.seller.id}&listingId=${listing.id}`}
+                    className="w-full py-4 bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-black text-sm rounded-2xl shadow-xl shadow-cyan-600/30 flex items-center justify-center gap-2 transition transform active:scale-95"
+                  >
+                    <MessageSquare className="w-5 h-5" />
+                    <span>CHAT ĐÀM PHÁN VỚI SHOP</span>
+                  </Link>
+
+                  {(specs.contactPhone || listing.seller.phone) && (
+                    <a
+                      href={`tel:${specs.contactPhone || listing.seller.phone}`}
+                      className="w-full py-3.5 bg-white hover:bg-slate-50 border-2 border-cyan-600 text-cyan-700 text-xs font-black rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
+                    >
+                      <Phone className="w-4 h-4 text-cyan-600" />
+                      <span>GỌI ĐIỆN / ZALO: {specs.contactPhone || listing.seller.phone}</span>
+                    </a>
+                  )}
+                </div>
+              ) : (
+                /* OWN SHOP ACTION PANEL */
+                <div className="space-y-3 pt-2 border-t border-slate-200">
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] font-bold text-amber-900 flex items-center gap-2">
+                    <Store className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Sản phẩm này thuộc Cửa Hàng của bạn</span>
+                  </div>
+
+                  <button
+                    onClick={() => setShowEditModal(true)}
+                    className="w-full py-3.5 bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold text-xs rounded-2xl shadow-md flex items-center justify-center gap-2 transition"
+                  >
+                    <Edit className="w-4 h-4" />
+                    <span>Chỉnh sửa thông tin tin bán</span>
+                  </button>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => handleUpdateStatus(listing.status === 'ACTIVE' ? 'SOLD' : 'ACTIVE')}
+                      className="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition"
+                    >
+                      <Lock className="w-3.5 h-3.5 text-slate-600" />
+                      <span>{listing.status === 'ACTIVE' ? 'Đổi sang ĐÃ BÁN' : 'Mở lại tin bán'}</span>
+                    </button>
+
+                    <button
+                      onClick={handleDeleteListing}
+                      className="py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition border border-rose-200"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                      <span>Xóa tin này</span>
+                    </button>
+                  </div>
+
+                  <Link
+                    href="/seller/dashboard"
+                    className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-2xl flex items-center justify-center gap-2 transition shadow-md"
+                  >
+                    <BarChart2 className="w-4 h-4 text-amber-400" />
+                    <span>Vào Kênh Quản Lý Cửa Hàng</span>
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            {/* Seller Trust Profile Card */}
+            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-lg space-y-4">
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                <span>Thông tin chủ gian hàng</span>
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              </div>
+
+              <div className="flex items-center gap-3.5">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-600 to-blue-600 text-white flex items-center justify-center font-black text-xl shadow-md shrink-0">
+                  {listing.seller.avatarUrl ? (
+                    <img src={listing.seller.avatarUrl} alt={listing.seller.fullName} className="w-full h-full object-cover rounded-2xl" />
+                  ) : (
+                    <span>{listing.seller.fullName ? listing.seller.fullName.charAt(0).toUpperCase() : 'S'}</span>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <div className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                    <span>{listing.seller.fullName}</span>
+                    {listing.seller.isVerified && <ShieldCheck className="w-4 h-4 text-emerald-600" />}
+                  </div>
+                  <div className="text-xs text-slate-500 font-medium">Tham gia từ {new Date(listing.seller.joinedAt).toLocaleDateString('vi-VN')}</div>
+                </div>
+              </div>
+
+              <Link
+                href={`/shops/${listing.seller.id}`}
+                className="w-full py-3 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-xs rounded-2xl flex items-center justify-center gap-2 transition border border-slate-200"
+              >
+                <Store className="w-4 h-4 text-amber-600" />
+                <span>Xem Gian Hàng Công Khai</span>
+                <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -604,7 +635,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
             <div className="flex items-center gap-2 text-cyan-700 font-black text-lg">
               <Edit className="w-6 h-6 text-cyan-600" />
-              <span>Chỉnh sửa thông tin tin bán</span>
+              <span>Chỉnh sửa thông tin sản phẩm</span>
             </div>
 
             <form onSubmit={handleSaveEdit} className="space-y-4 text-xs">
