@@ -48,6 +48,7 @@ interface ListingDetail {
   specifications: Record<string, any>;
   city: string;
   viewCount: number;
+  quantity?: number;
   createdAt: string;
   category: {
     id: string;
@@ -352,45 +353,38 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             </div>
           </div>
 
-          {/* Detailed Hardware Specifications Grid */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+          {/* Detailed Hardware Specifications Table (KCCShop / GearVN Style) */}
+          <div id="box-content-read-detail" className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <h2 className="text-base font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
               <Cpu className="w-5 h-5 text-cyan-600" />
-              <span>Thông Số Kỹ Thuật Chi Tiết (Hardware Specs)</span>
+              <span>Bảng Thông Số Kỹ Thuật Sản Phẩm</span>
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between">
-                <span className="text-slate-500 font-semibold">Tình trạng:</span>
-                <span className="font-extrabold text-slate-900">{listing.itemCondition}</span>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between">
-                <span className="text-slate-500 font-semibold">Thương hiệu / Hãng:</span>
-                <span className="font-extrabold text-slate-900">{specs.brand || 'Chính hãng'}</span>
-              </div>
-              {specs.vram && (
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between">
-                  <span className="text-slate-500 font-semibold">Dung lượng VRAM:</span>
-                  <span className="font-extrabold text-cyan-700">{specs.vram}</span>
-                </div>
-              )}
-              {specs.socket && (
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between">
-                  <span className="text-slate-500 font-semibold">Socket CPU:</span>
-                  <span className="font-extrabold text-cyan-700">{specs.socket}</span>
-                </div>
-              )}
-              {specs.storageCapacity && (
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between">
-                  <span className="text-slate-500 font-semibold">Dung lượng ổ cứng/RAM:</span>
-                  <span className="font-extrabold text-cyan-700">{specs.storageCapacity}</span>
-                </div>
-              )}
-              {specs.busSpeed && (
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between">
-                  <span className="text-slate-500 font-semibold">Bus / Chuẩn giao tiếp:</span>
-                  <span className="font-extrabold text-slate-900">{specs.busSpeed}</span>
-                </div>
-              )}
+
+            <div className="overflow-hidden rounded-2xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <tbody>
+                  <tr className="bg-slate-50 border-b border-slate-100">
+                    <td className="p-3.5 font-bold text-slate-500 w-1/3 border-r border-slate-100">Tình trạng linh kiện</td>
+                    <td className="p-3.5 font-black text-slate-900">{listing.itemCondition}</td>
+                  </tr>
+                  <tr className="bg-white border-b border-slate-100">
+                    <td className="p-3.5 font-bold text-slate-500 w-1/3 border-r border-slate-100">Số lượng còn hàng</td>
+                    <td className="p-3.5 font-black text-emerald-600">Còn {listing.quantity || 1} sản phẩm có sẵn trong kho</td>
+                  </tr>
+
+                  {/* Custom Key-Value Specs */}
+                  {specs.customSpecs &&
+                    Object.entries(specs.customSpecs).map(([k, v], idx) => (
+                      <tr
+                        key={k}
+                        className={`${idx % 2 === 0 ? 'bg-slate-50' : 'bg-white'} border-b border-slate-100`}
+                      >
+                        <td className="p-3.5 font-bold text-slate-600 w-1/3 border-r border-slate-100">{k}</td>
+                        <td className="p-3.5 font-semibold text-slate-900">{String(v)}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
             </div>
           </div>
 
