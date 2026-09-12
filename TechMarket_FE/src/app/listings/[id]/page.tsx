@@ -2,27 +2,40 @@
 
 import { useState, useEffect, use } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
-  MapPin,
-  ShieldCheck,
-  MessageSquare,
-  Phone,
-  Cpu,
-  Share2,
   Heart,
-  Loader2,
+  Share2,
+  ShieldCheck,
+  MapPin,
+  Tag,
+  Phone,
+  MessageSquare,
   AlertTriangle,
-  Flag,
   CheckCircle2,
-  X,
   Truck,
   Wrench,
-  Tag,
   Building,
+  Flag,
+  X,
+  Cpu,
+  Edit,
+  Trash2,
+  Store,
+  BarChart2,
+  Lock,
+  Eye,
+  Check,
 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
+
+interface ListingImage {
+  id: string;
+  url: string;
+  isPrimary?: boolean;
+}
 
 interface ListingDetail {
   id: string;
@@ -30,36 +43,33 @@ interface ListingDetail {
   description: string;
   price: number;
   itemCondition: string;
-  listingType: string;
-  status: string;
-  specifications?: Record<string, any>;
+  listingType: 'SELL' | 'BUY';
+  status: 'ACTIVE' | 'SOLD' | 'HIDDEN';
+  specifications: Record<string, any>;
   city: string;
   viewCount: number;
   createdAt: string;
   category: {
-    id: number;
+    id: string;
     name: string;
     slug: string;
   };
   seller: {
     id: string;
     fullName: string;
-    avatarUrl?: string;
-    phone?: string;
-    city?: string;
+    avatarUrl: string;
+    phone: string;
+    city: string;
     isVerified: boolean;
     joinedAt: string;
   };
-  images: Array<{
-    id: string;
-    url: string;
-    isPrimary: boolean;
-  }>;
+  images: ListingImage[];
 }
 
 export default function ListingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { isAuthenticated } = useAuthStore();
+  const router = useRouter();
+  const { user } = useAuthStore();
 
   const [listing, setListing] = useState<ListingDetail | null>(null);
   const [activeImage, setActiveImage] = useState<string>('');
@@ -70,14 +80,24 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('SCAM_FRAUD');
   const [reportDescription, setReportDescription] = useState('');
-  const [submittingReport, setSubmittingReport] = useState(false);
+  const [sendingReport, setSendingReport] = useState(false);
   const [reportSuccess, setReportSuccess] = useState<string | null>(null);
 
+  // Edit Listing State
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editPrice, setEditPrice] = useState<number>(0);
+  const [editCondition, setEditCondition] = useState('LIKE_NEW_99');
+  const [editDescription, setEditDescription] = useState('');
+  const [updatingListing, setUpdatingListing] = useState(false);
+
+  const isOwnListing = Boolean(user && listing && user.id === listing.seller.id);
+
   useEffect(() => {
-    fetchDetail();
+    fetchListing();
   }, [id]);
 
-  const fetchDetail = async () => {
+  const fetchListing = async () => {
     setLoading(true);
     try {
       const res = await fetchApi<ListingDetail>(`/listings/${id}`);
@@ -87,9 +107,16 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           const primary = res.data.images.find((img) => img.isPrimary);
           setActiveImage(primary ? primary.url : res.data.images[0].url);
         }
+        // Initialize Edit Form
+        setEditTitle(res.data.title);
+        setEditPrice(res.data.price);
+        setEditCondition(res.data.itemCondition);
+        setEditDescription(res.data.description);
+      } else {
+        setError('Không tìm thấy tin đăng.');
       }
     } catch {
-      setError('Không tìm thấy bài đăng hoặc bài đăng đã bị gỡ.');
+      setError('Lỗi khi tải thông tin bài đăng.');
     } finally {
       setLoading(false);
     }
@@ -97,19 +124,14 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
   const handleSendReport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAuthenticated) {
-      alert('Vui lòng đăng nhập để gửi báo cáo vi phạm.');
-      return;
-    }
-
-    setSubmittingReport(true);
+    setSendingReport(true);
     setReportSuccess(null);
 
     try {
-      const res = await fetchApi<void>('/reports', {
+      const res = await fetchApi('/reports', {
         method: 'POST',
         body: JSON.stringify({
-          listingId: listing?.id,
+          listingId: id,
           sellerId: listing?.seller.id,
           reason: reportReason,
           description: reportDescription,
@@ -117,36 +139,96 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       });
 
       if (res.success) {
-        setReportSuccess('Đã gửi báo cáo vi phạm đến Ban Quản Trị. Cảm ơn sự hỗ trợ của bạn!');
+        setReportSuccess('Đã gửi báo cáo vi phạm đến Quản trị viên TechMarket!');
         setTimeout(() => {
           setShowReportModal(false);
           setReportSuccess(null);
-          setReportDescription('');
-        }, 1800);
+        }, 2000);
       }
     } catch {
       alert('Gửi báo cáo thất bại.');
     } finally {
-      setSubmittingReport(false);
+      setSendingReport(false);
+    }
+  };
+
+  const handleUpdateStatus = async (newStatus: 'ACTIVE' | 'SOLD' | 'HIDDEN') => {
+    if (!listing) return;
+    try {
+      const res = await fetchApi<ListingDetail>(`/listings/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      if (res.success && res.data) {
+        setListing(res.data);
+        alert(`Đã cập nhật trạng thái tin thành: ${newStatus}`);
+      }
+    } catch {
+      alert('Cập nhật trạng thái thất bại.');
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUpdatingListing(true);
+
+    try {
+      const res = await fetchApi<ListingDetail>(`/listings/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: editTitle,
+          price: editPrice,
+          itemCondition: editCondition,
+          description: editDescription,
+        }),
+      });
+
+      if (res.success && res.data) {
+        setListing(res.data);
+        setShowEditModal(false);
+        alert('Cập nhật thông tin bài đăng thành công!');
+      }
+    } catch {
+      alert('Cập nhật bài đăng thất bại.');
+    } finally {
+      setUpdatingListing(false);
+    }
+  };
+
+  const handleDeleteListing = async () => {
+    if (!confirm('Bạn có chắc chắn muốn xóa tin bán này khỏi sàn TechMarket?')) return;
+
+    try {
+      const res = await fetchApi<void>(`/listings/${id}`, { method: 'DELETE' });
+      if (res.success) {
+        alert('Đã xóa bài đăng thành công!');
+        router.push('/seller/dashboard');
+      }
+    } catch {
+      alert('Xóa bài đăng thất bại.');
     }
   };
 
   const formatPrice = (p: number) => {
+    if (!p || p === 0) return 'Thỏa thuận';
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(p);
   };
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-3 text-slate-400">
-        <Loader2 className="w-8 h-8 text-cyan-600 animate-spin" />
-        <p className="text-xs font-semibold text-slate-600">Đang tải thông tin linh kiện...</p>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="flex items-center gap-2 text-slate-600 font-semibold text-sm">
+          <div className="w-5 h-5 border-2 border-cyan-600 border-t-transparent rounded-full animate-spin" />
+          Đang tải chi tiết linh kiện...
+        </div>
       </div>
     );
   }
 
   if (error || !listing) {
     return (
-      <div className="max-w-xl mx-auto my-16 p-8 rounded-3xl bg-white border border-slate-200 shadow-xl text-center space-y-4">
+      <div className="max-w-md mx-auto my-16 p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-4 shadow-xl">
         <p className="text-sm text-rose-600 font-semibold">{error || 'Bài đăng không tồn tại.'}</p>
         <Link href="/listings" className="inline-block px-4 py-2 bg-slate-900 text-xs text-white font-bold rounded-xl">
           Quay lại chợ linh kiện
@@ -165,14 +247,22 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           <ArrowLeft className="w-4 h-4" /> Quay lại danh sách linh kiện
         </Link>
         <div className="flex gap-2">
-          <button
-            onClick={() => setShowReportModal(true)}
-            className="p-2.5 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition flex items-center gap-1.5 text-xs font-bold shadow-sm"
-            title="Tố cáo bài đăng vi phạm"
-          >
-            <Flag className="w-4 h-4 text-rose-600" />
-            <span className="hidden sm:inline">Tố cáo vi phạm</span>
-          </button>
+          {/* Show Report button ONLY IF NOT owner */}
+          {!isOwnListing ? (
+            <button
+              onClick={() => setShowReportModal(true)}
+              className="p-2.5 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition flex items-center gap-1.5 text-xs font-bold shadow-sm"
+              title="Tố cáo bài đăng vi phạm"
+            >
+              <Flag className="w-4 h-4 text-rose-600" />
+              <span className="hidden sm:inline">Tố cáo vi phạm</span>
+            </button>
+          ) : (
+            <span className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-black flex items-center gap-1">
+              <Store className="w-3.5 h-3.5 text-amber-600" /> Cửa hàng của tôi
+            </span>
+          )}
+
           <button className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-rose-600 transition shadow-sm">
             <Heart className="w-4 h-4" />
           </button>
@@ -311,7 +401,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
 
-        {/* Right Info Sidebar & Seller Card */}
+        {/* Right Info Sidebar & Seller Actions */}
         <div className="lg:col-span-4 space-y-6">
           {/* Main Pricing & Quick Specs Card */}
           <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-5 shadow-lg">
@@ -330,6 +420,12 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 <span className="font-extrabold text-slate-900">{listing.itemCondition}</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-slate-100">
+                <span className="text-slate-500 font-medium">Trạng thái tin:</span>
+                <span className={`font-black ${listing.status === 'ACTIVE' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  {listing.status === 'ACTIVE' ? 'ĐANG RAO BÁN' : listing.status === 'SOLD' ? 'ĐÃ BÁN' : 'ĐÃ ẨN'}
+                </span>
+              </div>
+              <div className="flex justify-between py-1.5 border-b border-slate-100">
                 <span className="text-slate-500 font-medium">Khu vực:</span>
                 <span className="font-extrabold text-slate-900 flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5 text-cyan-600" /> {listing.city || 'Toàn quốc'}
@@ -341,38 +437,70 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               </div>
             </div>
 
-            {/* Delivery Badges */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs font-bold text-slate-800">
-              <div className="flex items-center gap-2 text-emerald-700">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Cho phép cắm test máy trực tiếp tại nhà</span>
-              </div>
-              <div className="flex items-center gap-2 text-blue-700">
-                <Truck className="w-4 h-4 shrink-0" />
-                <span>Hỗ trợ Ship COD (Cho mở kiểm hàng)</span>
-              </div>
-            </div>
-
-            {/* Chat & Phone Action Buttons */}
-            <div className="space-y-3 pt-2">
-              <Link
-                href={`/chat?sellerId=${listing.seller.id}&listingId=${listing.id}`}
-                className="w-full py-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-cyan-600/30 flex items-center justify-center gap-2 transition"
-              >
-                <MessageSquare className="w-4 h-4" />
-                <span>Chat đàm phán với người bán</span>
-              </Link>
-
-              {(specs.contactPhone || listing.seller.phone) && (
-                <a
-                  href={`tel:${specs.contactPhone || listing.seller.phone}`}
-                  className="w-full py-3 bg-white hover:bg-slate-50 border-2 border-cyan-600 text-cyan-700 text-xs font-black rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
+            {/* ACTION BUTTONS: CUSTOMER VS OWN SHOP PRODUCT */}
+            {!isOwnListing ? (
+              <div className="space-y-3 pt-2">
+                <Link
+                  href={`/chat?sellerId=${listing.seller.id}&listingId=${listing.id}`}
+                  className="w-full py-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-cyan-600/30 flex items-center justify-center gap-2 transition"
                 >
-                  <Phone className="w-4 h-4 text-cyan-600" />
-                  <span>Gọi điện / Zalo: {specs.contactPhone || listing.seller.phone}</span>
-                </a>
-              )}
-            </div>
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Chat đàm phán với người bán</span>
+                </Link>
+
+                {(specs.contactPhone || listing.seller.phone) && (
+                  <a
+                    href={`tel:${specs.contactPhone || listing.seller.phone}`}
+                    className="w-full py-3 bg-white hover:bg-slate-50 border-2 border-cyan-600 text-cyan-700 text-xs font-black rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
+                  >
+                    <Phone className="w-4 h-4 text-cyan-600" />
+                    <span>Gọi điện / Zalo: {specs.contactPhone || listing.seller.phone}</span>
+                  </a>
+                )}
+              </div>
+            ) : (
+              /* OWN SHOP ACTION PANEL */
+              <div className="space-y-3 pt-2 border-t border-slate-200">
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] font-bold text-amber-800 flex items-center gap-2">
+                  <Store className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Sản phẩm này thuộc Gian Hàng của bạn</span>
+                </div>
+
+                <button
+                  onClick={() => setShowEditModal(true)}
+                  className="w-full py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold text-xs rounded-2xl shadow-md flex items-center justify-center gap-2 transition"
+                >
+                  <Edit className="w-4 h-4" />
+                  <span>Chỉnh sửa thông tin tin bán</span>
+                </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => handleUpdateStatus(listing.status === 'ACTIVE' ? 'SOLD' : 'ACTIVE')}
+                    className="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition"
+                  >
+                    <Lock className="w-3.5 h-3.5 text-slate-600" />
+                    <span>{listing.status === 'ACTIVE' ? 'Đổi sang ĐÃ BÁN' : 'Mở lại tin bán'}</span>
+                  </button>
+
+                  <button
+                    onClick={handleDeleteListing}
+                    className="py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition border border-rose-200"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                    <span>Xóa tin này</span>
+                  </button>
+                </div>
+
+                <Link
+                  href="/seller/dashboard"
+                  className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-2xl flex items-center justify-center gap-2 transition shadow-md"
+                >
+                  <BarChart2 className="w-4 h-4 text-amber-400" />
+                  <span>Vào Kênh Quản Lý Cửa Hàng của Tôi</span>
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Seller Profile Card */}
@@ -390,18 +518,103 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 <div className="text-xs text-slate-500 font-medium">Tham gia từ {new Date(listing.seller.joinedAt).toLocaleDateString('vi-VN')}</div>
               </div>
             </div>
+
+            <Link
+              href={`/shops/${listing.seller.id}`}
+              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition"
+            >
+              <Store className="w-4 h-4 text-amber-600" />
+              <span>Xem gian hàng công khai này</span>
+            </Link>
           </div>
         </div>
       </div>
+
+      {/* EDIT MODAL */}
+      {showEditModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 border border-slate-200 relative text-slate-900">
+            <button onClick={() => setShowEditModal(false)} className="absolute top-4 right-4 p-1 text-slate-400 hover:text-slate-600">
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2 text-cyan-700 font-black text-lg">
+              <Edit className="w-6 h-6 text-cyan-600" />
+              <span>Chỉnh sửa thông tin tin bán</span>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="space-y-4 text-xs">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Tiêu đề bài đăng *</label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl font-bold text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700">Giá bán (VNĐ) *</label>
+                  <input
+                    type="number"
+                    required
+                    value={editPrice}
+                    onChange={(e) => setEditPrice(Number(e.target.value))}
+                    className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl font-bold text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700">Tình trạng *</label>
+                  <select
+                    value={editCondition}
+                    onChange={(e) => setEditCondition(e.target.value)}
+                    className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl font-bold text-xs"
+                  >
+                    <option value="NEW_100">Mới 100% Fullbox</option>
+                    <option value="LIKE_NEW_99">Likenew 99% Cực mới</option>
+                    <option value="GOOD_90_95">Tốt (90-95%) Đang dùng</option>
+                    <option value="FAIR_80">Bình thường (80%) Trầy xước</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Mô tả sản phẩm *</label>
+                <textarea
+                  rows={4}
+                  required
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowEditModal(false)} className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-xl">
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={updatingListing}
+                  className="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold rounded-xl shadow-md"
+                >
+                  {updatingListing ? 'Đang lưu...' : 'Lưu thay đổi'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* REPORT MODAL */}
       {showReportModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 border border-slate-200 relative">
-            <button
-              onClick={() => setShowReportModal(false)}
-              className="absolute top-4 right-4 p-1 text-slate-400 hover:text-slate-600"
-            >
+            <button onClick={() => setShowReportModal(false)} className="absolute top-4 right-4 p-1 text-slate-400 hover:text-slate-600">
               <X className="w-5 h-5" />
             </button>
 
@@ -444,19 +657,15 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowReportModal(false)}
-                    className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-xl"
-                  >
+                  <button type="button" onClick={() => setShowReportModal(false)} className="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-xl">
                     Hủy bỏ
                   </button>
                   <button
                     type="submit"
-                    disabled={submittingReport}
+                    disabled={sendingReport}
                     className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-md transition"
                   >
-                    {submittingReport ? 'Đang gửi...' : 'Gửi tố cáo ngay'}
+                    {sendingReport ? 'Đang gửi...' : 'GỬI BÁO CÁO VI PHẠM'}
                   </button>
                 </div>
               </form>

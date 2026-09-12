@@ -755,14 +755,22 @@ export default function ProfilePage() {
         {/* TAB 4: MY LISTINGS */}
         {activeTab === 'listings' && (
           <div className="space-y-4">
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <h2 className="text-lg font-bold text-slate-900">Quản lý tin đăng bán linh kiện</h2>
-              <Link
-                href="/listings/create"
-                className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl shadow-md transition"
-              >
-                + Đăng tin mới
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/seller/dashboard"
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center gap-1.5"
+                >
+                  <span>⚙️ Kênh Quản Lý Cửa Hàng</span>
+                </Link>
+                <Link
+                  href="/listings/create"
+                  className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl shadow-md transition"
+                >
+                  + Đăng tin mới
+                </Link>
+              </div>
             </div>
 
             {myListings.length === 0 ? (

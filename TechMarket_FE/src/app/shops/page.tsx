@@ -69,13 +69,22 @@ export default function ShopDirectoryPage() {
                     Tài khoản của bạn đã được xác minh Seller. Quản lý bài đăng và xem trang gian hàng thương hiệu của bạn.
                   </p>
                 </div>
-                <Link
-                  href={`/shops/${user.id}`}
-                  className="px-5 py-2.5 bg-white text-slate-900 font-extrabold text-xs rounded-2xl shadow-md hover:bg-amber-50 transition shrink-0 flex items-center gap-1.5"
-                >
-                  <span>🏪 Đến Gian Hàng Của Tôi</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </Link>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href="/seller/dashboard"
+                    className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-2xl shadow-md transition flex items-center gap-1.5"
+                  >
+                    <span>⚙️ Quản Lý Cửa Hàng</span>
+                  </Link>
+
+                  <Link
+                    href={`/shops/${user.id}`}
+                    className="px-4 py-2.5 bg-white text-slate-900 font-extrabold text-xs rounded-2xl shadow-md hover:bg-amber-50 transition flex items-center gap-1.5"
+                  >
+                    <span>🏪 Xem Gian Hàng Của Tôi</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
             ) : (
               <div className="p-6 rounded-3xl bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">

@@ -159,13 +159,23 @@ export default function Header() {
                     </Link>
 
                     {(user.role === 'SELLER' || user.role === 'ADMIN') && (
-                      <Link
-                        href={`/shops/${user.id}`}
-                        onClick={() => setShowUserMenu(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-amber-700 hover:bg-amber-50 font-bold transition"
-                      >
-                        <Store className="w-4 h-4 text-amber-600" /> Gian hàng của tôi
-                      </Link>
+                      <>
+                        <Link
+                          href="/seller/dashboard"
+                          onClick={() => setShowUserMenu(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-cyan-700 hover:bg-cyan-50 font-bold transition"
+                        >
+                          <Store className="w-4 h-4 text-cyan-600" /> Kênh Quản Lý Cửa Hàng
+                        </Link>
+
+                        <Link
+                          href={`/shops/${user.id}`}
+                          onClick={() => setShowUserMenu(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-amber-700 hover:bg-amber-50 font-bold transition"
+                        >
+                          <Store className="w-4 h-4 text-amber-600" /> Xem Gian hàng của tôi
+                        </Link>
+                      </>
                     )}
 
                     {user.role === 'USER' && (
