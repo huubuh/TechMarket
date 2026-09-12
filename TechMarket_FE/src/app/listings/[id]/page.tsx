@@ -27,6 +27,10 @@ import {
   Lock,
   Eye,
   Check,
+  Video,
+  FileUp,
+  Download,
+  BadgeCheck,
 } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -66,6 +70,42 @@ interface ListingDetail {
   };
   images: ListingImage[];
 }
+
+const formatConditionLabel = (cond: string) => {
+  if (cond === 'NEW') return 'Mới 100% Fullbox Chính Hãng';
+  if (cond === 'LIKE_NEW') return 'Likenew 99% Cực Mới';
+  if (cond === 'GOOD') return 'Tốt (90-95%) Đang dùng';
+  if (cond === 'FAIR') return 'Khá (80%) Trầy xước';
+  return cond || 'Mới 100%';
+};
+
+const renderVideoPlayer = (url: string) => {
+  if (!url) return null;
+  const isYoutube = url.includes('youtube.com') || url.includes('youtu.be');
+  if (isYoutube) {
+    let videoId = '';
+    if (url.includes('youtu.be/')) {
+      videoId = url.split('youtu.be/')[1]?.split('?')[0] || '';
+    } else if (url.includes('v=')) {
+      videoId = url.split('v=')[1]?.split('&')[0] || '';
+    }
+    const embedUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : url;
+    return (
+      <iframe
+        src={embedUrl}
+        className="w-full h-80 rounded-2xl border border-slate-200 shadow-md"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+      />
+    );
+  }
+  return (
+    <video controls className="w-full max-h-96 rounded-2xl bg-black border border-slate-200 shadow-md">
+      <source src={url} type="video/mp4" />
+      Trình duyệt không hỗ trợ xem video trực tiếp.
+    </video>
+  );
+};
 
 export default function ListingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -353,19 +393,49 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             </div>
           </div>
 
+          {/* Video Clip Short Demo Section */}
+          {specs.videoUrl && (
+            <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+              <h2 className="text-base font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+                <Video className="w-5 h-5 text-rose-600" />
+                <span>Video Clip Thực Tế / Unbox Linh Kiện</span>
+              </h2>
+              <div className="pt-2">
+                {renderVideoPlayer(specs.videoUrl)}
+              </div>
+            </div>
+          )}
+
           {/* Detailed Hardware Specifications Table (KCCShop / GearVN Style) */}
           <div id="box-content-read-detail" className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
-            <h2 className="text-base font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
-              <Cpu className="w-5 h-5 text-cyan-600" />
-              <span>Bảng Thông Số Kỹ Thuật Sản Phẩm</span>
-            </h2>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+              <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <Cpu className="w-5 h-5 text-cyan-600" />
+                <span>Bảng Thông Số Kỹ Thuật Sản Phẩm</span>
+              </h2>
+
+              {specs.pdfUrl && (
+                <a
+                  href={specs.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold rounded-2xl border border-blue-200 transition flex items-center gap-1.5 shadow-sm"
+                >
+                  <FileUp className="w-4 h-4 text-blue-600" />
+                  <span>Tải Datasheet Kỹ Thuật (PDF)</span>
+                </a>
+              )}
+            </div>
 
             <div className="overflow-hidden rounded-2xl border border-slate-200">
               <table className="w-full text-left text-xs">
                 <tbody>
                   <tr className="bg-slate-50 border-b border-slate-100">
                     <td className="p-3.5 font-bold text-slate-500 w-1/3 border-r border-slate-100">Tình trạng linh kiện</td>
-                    <td className="p-3.5 font-black text-slate-900">{listing.itemCondition}</td>
+                    <td className="p-3.5 font-black text-emerald-700 flex items-center gap-1.5">
+                      <BadgeCheck className="w-4 h-4 text-emerald-600" />
+                      <span>{formatConditionLabel(listing.itemCondition)}</span>
+                    </td>
                   </tr>
                   <tr className="bg-white border-b border-slate-100">
                     <td className="p-3.5 font-bold text-slate-500 w-1/3 border-r border-slate-100">Số lượng còn hàng</td>
@@ -411,7 +481,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             <div className="space-y-2.5 pt-3 border-t border-slate-100 text-xs text-slate-700">
               <div className="flex justify-between py-1.5 border-b border-slate-100">
                 <span className="text-slate-500 font-medium">Tình trạng:</span>
-                <span className="font-extrabold text-slate-900">{listing.itemCondition}</span>
+                <span className="font-extrabold text-emerald-700">{formatConditionLabel(listing.itemCondition)}</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-slate-100">
                 <span className="text-slate-500 font-medium">Trạng thái tin:</span>
