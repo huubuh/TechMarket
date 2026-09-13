@@ -1,14 +1,7 @@
-'use client';
-
 import { useState } from 'react';
-import { UploadCloud, X, Loader2, Image as ImageIcon } from 'lucide-react';
-import { fetchApi } from '@/lib/api';
-
-interface UploadedImage {
-  url: string;
-  publicId: string;
-  isPrimary?: boolean;
-}
+import { UploadCloud, X, Loader2 } from 'lucide-react';
+import { uploadApi } from '@/features/upload/uploadApi';
+import type { UploadedImage } from '@/features/upload/types';
 
 interface ImageUploadProps {
   images: UploadedImage[];
@@ -36,28 +29,17 @@ export default function ImageUpload({ images, onChange, maxFiles = 5 }: ImageUpl
 
     try {
       for (let i = 0; i < files.length; i++) {
-        const formData = new FormData();
-        formData.append('file', files[i]);
-        formData.append('folder', 'listings');
-
-        const token = localStorage.getItem('accessToken');
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api'}/upload/image`, {
-          method: 'POST',
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          body: formData,
-        });
-
-        const json = await res.json();
-        if (json.success && json.data) {
+        const response = await uploadApi.uploadImage(files[i], 'listings');
+        if (response.success && response.data) {
           newImages.push({
-            url: json.data.url,
-            publicId: json.data.publicId,
+            url: response.data.url,
+            publicId: response.data.publicId,
             isPrimary: newImages.length === 0, // First image is primary by default
           });
         }
       }
       onChange(newImages);
-    } catch (err: unknown) {
+    } catch {
       setError('Tải ảnh thất bại. Vui lòng kiểm tra lại kích thước/định dạng ảnh.');
     } finally {
       setUploading(false);
@@ -78,11 +60,7 @@ export default function ImageUpload({ images, onChange, maxFiles = 5 }: ImageUpl
     // Optionally delete from Cloudinary in background
     if (target.publicId) {
       try {
-        const token = localStorage.getItem('accessToken');
-        await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api'}/upload/image/${encodeURIComponent(target.publicId)}`, {
-          method: 'DELETE',
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        await uploadApi.deleteImage(target.publicId);
       } catch {
         // Ignore deletion error
       }
