@@ -1,8 +1,8 @@
-'use client';
-
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Link from '@/components/ui/Link';
+import { useAuth, useRouter } from '@/app/hooks';
+import { normalizeUserRole } from '@/features/auth/types';
+import { authApi } from '@/features/auth/authApi';
 import {
   Users,
   ShieldCheck,
@@ -12,22 +12,19 @@ import {
   CheckCircle2,
   XCircle,
   Trash2,
-  UserCheck,
   Loader2,
   Cpu,
   ArrowLeft,
   Store,
   AlertTriangle,
-  FileText,
   Building,
-  MessageSquare,
+  MessageCircle,
   PlusCircle,
   Hash,
-  Eye,
   X,
 } from 'lucide-react';
-import { fetchApi } from '@/lib/api';
-import { useAuthStore } from '@/stores/authStore';
+import { adminApi } from '@/features/admin/adminApi';
+import { communityApi } from '@/features/community/communityApi';
 
 interface AdminStats {
   totalUsers: number;
@@ -99,9 +96,15 @@ interface ForumThreadItem {
   createdAt: string;
 }
 
+type AdminAccessState = 'checking' | 'allowed' | 'denied';
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const { user: authUser, isAuthenticated } = useAuthStore();
+  const { user: authUser, isAuthenticated } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'users' | 'sellers' | 'reports' | 'forum'>('users');
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -132,47 +135,87 @@ export default function AdminDashboardPage() {
   const [creatingBox, setCreatingBox] = useState(false);
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const [adminAccess, setAdminAccess] = useState<AdminAccessState>('checking');
+  const [verifiedRole, setVerifiedRole] = useState<string | null>(null);
+  const [adminError, setAdminError] = useState<string | null>(null);
 
   useEffect(() => {
-    setMounted(true);
     if (!isAuthenticated) {
       router.push('/login');
       return;
     }
 
-    if (authUser?.role !== 'ADMIN') {
-      return;
-    }
+    let cancelled = false;
 
-    loadAdminStats();
-    loadUsers();
-    loadSellerRequests();
-    loadReports();
-    loadForumData();
-  }, [isAuthenticated, authUser, router]);
+    const verifyAdminAccess = async () => {
+      setAdminAccess('checking');
+      setAdminError(null);
+
+      // The profile endpoint is authoritative. This also fixes the common
+      // case where an administrator role was changed while an old user
+      // object is still cached in localStorage.
+      let role = normalizeUserRole(authUser?.role);
+      try {
+        const response = await authApi.getProfile<{ role?: string }>();
+        const serverRole = normalizeUserRole(response.data?.role);
+        if (serverRole) role = serverRole;
+      } catch {
+        // Keep the locally persisted role as a fallback when the profile
+        // request is unavailable; admin API calls below still remain secured
+        // by the backend.
+      }
+
+      if (cancelled) return;
+
+      setVerifiedRole(role ?? null);
+      const allowed = role === 'ADMIN';
+      setAdminAccess(allowed ? 'allowed' : 'denied');
+
+      if (allowed) {
+        await Promise.allSettled([
+          loadAdminStats(),
+          loadUsers(),
+          loadSellerRequests(),
+          loadReports(),
+          loadForumData(),
+        ]);
+      }
+    };
+
+    void verifyAdminAccess();
+
+    return () => {
+      cancelled = true;
+    };
+  // The loader functions are declared below and are only invoked after this
+  // post-render authorization check has completed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, authUser?.id, authUser?.role, router]);
+
+  const setRequestError = (error: unknown, fallback: string) => {
+    setAdminError((current) => current ?? getErrorMessage(error, fallback));
+  };
 
   const loadAdminStats = async () => {
     try {
-      const res = await fetchApi<AdminStats>('/admin/stats');
+      const res = await adminApi.getStats<AdminStats>();
       if (res.success && res.data) {
         setStats(res.data);
       }
-    } catch {
-      // Ignore stats error
+    } catch (error: unknown) {
+      setRequestError(error, 'Không thể tải thống kê quản trị.');
     }
   };
 
   const loadUsers = async (searchKeyword = '') => {
     setLoadingUsers(true);
     try {
-      const url = searchKeyword ? `/admin/users?keyword=${encodeURIComponent(searchKeyword)}` : '/admin/users';
-      const res = await fetchApi<{ content: UserAdmin[] }>(url);
+      const res = await adminApi.getUsers<{ content: UserAdmin[] }>(searchKeyword);
       if (res.success && res.data?.content) {
         setUsers(res.data.content);
       }
-    } catch {
-      // Ignore user search error
+    } catch (error: unknown) {
+      setRequestError(error, 'Không thể tải danh sách người dùng.');
     } finally {
       setLoadingUsers(false);
     }
@@ -181,12 +224,12 @@ export default function AdminDashboardPage() {
   const loadSellerRequests = async () => {
     setLoadingSellers(true);
     try {
-      const res = await fetchApi<{ content: SellerRequestItem[] }>('/admin/seller-requests?size=50');
+      const res = await adminApi.getSellerRequests<{ content: SellerRequestItem[] }>();
       if (res.success && res.data?.content) {
         setSellerRequests(res.data.content);
       }
-    } catch {
-      // Ignore seller load error
+    } catch (error: unknown) {
+      setRequestError(error, 'Không thể tải danh sách đơn đăng ký Seller.');
     } finally {
       setLoadingSellers(false);
     }
@@ -195,12 +238,12 @@ export default function AdminDashboardPage() {
   const loadReports = async () => {
     setLoadingReports(true);
     try {
-      const res = await fetchApi<{ content: ReportItem[] }>('/admin/reports?size=50');
+      const res = await adminApi.getReports<{ content: ReportItem[] }>();
       if (res.success && res.data?.content) {
         setReports(res.data.content);
       }
-    } catch {
-      // Ignore reports load error
+    } catch (error: unknown) {
+      setRequestError(error, 'Không thể tải danh sách báo cáo.');
     } finally {
       setLoadingReports(false);
     }
@@ -209,20 +252,21 @@ export default function AdminDashboardPage() {
   const loadForumData = async () => {
     setLoadingForum(true);
     try {
-      const resChan = await fetchApi<ChannelItem[]>('/community/channels');
+      const resChan = await communityApi.getChannels<ChannelItem[]>();
       if (resChan.success && resChan.data) {
         setChannels(resChan.data);
         if (resChan.data.length > 0) {
-          const resPosts = await fetchApi<{ content: ForumThreadItem[] }>(
-            `/community/channels/${resChan.data[0].id}/posts?size=50`
+          const resPosts = await communityApi.getThreads<{ content: ForumThreadItem[] }>(
+            resChan.data[0].id,
+            50,
           );
           if (resPosts.success && resPosts.data?.content) {
             setThreads(resPosts.data.content);
           }
         }
       }
-    } catch {
-      // Ignore forum load error
+    } catch (error: unknown) {
+      setRequestError(error, 'Không thể tải dữ liệu cộng đồng.');
     } finally {
       setLoadingForum(false);
     }
@@ -235,10 +279,7 @@ export default function AdminDashboardPage() {
 
   const handleRoleChange = async (userId: string, newRole: string) => {
     try {
-      const res = await fetchApi<UserAdmin>(`/admin/users/${userId}/role`, {
-        method: 'PUT',
-        body: JSON.stringify({ role: newRole }),
-      });
+      const res = await adminApi.updateUserRole<UserAdmin>(userId, newRole);
 
       if (res.success) {
         setActionSuccess(`Cập nhật vai trò thành ${newRole} thành công!`);
@@ -252,9 +293,7 @@ export default function AdminDashboardPage() {
 
   const handleToggleVerify = async (userId: string) => {
     try {
-      const res = await fetchApi<UserAdmin>(`/admin/users/${userId}/verify`, {
-        method: 'PUT',
-      });
+      const res = await adminApi.toggleUserVerification<UserAdmin>(userId);
 
       if (res.success) {
         setActionSuccess('Thay đổi trạng thái xác thực thành công!');
@@ -268,7 +307,7 @@ export default function AdminDashboardPage() {
   const handleDeleteUser = async (userId: string) => {
     if (!confirm('Bạn có chắc chắn muốn xóa tài khoản người dùng này?')) return;
     try {
-      const res = await fetchApi<void>(`/admin/users/${userId}`, { method: 'DELETE' });
+      const res = await adminApi.deleteUser(userId);
       if (res.success) {
         setActionSuccess('Xóa tài khoản thành công!');
         setUsers((prev) => prev.filter((u) => u.id !== userId));
@@ -282,9 +321,7 @@ export default function AdminDashboardPage() {
   // Seller Applications Actions
   const handleApproveSeller = async (requestId: string) => {
     try {
-      const res = await fetchApi<SellerRequestItem>(`/admin/seller-requests/${requestId}/approve`, {
-        method: 'PUT',
-      });
+      const res = await adminApi.approveSeller<SellerRequestItem>(requestId);
 
       if (res.success) {
         setActionSuccess('Phê duyệt nâng cấp Seller thành công! Tài khoản đã được chuyển sang vai trò SELLER.');
@@ -302,10 +339,7 @@ export default function AdminDashboardPage() {
     if (reason === null) return;
 
     try {
-      const res = await fetchApi<SellerRequestItem>(`/admin/seller-requests/${requestId}/reject`, {
-        method: 'PUT',
-        body: JSON.stringify({ reason }),
-      });
+      const res = await adminApi.rejectSeller<SellerRequestItem>(requestId, reason);
 
       if (res.success) {
         setActionSuccess('Đã từ chối đơn đăng ký Seller.');
@@ -319,10 +353,7 @@ export default function AdminDashboardPage() {
   // Report Moderation Actions
   const handleResolveReport = async (reportId: string, status: string) => {
     try {
-      const res = await fetchApi<ReportItem>(`/admin/reports/${reportId}/resolve`, {
-        method: 'PUT',
-        body: JSON.stringify({ status }),
-      });
+      const res = await adminApi.resolveReport<ReportItem>(reportId, status);
 
       if (res.success) {
         setActionSuccess('Cập nhật trạng thái báo cáo thành công!');
@@ -336,7 +367,7 @@ export default function AdminDashboardPage() {
   const handleDeleteReportedListing = async (listingId: string) => {
     if (!confirm('Bạn có chắc chắn muốn xóa bài đăng vi phạm này khỏi sàn?')) return;
     try {
-      const res = await fetchApi<void>(`/admin/listings/${listingId}`, { method: 'DELETE' });
+      const res = await adminApi.deleteListing(listingId);
       if (res.success) {
         setActionSuccess('Đã xóa tin đăng vi phạm thành công!');
         loadAdminStats();
@@ -351,7 +382,7 @@ export default function AdminDashboardPage() {
     if (!confirm('Bạn có chắc chắn muốn xóa thớt diễn đàn vi phạm này?')) return;
 
     try {
-      const res = await fetchApi<void>(`/admin/community/posts/${postId}`, { method: 'DELETE' });
+      const res = await adminApi.deleteCommunityPost(postId);
       if (res.success) {
         setActionSuccess('Xóa thớt diễn đàn vi phạm thành công!');
         setThreads((prev) => prev.filter((t) => t.id !== postId));
@@ -366,13 +397,10 @@ export default function AdminDashboardPage() {
     setCreatingBox(true);
 
     try {
-      const res = await fetchApi<ChannelItem>('/admin/community/channels', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: newBoxName,
-          description: newBoxDesc,
-          categoryName: newBoxCategory,
-        }),
+      const res = await adminApi.createCommunityChannel<ChannelItem>({
+        name: newBoxName,
+        description: newBoxDesc,
+        categoryName: newBoxCategory,
       });
 
       if (res.success && res.data) {
@@ -389,27 +417,34 @@ export default function AdminDashboardPage() {
     }
   };
 
-  if (!mounted) {
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  if (adminAccess === 'checking') {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="flex items-center gap-2 text-slate-500 font-semibold text-xs">
-          <Loader2 className="w-5 h-5 text-purple-600 animate-spin" />
-          <span>Đang xác thực quyền Admin...</span>
+      <div className="flex min-h-[60vh] items-center justify-center p-4">
+        <div className="flex items-center gap-2 text-sm font-medium text-slate-500">
+          <Loader2 className="h-5 w-5 animate-spin text-cyan-600" />
+          Đang xác thực quyền quản trị...
         </div>
       </div>
     );
   }
 
-  if (authUser?.role !== 'ADMIN') {
+  if (adminAccess !== 'allowed') {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="max-w-md p-8 rounded-2xl bg-white border border-slate-200 shadow-xl text-center space-y-4">
+        <div className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-8 text-center">
           <ShieldAlert className="w-12 h-12 text-rose-500 mx-auto" />
           <h2 className="text-xl font-bold text-slate-900">Truy cập bị từ chối</h2>
-          <p className="text-xs text-slate-500">Chỉ tài khoản Admin mới có quyền truy cập trang này.</p>
+          <p className="text-xs text-slate-500">
+            Chỉ tài khoản Admin mới có quyền truy cập trang này.
+            {verifiedRole && ` Vai trò hiện tại: ${verifiedRole}.`}
+          </p>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white font-bold text-xs rounded-xl"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-semibold text-white"
           >
             <ArrowLeft className="w-4 h-4" /> Quay về Trang chủ
           </Link>
@@ -419,29 +454,39 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-7">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="flex flex-col items-start justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center">
           <div>
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-purple-600 text-white shadow-lg shadow-purple-600/30">
+              <div className="rounded-xl bg-cyan-600 p-2 text-white">
                 <ShieldAlert className="w-6 h-6" />
               </div>
-              <h1 className="text-2xl font-bold text-slate-900">Bảng Quản trị Admin (Admin Console)</h1>
+              <h1 className="text-2xl font-semibold text-slate-900">Quản trị hệ thống</h1>
             </div>
             <p className="text-xs text-slate-500 pt-1">
-              Duyệt đơn Seller, kiểm duyệt thớt VOZ, xử lý báo cáo vi phạm & phân quyền hệ thống
+              Quản lý người dùng, người bán, cộng đồng và báo cáo vi phạm.
             </p>
           </div>
 
           <Link
             href="/"
-            className="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 shadow-sm"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            <ArrowLeft className="w-4 h-4" /> Quay lại Trang chủ
+            <ArrowLeft className="w-4 h-4" /> Trang chủ
           </Link>
         </div>
+
+        {adminError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <span>{adminError}</span>
+          </div>
+        )}
 
         {/* Analytics Stat Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -495,45 +540,45 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 gap-3 overflow-x-auto">
+        <div className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1">
           <button
             onClick={() => setActiveTab('users')}
-            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
-              activeTab === 'users' ? 'border-purple-600 text-purple-700' : 'border-transparent text-slate-500 hover:text-slate-900'
+            className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+              activeTab === 'users' ? 'bg-cyan-50 text-cyan-700' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>Quản lý Người dùng ({users.length})</span>
+            <span>Người dùng ({users.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('sellers')}
-            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
-              activeTab === 'sellers' ? 'border-purple-600 text-purple-700' : 'border-transparent text-slate-500 hover:text-slate-900'
+            className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+              activeTab === 'sellers' ? 'bg-cyan-50 text-cyan-700' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
             <Store className="w-4 h-4 text-amber-600" />
-            <span>Duyệt Đăng ký Seller ({sellerRequests.filter(r => r.status === 'PENDING').length})</span>
+            <span>Duyệt người bán ({sellerRequests.filter(r => r.status === 'PENDING').length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('forum')}
-            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
-              activeTab === 'forum' ? 'border-purple-600 text-purple-700' : 'border-transparent text-slate-500 hover:text-slate-900'
+            className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+              activeTab === 'forum' ? 'bg-cyan-50 text-cyan-700' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
-            <MessageSquare className="w-4 h-4 text-cyan-600" />
-            <span>Quản lý Diễn Đàn VOZ ({threads.length} thớt)</span>
+            <MessageCircle className="w-4 h-4 text-cyan-600" />
+            <span>Cộng đồng ({threads.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('reports')}
-            className={`pb-3 px-4 font-bold text-sm flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
-              activeTab === 'reports' ? 'border-purple-600 text-purple-700' : 'border-transparent text-slate-500 hover:text-slate-900'
+            className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+              activeTab === 'reports' ? 'bg-cyan-50 text-cyan-700' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
             <AlertTriangle className="w-4 h-4 text-rose-600" />
-            <span>Xử lý Tố cáo ({reports.filter(r => r.status === 'PENDING').length})</span>
+            <span>Báo cáo ({reports.filter(r => r.status === 'PENDING').length})</span>
           </button>
         </div>
 
@@ -546,9 +591,9 @@ export default function AdminDashboardPage() {
 
         {/* TAB 1: USER MANAGEMENT */}
         {activeTab === 'users' && (
-          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xl space-y-6">
+          <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <h2 className="text-base font-bold text-slate-900">Danh sách Tài khoản Hệ thống</h2>
+              <h2 className="text-base font-semibold text-slate-900">Danh sách người dùng</h2>
 
               <form onSubmit={handleSearch} className="flex items-center gap-2 w-full sm:w-auto">
                 <div className="relative flex-1 sm:w-64">
@@ -631,10 +676,10 @@ export default function AdminDashboardPage() {
 
         {/* TAB 2: SELLER APPLICATIONS QUEUE */}
         {activeTab === 'sellers' && (
-          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xl space-y-6">
+          <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Store className="w-5 h-5 text-amber-600" />
-              <span>Hàng chờ Duyệt Nâng cấp Tài khoản Seller (Mở Cửa Hàng)</span>
+              <span>Đơn đăng ký người bán</span>
             </h2>
 
             {loadingSellers ? (
@@ -725,22 +770,22 @@ export default function AdminDashboardPage() {
 
         {/* TAB 3: VOZ FORUM MODERATION */}
         {activeTab === 'forum' && (
-          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xl space-y-6">
+          <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div className="space-y-0.5">
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <MessageSquare className="w-5 h-5 text-cyan-600" />
-                  <span>Quản Lý & Kiểm Duyệt Thớt Diễn Đàn VOZ</span>
+                  <MessageCircle className="w-5 h-5 text-cyan-600" />
+                  <span>Quản lý cộng đồng</span>
                 </h2>
-                <p className="text-xs text-slate-500">Quản lý Box chuyên mục và xóa các thớt vi phạm bản quyền hoặc nội quy</p>
+                <p className="text-xs text-slate-500">Quản lý chuyên mục và nội dung thảo luận.</p>
               </div>
 
               <button
                 onClick={() => setShowChannelModal(true)}
-                className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center gap-1.5 shrink-0"
+                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-700"
               >
                 <PlusCircle className="w-4 h-4" />
-                <span>+ Tạo Box Chuyên Mục Mới</span>
+                <span>Tạo chuyên mục</span>
               </button>
             </div>
 
@@ -816,10 +861,10 @@ export default function AdminDashboardPage() {
 
         {/* TAB 4: REPORTS QUEUE */}
         {activeTab === 'reports' && (
-          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xl space-y-6">
+          <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-rose-600" />
-              <span>Hàng chờ Xử lý Tố cáo Lừa đảo & Vi phạm</span>
+              <span>Báo cáo vi phạm</span>
             </h2>
 
             {loadingReports ? (
@@ -900,15 +945,15 @@ export default function AdminDashboardPage() {
 
       {/* CREATE BOX MODAL */}
       {showChannelModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 border border-slate-200 relative text-slate-900">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="relative w-full max-w-md space-y-5 rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl sm:p-6">
             <button onClick={() => setShowChannelModal(false)} className="absolute top-4 right-4 p-1 text-slate-400 hover:text-slate-600">
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex items-center gap-2 text-purple-700 font-extrabold text-lg">
-              <PlusCircle className="w-6 h-6 text-purple-600" />
-              <span>Tạo Box Chuyên Mục Diễn Đàn Mới</span>
+            <div className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+              <PlusCircle className="h-5 w-5 text-cyan-600" />
+              <span>Tạo chuyên mục</span>
             </div>
 
             <form onSubmit={handleCreateBoxChannel} className="space-y-4 text-xs">
