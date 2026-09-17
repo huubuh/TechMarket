@@ -99,6 +99,9 @@ public class User {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(name = "last_seen_at")
+    private LocalDateTime lastSeenAt;
+
     public enum Role {
         USER, SELLER, ADMIN
     }

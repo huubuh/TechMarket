@@ -71,8 +71,8 @@ spring:
   # ===== File Upload =====
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 50MB
+      max-file-size: 50MB
+      max-request-size: 100MB
 
   # ===== Virtual Threads (Java 21) =====
   threads:

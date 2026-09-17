@@ -1,21 +1,24 @@
 package com.pcmarket.chat.controller;
 
 import com.pcmarket.auth.security.CustomUserDetails;
-import com.pcmarket.chat.dto.ConversationDto;
-import com.pcmarket.chat.dto.MessageDto;
-import com.pcmarket.chat.dto.SendMessageDto;
+import com.pcmarket.chat.dto.request.CreateConversationRequest;
+import com.pcmarket.chat.dto.request.MarkReadRequest;
+import com.pcmarket.chat.dto.request.ReactMessageRequest;
+import com.pcmarket.chat.dto.request.SendMessageRequest;
+import com.pcmarket.chat.dto.request.TypingStatusRequest;
+import com.pcmarket.chat.dto.response.ConversationResponse;
+import com.pcmarket.chat.dto.response.MessageResponse;
 import com.pcmarket.chat.service.ChatService;
 import com.pcmarket.common.dto.ApiResponse;
 import com.pcmarket.common.dto.PagedResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import org.springframework.messaging.handler.annotation.MessageMapping;
-import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @RestController
@@ -26,43 +29,91 @@ public class ChatController {
     private final ChatService chatService;
 
     @PostMapping("/conversations")
-    public ResponseEntity<ApiResponse<ConversationDto>> getOrCreateConversation(
+    public ResponseEntity<ApiResponse<ConversationResponse>> createConversation(
             @AuthenticationPrincipal CustomUserDetails currentUser,
-            @RequestParam("partnerId") UUID partnerId,
-            @RequestParam(value = "listingId", required = false) UUID listingId) {
-        ConversationDto conversation = chatService.getOrCreateConversation(currentUser.getId(), partnerId, listingId);
-        return ResponseEntity.ok(ApiResponse.success(conversation));
+            @Valid @RequestBody CreateConversationRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                chatService.getOrCreateConversation(currentUser.getId(), request)));
     }
 
     @GetMapping("/conversations")
-    public ResponseEntity<ApiResponse<List<ConversationDto>>> getUserConversations(
-            @AuthenticationPrincipal CustomUserDetails currentUser) {
-        List<ConversationDto> conversations = chatService.getUserConversations(currentUser.getId());
-        return ResponseEntity.ok(ApiResponse.success(conversations));
+    public ResponseEntity<ApiResponse<PagedResponse<ConversationResponse>>> getConversations(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "30") int size) {
+        return ResponseEntity.ok(ApiResponse.success(
+                chatService.getConversations(currentUser.getId(), keyword, page, size)));
+    }
+
+    @GetMapping("/conversations/{conversationId}")
+    public ResponseEntity<ApiResponse<ConversationResponse>> getConversation(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable UUID conversationId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                chatService.getConversation(currentUser.getId(), conversationId)));
     }
 
     @GetMapping("/conversations/{conversationId}/messages")
-    public ResponseEntity<ApiResponse<PagedResponse<MessageDto>>> getMessages(
+    public ResponseEntity<ApiResponse<PagedResponse<MessageResponse>>> getMessages(
             @AuthenticationPrincipal CustomUserDetails currentUser,
-            @PathVariable String conversationId,
-            @RequestParam(value = "page", defaultValue = "0") int page,
-            @RequestParam(value = "size", defaultValue = "30") int size) {
-        PagedResponse<MessageDto> messages = chatService.getMessages(currentUser.getId(), conversationId, page, size);
-        return ResponseEntity.ok(ApiResponse.success(messages));
+            @PathVariable UUID conversationId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime before,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return ResponseEntity.ok(ApiResponse.success(chatService.getMessages(
+                currentUser.getId(), conversationId, before, page, size)));
     }
 
-    @PostMapping("/send")
-    public ResponseEntity<ApiResponse<MessageDto>> sendMessageRest(
+    @PostMapping("/conversations/{conversationId}/messages")
+    public ResponseEntity<ApiResponse<MessageResponse>> sendMessage(
             @AuthenticationPrincipal CustomUserDetails currentUser,
-            @Valid @RequestBody SendMessageDto request) {
-        MessageDto message = chatService.sendMessage(currentUser.getId(), request);
-        return ResponseEntity.ok(ApiResponse.success(message));
+            @PathVariable UUID conversationId,
+            @Valid @RequestBody SendMessageRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Gửi tin nhắn thành công",
+                chatService.sendMessage(currentUser.getId(), conversationId, request)));
     }
 
-    // ===== STOMP WebSocket Handling =====
-    @MessageMapping("/chat.sendMessage")
-    public void sendMessageStomp(@Payload SendMessageDto request) {
-        // Handled via chatService which pushes to /topic/conversation.{id}
-        // STOMP authentication can pass senderId inside request or principal
+    @DeleteMapping("/conversations/{conversationId}/messages/{messageId}")
+    public ResponseEntity<ApiResponse<MessageResponse>> recallMessage(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable UUID conversationId,
+            @PathVariable String messageId) {
+        return ResponseEntity.ok(ApiResponse.success("Thu hồi tin nhắn thành công",
+                chatService.recallMessage(currentUser.getId(), conversationId, messageId)));
+    }
+
+    @PutMapping("/conversations/{conversationId}/read")
+    public ResponseEntity<ApiResponse<ConversationResponse>> markRead(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable UUID conversationId,
+            @Valid @RequestBody MarkReadRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                chatService.markRead(currentUser.getId(), conversationId, request.messageId())));
+    }
+
+    @GetMapping("/unread-count")
+    public ResponseEntity<ApiResponse<Long>> getUnreadCount(
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        return ResponseEntity.ok(ApiResponse.success(chatService.getUnreadCount(currentUser.getId())));
+    }
+
+    @PutMapping("/conversations/{conversationId}/messages/{messageId}/reaction")
+    public ResponseEntity<ApiResponse<MessageResponse>> toggleReaction(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable UUID conversationId,
+            @PathVariable String messageId,
+            @Valid @RequestBody ReactMessageRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                chatService.toggleReaction(currentUser.getId(), conversationId, messageId, request.emoji())));
+    }
+
+    @PutMapping("/conversations/{conversationId}/typing")
+    public ResponseEntity<ApiResponse<Void>> updateTyping(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable UUID conversationId,
+            @Valid @RequestBody TypingStatusRequest request) {
+        chatService.publishTyping(currentUser.getId(), conversationId, request.typing());
+        return ResponseEntity.ok(ApiResponse.success(null));
     }
 }
