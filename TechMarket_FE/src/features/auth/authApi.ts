@@ -23,6 +23,7 @@ export const authApi = {
   resendOtp: (email: string) =>
     apiRequest<void>({ url: '/auth/resend-otp', method: 'POST', data: { email } }),
   getProfile: <T>() => apiRequest<T>({ url: '/users/me' }),
+  getPublicProfile: <T>(userId: string) => apiRequest<T>({ url: `/users/${userId}` }),
   updateProfile: <T>(payload: unknown) =>
     apiRequest<T>({ url: '/users/me', method: 'PUT', data: payload }),
   changePassword: (oldPassword: string, newPassword: string) =>
