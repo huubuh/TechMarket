@@ -3,12 +3,14 @@ package com.pcmarket;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.io.File;
 import java.nio.file.Files;
 
 @SpringBootApplication
 @EnableJpaAuditing
+@EnableScheduling
 public class PcMarketApplication {
 
     public static void main(String[] args) {

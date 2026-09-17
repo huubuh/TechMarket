@@ -58,4 +58,27 @@ public class CloudinaryService {
             }
         }
     }
+
+    /**
+     * Uploads a chat attachment using Cloudinary's automatic resource type.
+     * Unlike listing image uploads this method deliberately does not return a
+     * fallback image: a fallback URL would make a file message point to an
+     * unrelated asset.
+     */
+    public Map<String, Object> uploadAttachment(MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("File đính kèm không được để trống");
+        }
+
+        Map<String, Object> uploadParams = ObjectUtils.asMap(
+                "folder", "pcmarket/chat",
+                "resource_type", "auto",
+                "use_filename", true,
+                "unique_filename", true
+        );
+        Map<?, ?> uploadResult = cloudinary.uploader().upload(file.getBytes(), uploadParams);
+        Map<String, Object> result = new HashMap<>();
+        uploadResult.forEach((key, value) -> result.put(String.valueOf(key), value));
+        return result;
+    }
 }
