@@ -16,6 +16,10 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- sockjs-client still references Node's global alias during module evaluation. -->
+    <script>
+      globalThis.global = globalThis;
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

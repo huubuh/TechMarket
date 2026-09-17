@@ -17,6 +17,7 @@ import {
 import { useAuth } from "@/app/hooks";
 import Link from "@/components/ui/Link";
 import { normalizeUserRole } from "@/features/auth/types";
+import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
 
 const NAV_ITEMS = [
   { label: "Tin đăng", href: "/listings" },
@@ -30,6 +31,7 @@ export default function Header() {
   const navigate = useNavigate();
 
   const { user, isAuthenticated, logout } = useAuth();
+  const { unreadCount } = useChatRealtime();
   const userRole = normalizeUserRole(user?.role);
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -140,9 +142,16 @@ export default function Header() {
                 href="/chat"
                 aria-label="Tin nhắn"
                 title="Tin nhắn"
-                className="inline-flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-cyan-700"
+                className="relative inline-flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-cyan-700"
               >
-                <MessageCircle className="h-5 w-5" />
+                <span className="relative inline-flex">
+                  <MessageCircle className="h-5 w-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-4 text-white shadow-sm">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </span>
                 <span>Tin nhắn</span>
               </Link>
 
@@ -353,6 +362,22 @@ export default function Header() {
           <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
             {isAuthenticated ? (
               <>
+                {/* Tin nhắn */}
+                <Link
+                  href="/chat"
+                  className="relative flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-700"
+                >
+                  <span className="relative inline-flex">
+                    <MessageCircle className="h-4 w-4" />
+                    {unreadCount > 0 && (
+                      <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[9px] font-bold leading-4 text-white">
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </span>
+                    )}
+                  </span>
+                  Tin nhắn
+                </Link>
+
                 {/* Đăng tin */}
                 <Link
                   href="/listings/create"
