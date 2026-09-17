@@ -15,6 +15,7 @@ const CommunityThreadPage = lazy(
 const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswordPage'));
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
 const ProfilePage = lazy(() => import('@/features/auth/pages/ProfilePage'));
+const PublicProfilePage = lazy(() => import('@/features/auth/pages/PublicProfilePage'));
 const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
 const VerifyEmailPage = lazy(() => import('@/features/auth/pages/VerifyEmailPage'));
 const CreateListingPage = lazy(() => import('@/features/listing/pages/CreateListingPage'));
@@ -46,6 +47,7 @@ export default function AppRoutes() {
         <Route path="/map" element={<MapPage />} />
         <Route path="/shops" element={<ShopsPage />} />
         <Route path="/shops/:id" element={<ShopDetailPage />} />
+        <Route path="/users/:id" element={<PublicProfilePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
@@ -57,8 +59,10 @@ export default function AppRoutes() {
       </Route>
 
       <Route element={<ProtectedRoute />}>
-        <Route element={<AppLayout />}>
+        <Route element={<PublicLayout fullScreen />}>
           <Route path="/chat" element={<ChatPage />} />
+        </Route>
+        <Route element={<AppLayout />}>
           <Route path="/listings/create" element={<CreateListingPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/seller/register" element={<SellerRegisterPage />} />

@@ -24,6 +24,7 @@ import { useAuth, useParams, useRouter } from '@/app/hooks';
 import Link from '@/components/ui/Link';
 import PageHeader from '@/components/ui/PageHeader';
 import { listingApi } from '@/features/listing/listingApi';
+import { useChatRealtime } from '@/features/chat/realtime/ChatRealtimeContext';
 
 interface SpecField {
   key: string;
@@ -118,6 +119,7 @@ export default function ListingDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
+  const { openDock } = useChatRealtime();
   const [listing, setListing] = useState<ListingDetail | null>(null);
   const [activeImage, setActiveImage] = useState('');
   const [loading, setLoading] = useState(true);
@@ -215,6 +217,23 @@ export default function ListingDetailPage() {
   };
 
   const isOwnListing = Boolean(user && listing && user.id === listing.seller.id);
+
+  const openListingChat = () => {
+    if (!listing) return;
+    if (!isAuthenticated) {
+      router.push(`/login?redirect=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+    openDock({
+      listingId: listing.id,
+      listing: {
+        id: listing.id,
+        title: listing.title,
+        price: listing.price,
+        imageUrl: listing.images?.find((image) => image.isPrimary)?.url ?? listing.images?.[0]?.url,
+      },
+    });
+  };
 
   const openEdit = () => {
     if (!listing) return;
@@ -380,9 +399,9 @@ export default function ListingDetailPage() {
               </div>
             ) : (
               <div className="mt-5 space-y-2.5">
-                <Link href={`/chat?sellerId=${listing.seller.id}&listingId=${listing.id}`} className="flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-700">
-                  <MessageCircle className="h-4 w-4" /> Nhắn tin người bán
-                </Link>
+                <button type="button" onClick={openListingChat} className="flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-700">
+                  <MessageCircle className="h-4 w-4" /> Chat
+                </button>
                 {contactPhone && (
                   <a href={`tel:${contactPhone}`} className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
                     <Phone className="h-4 w-4" /> {contactPhone}
