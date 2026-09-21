@@ -29,8 +29,8 @@ public class ListingController {
         boolean isSellerOrAdmin = currentUser.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_SELLER") || a.getAuthority().equals("ROLE_ADMIN"));
 
-        if (!isSellerOrAdmin && request.getListingType() == com.pcmarket.listing.entity.ListingType.SELL) {
-            throw new IllegalArgumentException("Chỉ tài khoản Seller hoặc Admin mới có quyền đăng tin CẦN BÁN. Người dùng vui lòng chọn nhu cầu CẦN MUA hoặc Đăng ký nâng cấp tài khoản Seller.");
+        if (!isSellerOrAdmin) {
+            throw new IllegalArgumentException("Chỉ tài khoản Cửa hàng / Người bán mới có quyền tạo tin đăng bán hàng. Vui lòng đăng ký mở cửa hàng.");
         }
 
         ListingDetailDto listing = listingService.createListing(currentUser.getId(), request);
