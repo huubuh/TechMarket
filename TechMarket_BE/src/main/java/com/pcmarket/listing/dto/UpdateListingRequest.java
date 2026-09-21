@@ -12,6 +12,7 @@ import java.util.Map;
 @Data
 public class UpdateListingRequest {
 
+    private Long categoryId;
     private String title;
     private String description;
     private BigDecimal price;

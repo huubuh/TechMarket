@@ -117,6 +117,12 @@ public class ListingService {
             throw new AccessDeniedException("Bạn không có quyền chỉnh sửa bài đăng này");
         }
 
+        if (request.getCategoryId() != null) {
+            Category category = categoryRepository.findById(request.getCategoryId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Category", "id", request.getCategoryId()));
+            listing.setCategory(category);
+        }
+
         if (request.getTitle() != null) listing.setTitle(request.getTitle());
         if (request.getDescription() != null) listing.setDescription(request.getDescription());
         if (request.getPrice() != null) listing.setPrice(request.getPrice());
@@ -128,6 +134,19 @@ public class ListingService {
         if (request.getCity() != null) listing.setCity(request.getCity());
         if (request.getLatitude() != null) listing.setLatitude(request.getLatitude());
         if (request.getLongitude() != null) listing.setLongitude(request.getLongitude());
+
+        if (request.getImages() != null && !request.getImages().isEmpty()) {
+            listing.getImages().clear();
+            for (CreateListingRequest.ImageDto imgDto : request.getImages()) {
+                ListingImage image = ListingImage.builder()
+                        .url(imgDto.getUrl())
+                        .publicId(imgDto.getPublicId())
+                        .sortOrder(imgDto.getSortOrder() != null ? imgDto.getSortOrder() : 0)
+                        .isPrimary(imgDto.getIsPrimary() != null ? imgDto.getIsPrimary() : false)
+                        .build();
+                listing.addImage(image);
+            }
+        }
 
         listing = listingRepository.save(listing);
         return toDetailDto(listing);
