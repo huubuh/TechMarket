@@ -155,13 +155,22 @@ export default function Header() {
                 <span>Tin nhắn</span>
               </Link>
 
-              {/* Đăng tin */}
-              <Link
-                href="/listings/create"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700"
-              >
-                Đăng tin
-              </Link>
+              {/* Đăng tin / Mở Cửa hàng */}
+              {userRole === "USER" ? (
+                <Link
+                  href="/seller/register"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700"
+                >
+                  <Store className="h-4 w-4" /> Mở Cửa hàng
+                </Link>
+              ) : (
+                <Link
+                  href="/listings/create"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700"
+                >
+                  Đăng tin
+                </Link>
+              )}
             </>
           )}
 
@@ -378,14 +387,24 @@ export default function Header() {
                   Tin nhắn
                 </Link>
 
-                {/* Đăng tin */}
-                <Link
-                  href="/listings/create"
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-cyan-600 px-3 py-2.5 text-sm font-semibold text-white"
-                >
-                  <Plus className="h-4 w-4" />
-                  Đăng tin
-                </Link>
+                {/* Đăng tin / Mở Cửa hàng */}
+                {userRole === "USER" ? (
+                  <Link
+                    href="/seller/register"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-cyan-600 px-3 py-2.5 text-sm font-semibold text-white"
+                  >
+                    <Store className="h-4 w-4" />
+                    Mở Cửa hàng
+                  </Link>
+                ) : (
+                  <Link
+                    href="/listings/create"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-cyan-600 px-3 py-2.5 text-sm font-semibold text-white"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Đăng tin
+                  </Link>
+                )}
 
                 {/* Profile */}
                 <Link

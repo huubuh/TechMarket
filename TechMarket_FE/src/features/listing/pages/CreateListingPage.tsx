@@ -7,11 +7,13 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
+  Store,
   Trash2,
   Upload,
   Video,
 } from "lucide-react";
 import { useAuth, useRouter } from "@/app/hooks";
+import Link from "@/components/ui/Link";
 import ImageUpload from "@/components/ui/ImageUpload";
 import { listingApi } from "@/features/listing/listingApi";
 import { uploadApi } from "@/features/upload/uploadApi";
@@ -160,6 +162,41 @@ export default function CreateListingPage() {
     () => flattenCategories(categories),
     [categories],
   );
+
+  const isSellerOrAdmin = user?.role === 'SELLER' || user?.role === 'ADMIN';
+
+  if (isAuthenticated && user && !isSellerOrAdmin) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20 text-center">
+        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl space-y-4">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 border border-amber-200">
+            <Store className="h-8 w-8" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-900">Yêu cầu tài khoản Cửa hàng</h1>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Chức năng đăng bài bán hàng chỉ dành cho tài khoản <strong>Cửa hàng / Người bán (Seller)</strong> trên TechMarket. Tài khoản của bạn hiện tại là <strong>Người mua</strong>.
+          </p>
+          <p className="text-xs text-slate-500">
+            Đăng ký tài khoản Cửa hàng hoàn toàn miễn phí và giúp bạn đăng bán linh kiện PC không giới hạn.
+          </p>
+          <div className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href="/seller/register"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-600 px-6 py-3 text-sm font-semibold text-white shadow-md hover:bg-cyan-700 transition"
+            >
+              <Store className="h-4 w-4" /> Đăng ký mở Cửa hàng ngay
+            </Link>
+            <Link
+              href="/listings"
+              className="w-full sm:w-auto inline-flex items-center justify-center rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+            >
+              Xem sản phẩm
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
   const selectedCategory = useMemo(
     () =>
       availableCategories.find(
