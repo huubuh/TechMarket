@@ -29,8 +29,25 @@ async function requestAddressData<T>(url: string, signal?: AbortSignal): Promise
   return response.json() as Promise<T>;
 }
 
-export function getProvinces(signal?: AbortSignal) {
-  return requestAddressData<Province[]>(`${ADDRESS_API_BASE_URL}/p/`, signal);
+let cachedProvinces: Province[] | null = null;
+let cachePromise: Promise<Province[]> | null = null;
+
+export function getProvinces(signal?: AbortSignal): Promise<Province[]> {
+  if (cachedProvinces) return Promise.resolve(cachedProvinces);
+  if (cachePromise) return cachePromise;
+
+  cachePromise = requestAddressData<Province[]>(`${ADDRESS_API_BASE_URL}/p/`, signal)
+    .then((data) => {
+      cachedProvinces = data;
+      cachePromise = null;
+      return data;
+    })
+    .catch((err) => {
+      cachePromise = null;
+      throw err;
+    });
+
+  return cachePromise;
 }
 
 export function getProvinceWithDistricts(code: number, signal?: AbortSignal) {

@@ -27,6 +27,7 @@ import {
   flattenCategories,
   type CategoryOption,
 } from '@/features/listing/types';
+import { getProvinces } from '@/services/addressLocationApi';
 
 interface PagedListings {
   content: ListingCardItem[];
@@ -206,6 +207,7 @@ export default function ListingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [provinceOptions, setProvinceOptions] = useState<string[]>(VN_PROVINCES);
 
   const page = Math.max(0, Number(searchParams.get('page')) || 0);
 
@@ -213,6 +215,27 @@ export default function ListingsPage() {
     () => flattenCategories(categories),
     [categories],
   );
+
+  useEffect(() => {
+    let active = true;
+    getProvinces()
+      .then((data) => {
+        if (active && Array.isArray(data) && data.length > 0) {
+          const fetchedNames = data.map((p) => p.name.replace(/^(Tỉnh|Thành phố)\s+/i, '').trim());
+          const combined = Array.from(new Set([...VN_PROVINCES, ...fetchedNames])).sort((a, b) =>
+            a.localeCompare(b, 'vi'),
+          );
+          setProvinceOptions(combined);
+        }
+      })
+      .catch(() => {
+        // Fallback to initial VN_PROVINCES
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -548,7 +571,7 @@ export default function ListingsPage() {
                 className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-cyan-400 focus:bg-white"
               >
                 <option value="">Tất cả tỉnh thành</option>
-                {VN_PROVINCES.map((province) => (
+                {provinceOptions.map((province) => (
                   <option key={province} value={province}>
                     {province}
                   </option>
@@ -807,7 +830,7 @@ export default function ListingsPage() {
                   className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs outline-none"
                 >
                   <option value="">Tất cả tỉnh thành</option>
-                  {VN_PROVINCES.map((province) => (
+                  {provinceOptions.map((province) => (
                     <option key={province} value={province}>
                       {province}
                     </option>
