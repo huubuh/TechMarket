@@ -59,26 +59,41 @@ public class CloudinaryService {
         }
     }
 
-    /**
-     * Uploads a chat attachment using Cloudinary's automatic resource type.
-     * Unlike listing image uploads this method deliberately does not return a
-     * fallback image: a fallback URL would make a file message point to an
-     * unrelated asset.
-     */
     public Map<String, Object> uploadAttachment(MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File đính kèm không được để trống");
         }
 
-        Map<String, Object> uploadParams = ObjectUtils.asMap(
-                "folder", "pcmarket/chat",
-                "resource_type", "auto",
-                "use_filename", true,
-                "unique_filename", true
-        );
+        String contentType = file.getContentType();
+        String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document.pdf";
+        boolean isImage = (contentType != null && contentType.startsWith("image/"))
+                || (originalFilename.matches("(?i).*\\.(jpg|jpeg|png|gif|webp|svg)$"));
+
+        String resourceType = isImage ? "image" : "raw";
+
+        Map<String, Object> uploadParams = new HashMap<>();
+        uploadParams.put("folder", "pcmarket/docs");
+        uploadParams.put("resource_type", resourceType);
+
+        if (!isImage) {
+            // Guarantee file name retains .pdf or original extension so OS/browsers associate the PDF icon
+            String cleanName = originalFilename.replaceAll("[^a-zA-Z0-9._-]", "_");
+            if (!cleanName.toLowerCase().endsWith(".pdf") && contentType != null && contentType.contains("pdf")) {
+                cleanName += ".pdf";
+            }
+            String publicId = UUID.randomUUID().toString().substring(0, 8) + "_" + cleanName;
+            uploadParams.put("public_id", publicId);
+        } else {
+            uploadParams.put("use_filename", true);
+            uploadParams.put("unique_filename", true);
+        }
+
         Map<?, ?> uploadResult = cloudinary.uploader().upload(file.getBytes(), uploadParams);
         Map<String, Object> result = new HashMap<>();
         uploadResult.forEach((key, value) -> result.put(String.valueOf(key), value));
+        result.put("url", (String) uploadResult.get("secure_url"));
+        result.put("publicId", (String) uploadResult.get("public_id"));
+        result.put("originalFilename", originalFilename);
         return result;
     }
 }

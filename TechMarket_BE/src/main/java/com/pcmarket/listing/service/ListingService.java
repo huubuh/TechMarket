@@ -182,6 +182,14 @@ public class ListingService {
                         .build())
                 .collect(Collectors.toList());
 
+        String fullShopAddress = java.util.stream.Stream.of(
+                listing.getSeller().getAddress(),
+                listing.getSeller().getWard(),
+                listing.getSeller().getDistrict(),
+                listing.getSeller().getCity()
+        ).filter(s -> s != null && !s.isBlank())
+         .collect(java.util.stream.Collectors.joining(", "));
+
         return ListingDetailDto.builder()
                 .id(listing.getId().toString())
                 .title(listing.getTitle())
@@ -194,7 +202,7 @@ public class ListingService {
                 .specifications(listing.getSpecifications())
                 .latitude(listing.getLatitude())
                 .longitude(listing.getLongitude())
-                .city(listing.getCity())
+                .city(listing.getCity() != null && !listing.getCity().isBlank() && !"Toàn quốc".equalsIgnoreCase(listing.getCity()) ? listing.getCity() : (!fullShopAddress.isBlank() ? fullShopAddress : listing.getSeller().getCity()))
                 .viewCount(listing.getViewCount())
                 .createdAt(listing.getCreatedAt())
                 .updatedAt(listing.getUpdatedAt())
@@ -210,6 +218,10 @@ public class ListingService {
                         .avatarUrl(listing.getSeller().getAvatarUrl())
                         .phone(listing.getSeller().getPhone())
                         .city(listing.getSeller().getCity())
+                        .district(listing.getSeller().getDistrict())
+                        .ward(listing.getSeller().getWard())
+                        .address(listing.getSeller().getAddress())
+                        .fullAddress(fullShopAddress)
                         .isVerified(listing.getSeller().getIsVerified())
                         .joinedAt(listing.getSeller().getCreatedAt())
                         .build())

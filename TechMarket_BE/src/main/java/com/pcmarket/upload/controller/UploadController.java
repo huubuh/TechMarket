@@ -25,6 +25,13 @@ public class UploadController {
         return ResponseEntity.ok(ApiResponse.success("Upload ảnh thành công", result));
     }
 
+    @PostMapping("/file")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> uploadFile(
+            @RequestParam("file") MultipartFile file) throws IOException {
+        Map<String, Object> result = cloudinaryService.uploadAttachment(file);
+        return ResponseEntity.ok(ApiResponse.success("Upload file thành công", result));
+    }
+
     @DeleteMapping("/image/{publicId}")
     public ResponseEntity<ApiResponse<Void>> deleteImage(@PathVariable String publicId) throws IOException {
         cloudinaryService.deleteImage(publicId);

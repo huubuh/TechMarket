@@ -60,6 +60,10 @@ public class ListingDetailDto {
         private String avatarUrl;
         private String phone;
         private String city;
+        private String district;
+        private String ward;
+        private String address;
+        private String fullAddress;
         private Boolean isVerified;
         private LocalDateTime joinedAt;
     }
