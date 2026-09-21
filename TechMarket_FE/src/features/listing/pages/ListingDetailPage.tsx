@@ -14,6 +14,7 @@ import {
   Phone,
   Share2,
   ShieldCheck,
+  ShoppingBag,
   Store,
   Trash2,
   Video,
@@ -24,6 +25,7 @@ import Link from '@/components/ui/Link';
 import PageHeader from '@/components/ui/PageHeader';
 import { listingApi } from '@/features/listing/listingApi';
 import { useChatRealtime } from '@/features/chat/realtime/ChatRealtimeContext';
+import CheckoutModal from '@/features/order/components/CheckoutModal';
 
 interface SpecField {
   key: string;
@@ -146,7 +148,16 @@ export default function ListingDetailPage() {
   const [reportSuccess, setReportSuccess] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const fetchedRef = useRef<string | null>(null);
+
+  const handleBuyClick = () => {
+    if (!isAuthenticated) {
+      router.push(`/login?redirect=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+    setShowCheckoutModal(true);
+  };
 
   const fetchDetail = useCallback(async () => {
     setLoading(true);
@@ -387,8 +398,25 @@ export default function ListingDetailPage() {
               </div>
             ) : (
               <div className="mt-5 space-y-2.5">
+                {listing.status === 'ACTIVE' && (listing.quantity === undefined || listing.quantity > 0) ? (
+                  <button
+                    type="button"
+                    onClick={handleBuyClick}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:from-rose-600 hover:to-rose-700 transition"
+                  >
+                    <ShoppingBag className="h-5 w-5" /> Đặt mua ngay
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-200 px-4 py-3.5 text-sm font-semibold text-slate-500 cursor-not-allowed"
+                  >
+                    <ShoppingBag className="h-5 w-5" /> Sản phẩm đã hết hàng
+                  </button>
+                )}
                 <button type="button" onClick={openListingChat} className="flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-700">
-                  <MessageCircle className="h-4 w-4" /> Chat
+                  <MessageCircle className="h-4 w-4" /> Chat trao đổi
                 </button>
                 {contactPhone && (
                   <a href={`tel:${contactPhone}`} className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
@@ -535,6 +563,17 @@ export default function ListingDetailPage() {
             )}
           </div>
         </div>
+      )}
+
+      {showCheckoutModal && listing && (
+        <CheckoutModal
+          listing={listing}
+          onClose={() => setShowCheckoutModal(false)}
+          onSuccess={(createdOrder) => {
+            setShowCheckoutModal(false);
+            router.push(`/profile?tab=orders&createdOrder=${createdOrder.orderCode}`);
+          }}
+        />
       )}
     </div>
   );

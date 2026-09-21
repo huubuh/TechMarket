@@ -71,15 +71,6 @@ interface UserProfileData {
   createdAt: string;
 }
 
-interface PurchasedOrderItem {
-  id: string;
-  product: string;
-  seller: string;
-  amount: number;
-  status: "COMPLETED" | "SHIPPING" | "PROCESSING" | "CANCELLED";
-  createdAt: string;
-}
-
 const VIETNAM_BANKS = [
   "Vietcombank (VCB)",
   "MB Bank (MB)",
@@ -94,10 +85,11 @@ const VIETNAM_BANKS = [
   "VietinBank",
 ];
 
-const ORDER_STATUS_LABELS: Record<PurchasedOrderItem["status"], string> = {
+const ORDER_STATUS_LABELS: Record<OrderItemData["status"], string> = {
+  PENDING: "Chờ xác nhận",
+  CONFIRMED: "Đã xác nhận",
+  SHIPPING: "Đang giao hàng",
   COMPLETED: "Hoàn tất",
-  SHIPPING: "Đang giao",
-  PROCESSING: "Đang xử lý",
   CANCELLED: "Đã hủy",
 };
 
@@ -130,11 +122,10 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfileData | null>(null);
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [orderFilter, setOrderFilter] = useState<
-    "ALL" | PurchasedOrderItem["status"]
+    "ALL" | OrderItemData["status"]
   >("ALL");
-  const [purchasedOrders, setPurchasedOrders] = useState<
-    PurchasedOrderItem[]
-  >([]);
+  const [purchasedOrders, setPurchasedOrders] = useState<OrderItemData[]>([]);
+  const [updatingOrderId, setUpdatingOrderId] = useState<number | string | null>(null);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [ordersError, setOrdersError] = useState<string | null>(null);
 
@@ -228,45 +219,60 @@ export default function ProfilePage() {
   }, []);
 
   useEffect(() => {
-    if (
-      !isAuthenticated ||
-      (activeTab !== "orders" && activeTab !== "analytics")
-    )
-      return;
-
-    let active = true;
-    const loadPurchasedOrders = async () => {
-      setLoadingOrders(true);
-      setOrdersError(null);
-      try {
-        const response = await orderApi.getBoughtOrders<{
-          content?: PurchasedOrderItem[];
-        } | PurchasedOrderItem[]>({
-          page: "0",
-          size: "50",
-        });
-        if (!active) return;
-
-        const data = response.data;
-        setPurchasedOrders(Array.isArray(data) ? data : data?.content ?? []);
-      } catch (requestError) {
-        if (!active) return;
-        setPurchasedOrders([]);
-        setOrdersError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Không thể tải đơn mua.",
-        );
-      } finally {
-        if (active) setLoadingOrders(false);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      if (tabParam === "orders" || tabParam === "bank" || tabParam === "password" || tabParam === "info" || tabParam === "analytics") {
+        setActiveTab(tabParam as any);
       }
-    };
+    }
+  }, []);
 
+  const loadPurchasedOrders = useCallback(async () => {
+    setLoadingOrders(true);
+    setOrdersError(null);
+    try {
+      const response = await orderApi.getBoughtOrders<{
+        content?: OrderItemData[];
+      } | OrderItemData[]>({
+        page: "0",
+        size: "50",
+      });
+
+      const data = response.data;
+      setPurchasedOrders(Array.isArray(data) ? data : data?.content ?? []);
+    } catch (requestError) {
+      setPurchasedOrders([]);
+      setOrdersError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Không thể tải đơn mua.",
+      );
+    } finally {
+      setLoadingOrders(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || (activeTab !== "orders" && activeTab !== "analytics")) return;
     void loadPurchasedOrders();
-    return () => {
-      active = false;
-    };
-  }, [activeTab, isAuthenticated]);
+  }, [activeTab, isAuthenticated, loadPurchasedOrders]);
+
+  const handleUpdateOrderStatus = async (orderId: number | string, nextStatus: string) => {
+    setUpdatingOrderId(orderId);
+    try {
+      const res = await orderApi.updateOrderStatus(orderId, nextStatus);
+      if (res.success) {
+        await loadPurchasedOrders();
+      } else {
+        alert(res.message || "Không thể cập nhật trạng thái đơn hàng.");
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Có lỗi xảy ra khi cập nhật đơn hàng.");
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  };
 
   const beginAddressRequest = () => {
     addressAbortControllerRef.current?.abort();
@@ -1101,9 +1107,10 @@ export default function ProfilePage() {
                 {(
                   [
                     "ALL",
-                    "COMPLETED",
+                    "PENDING",
+                    "CONFIRMED",
                     "SHIPPING",
-                    "PROCESSING",
+                    "COMPLETED",
                     "CANCELLED",
                   ] as const
                 ).map((status) => (
@@ -1111,7 +1118,7 @@ export default function ProfilePage() {
                     key={status}
                     type="button"
                     onClick={() => setOrderFilter(status)}
-                    className={`rounded-full px-2.5 py-1.5 text-[11px] font-semibold ${orderFilter === status ? "bg-cyan-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${orderFilter === status ? "bg-cyan-600 text-white shadow-xs" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
                   >
                     {status === "ALL" ? "Tất cả" : ORDER_STATUS_LABELS[status]}
                   </button>
@@ -1120,7 +1127,7 @@ export default function ProfilePage() {
             </div>
             {loadingOrders ? (
               <div className="flex items-center justify-center gap-2 rounded-xl bg-slate-50 p-8 text-sm text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin" /> Đang tải đơn mua...
+                <Loader2 className="h-4 w-4 animate-spin text-cyan-600" /> Đang tải đơn mua...
               </div>
             ) : ordersError ? (
               <p className="rounded-xl bg-amber-50 p-8 text-center text-sm text-amber-800">
@@ -1128,7 +1135,7 @@ export default function ProfilePage() {
               </p>
             ) : (
               <>
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {purchasedOrders
                     .filter(
                       (order) =>
@@ -1137,42 +1144,127 @@ export default function ProfilePage() {
                     .map((order) => (
                       <div
                         key={order.id}
-                        className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between"
+                        className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-slate-300"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700">
-                            <Package className="h-5 w-5" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-900">
-                              {order.product}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500">
-                              {order.id} · {order.seller} ·{" "}
-                              {new Date(order.createdAt).toLocaleDateString(
-                                "vi-VN",
+                        {/* Header: Order Code & Date */}
+                        <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-md">
+                              {order.orderCode}
+                            </span>
+                            <span className="text-xs text-slate-500">
+                              Người bán: <strong className="text-slate-700">{order.seller?.fullName}</strong>
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-slate-400">
+                              {new Date(order.createdAt).toLocaleDateString("vi-VN")}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                order.status === "COMPLETED"
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : order.status === "CANCELLED"
+                                  ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                  : order.status === "SHIPPING"
+                                  ? "bg-blue-50 text-blue-700 border border-blue-200"
+                                  : order.status === "CONFIRMED"
+                                  ? "bg-cyan-50 text-cyan-700 border border-cyan-200"
+                                  : "bg-amber-50 text-amber-700 border border-amber-200"
+                              }`}
+                            >
+                              {order.status === "COMPLETED" ? (
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              ) : order.status === "SHIPPING" ? (
+                                <Truck className="h-3.5 w-3.5" />
+                              ) : order.status === "CANCELLED" ? (
+                                <XCircle className="h-3.5 w-3.5" />
+                              ) : (
+                                <Clock className="h-3.5 w-3.5" />
                               )}
-                            </p>
+                              {ORDER_STATUS_LABELS[order.status]}
+                            </span>
                           </div>
                         </div>
-                        <div className="flex items-center justify-between gap-4 sm:justify-end">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${order.status === "COMPLETED" ? "bg-emerald-50 text-emerald-700" : order.status === "CANCELLED" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}
-                          >
-                            {order.status === "COMPLETED" ? (
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                            ) : order.status === "SHIPPING" ? (
-                              <Truck className="h-3.5 w-3.5" />
-                            ) : order.status === "CANCELLED" ? (
-                              <XCircle className="h-3.5 w-3.5" />
-                            ) : (
-                              <Clock className="h-3.5 w-3.5" />
+
+                        {/* Product Detail */}
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                              {order.listing?.primaryImageUrl ? (
+                                <img
+                                  src={order.listing.primaryImageUrl}
+                                  alt=""
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full items-center justify-center text-xs text-slate-400">
+                                  <Package className="h-6 w-6 text-slate-300" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="truncate text-sm font-semibold text-slate-900">
+                                {order.listing?.title || "Sản phẩm PC Market"}
+                              </h4>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                Số lượng: <span className="font-semibold text-slate-700">x{order.quantity}</span> · Giá:{" "}
+                                <span className="font-medium text-slate-700">
+                                  {(order.price || order.listing?.price || 0).toLocaleString("vi-VN")} ₫
+                                </span>
+                              </p>
+                              <p className="text-xs text-slate-400 mt-0.5 truncate">
+                                Giao đến: {order.receiverName} ({order.receiverPhone}) - {order.shippingAddress}, {order.shippingCity}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col items-end shrink-0 self-end sm:self-center">
+                            <span className="text-xs text-slate-500">Tổng tiền</span>
+                            <span className="text-base font-bold text-rose-600">
+                              {(order.totalAmount || (order.price * order.quantity)).toLocaleString("vi-VN")} ₫
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Footer Actions */}
+                        <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+                          <span className="text-slate-400">
+                            HTVC / {order.shippingMethod === 'IN_PERSON' ? 'Nhận tại shop' : 'Giao hàng COD'}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            {order.listing?.id && (
+                              <Link
+                                href={`/listings/${order.listing.id}`}
+                                className="rounded-lg border border-slate-200 px-3 py-1.5 font-medium text-slate-600 hover:bg-slate-50"
+                              >
+                                Xem sản phẩm
+                              </Link>
                             )}
-                            {ORDER_STATUS_LABELS[order.status]}
-                          </span>
-                          <span className="text-sm font-semibold text-rose-600">
-                            {order.amount.toLocaleString("vi-VN")} đ
-                          </span>
+
+                            {order.status === "PENDING" && (
+                              <button
+                                type="button"
+                                disabled={updatingOrderId === order.id}
+                                onClick={() => handleUpdateOrderStatus(order.id, "CANCELLED")}
+                                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                              >
+                                {updatingOrderId === order.id ? "Đang xử lý..." : "Hủy đơn hàng"}
+                              </button>
+                            )}
+
+                            {order.status === "SHIPPING" && (
+                              <button
+                                type="button"
+                                disabled={updatingOrderId === order.id}
+                                onClick={() => handleUpdateOrderStatus(order.id, "COMPLETED")}
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              >
+                                {updatingOrderId === order.id ? "Đang xử lý..." : "Đã nhận được hàng"}
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     ))}
