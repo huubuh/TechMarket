@@ -8,7 +8,6 @@ import {
   Flag,
   ImageIcon,
   Lock,
-  Loader2,
   MapPin,
   MessageCircle,
   PackageCheck,
@@ -145,12 +144,6 @@ export default function ListingDetailPage() {
   const [reportDescription, setReportDescription] = useState('');
   const [submittingReport, setSubmittingReport] = useState(false);
   const [reportSuccess, setReportSuccess] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editTitle, setEditTitle] = useState('');
-  const [editPrice, setEditPrice] = useState('');
-  const [editCondition, setEditCondition] = useState('GOOD');
-  const [editDescription, setEditDescription] = useState('');
-  const [savingEdit, setSavingEdit] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const fetchedRef = useRef<string | null>(null);
@@ -255,32 +248,7 @@ export default function ListingDetailPage() {
 
   const openEdit = () => {
     if (!listing) return;
-    setEditTitle(listing.title);
-    setEditPrice(String(listing.price ?? ''));
-    setEditCondition(listing.itemCondition);
-    setEditDescription(listing.description);
-    setShowEditModal(true);
-  };
-
-  const saveListingEdit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!listing) return;
-    setSavingEdit(true);
-    setError(null);
-    try {
-      const response = await listingApi.updateListing<ListingDetail>(listing.id, {
-        title: editTitle.trim(),
-        price: Number(editPrice),
-        itemCondition: editCondition,
-        description: editDescription.trim(),
-      });
-      setListing((current) => ({ ...current!, ...(response.data ?? {}), title: editTitle.trim(), price: Number(editPrice), itemCondition: editCondition, description: editDescription.trim() }));
-      setShowEditModal(false);
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Không thể cập nhật tin đăng.');
-    } finally {
-      setSavingEdit(false);
-    }
+    router.push(`/listings/${listing.id}/edit`);
   };
 
   const toggleListingStatus = async () => {
@@ -566,16 +534,6 @@ export default function ListingDetailPage() {
               </form>
             )}
           </div>
-        </div>
-      )}
-
-      {showEditModal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4" onMouseDown={(event) => event.target === event.currentTarget && setShowEditModal(false)}>
-          <form onSubmit={saveListingEdit} className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
-            <div className="flex items-start justify-between gap-4"><div><h2 className="text-lg font-semibold text-slate-900">Chỉnh sửa tin đăng</h2><p className="mt-1 text-xs text-slate-500">Cập nhật nhanh thông tin hiển thị.</p></div><button type="button" onClick={() => setShowEditModal(false)} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-50"><X className="h-5 w-5" /></button></div>
-            <div className="mt-5 space-y-4"><label className="block text-sm font-medium text-slate-700">Tiêu đề<input required minLength={5} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-cyan-400" /></label><div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-medium text-slate-700">Giá<input required type="number" min="0" value={editPrice} onChange={(event) => setEditPrice(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-cyan-400" /></label><label className="block text-sm font-medium text-slate-700">Tình trạng<select value={editCondition} onChange={(event) => setEditCondition(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-cyan-400"><option value="NEW">Mới</option><option value="LIKE_NEW">Như mới</option><option value="GOOD">Tốt</option><option value="FAIR">Khá</option></select></label></div><label className="block text-sm font-medium text-slate-700">Mô tả<textarea required minLength={10} rows={5} value={editDescription} onChange={(event) => setEditDescription(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:border-cyan-400" /></label></div>
-            <div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setShowEditModal(false)} className="rounded-lg px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">Hủy</button><button type="submit" disabled={savingEdit} className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-50">{savingEdit && <Loader2 className="h-4 w-4 animate-spin" />} Lưu thay đổi</button></div>
-          </form>
         </div>
       )}
     </div>

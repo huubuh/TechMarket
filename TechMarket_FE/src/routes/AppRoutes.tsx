@@ -19,6 +19,7 @@ const PublicProfilePage = lazy(() => import('@/features/auth/pages/PublicProfile
 const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
 const VerifyEmailPage = lazy(() => import('@/features/auth/pages/VerifyEmailPage'));
 const CreateListingPage = lazy(() => import('@/features/listing/pages/CreateListingPage'));
+const EditListingPage = lazy(() => import('@/features/listing/pages/EditListingPage'));
 const HomePage = lazy(() => import('@/features/listing/pages/HomePage'));
 const ListingDetailPage = lazy(() => import('@/features/listing/pages/ListingDetailPage'));
 const ListingsPage = lazy(() => import('@/features/listing/pages/ListingsPage'));
@@ -64,6 +65,7 @@ export default function AppRoutes() {
         </Route>
         <Route element={<AppLayout />}>
           <Route path="/listings/create" element={<CreateListingPage />} />
+          <Route path="/listings/:id/edit" element={<EditListingPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/seller/register" element={<SellerRegisterPage />} />
           <Route element={<RoleRoute roles={['SELLER', 'ADMIN']} />}>

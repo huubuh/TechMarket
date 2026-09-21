@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
@@ -11,7 +11,6 @@ import {
   Search,
   Store,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useAuth } from '@/app/hooks';
 import Link from '@/components/ui/Link';
@@ -73,11 +72,6 @@ export default function SellerDashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
-  const [editing, setEditing] = useState<SellerListing | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editPrice, setEditPrice] = useState('');
-  const [editCondition, setEditCondition] = useState('GOOD');
-  const [saving, setSaving] = useState(false);
   const [actionId, setActionId] = useState<string | null>(null);
 
   const fetchListings = useCallback(async () => {
@@ -125,34 +119,6 @@ export default function SellerDashboardPage() {
       .reduce((sum, item) => sum + Number(item.price || 0), 0);
     return { total: listings.length, active, sold, views, revenue };
   }, [listings]);
-
-  const beginEdit = (listing: SellerListing) => {
-    setEditing(listing);
-    setEditTitle(listing.title);
-    setEditPrice(String(listing.price ?? ''));
-    setEditCondition(listing.itemCondition ?? 'GOOD');
-  };
-
-  const saveEdit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!editing) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const response = await listingApi.updateListing<SellerListing>(editing.id, {
-        title: editTitle.trim(),
-        price: Number(editPrice),
-        itemCondition: editCondition,
-      });
-      const updated = response.data;
-      setListings((current) => current.map((item) => (item.id === editing.id ? { ...item, ...(updated ?? {}), title: editTitle.trim(), price: Number(editPrice), itemCondition: editCondition } : item)));
-      setEditing(null);
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Không thể cập nhật tin đăng.');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const changeStatus = async (listing: SellerListing) => {
     const nextStatus = listing.status === 'SOLD' ? 'ACTIVE' : 'SOLD';
@@ -265,7 +231,7 @@ export default function SellerDashboardPage() {
                   </Link>
                   <span className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLES[status] ?? 'bg-slate-100 text-slate-600'}`}>{STATUS_LABELS[status] ?? status}</span>
                   <div className="flex flex-wrap gap-2 sm:justify-end">
-                    <button type="button" onClick={() => beginEdit(listing)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Edit3 className="h-3.5 w-3.5" /> Sửa</button>
+                    <Link href={`/listings/${listing.id}/edit`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Edit3 className="h-3.5 w-3.5" /> Sửa</Link>
                     <button type="button" disabled={actionId === listing.id} onClick={() => void changeStatus(listing)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{status === 'SOLD' ? 'Mở bán lại' : 'Đánh dấu đã bán'}</button>
                     <button type="button" disabled={actionId === listing.id} onClick={() => void deleteListing(listing)} aria-label="Xóa tin đăng" className="inline-flex items-center justify-center rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-4 w-4" /></button>
                   </div>
@@ -277,19 +243,6 @@ export default function SellerDashboardPage() {
       </div>
 
       <div className="mt-4 text-right text-sm text-slate-500">Doanh thu ước tính từ tin đã bán: <span className="font-semibold text-slate-800">{formatPrice(stats.revenue)}</span></div>
-
-      {editing && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4" onMouseDown={(event) => event.target === event.currentTarget && setEditing(null)}>
-          <form onSubmit={saveEdit} className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
-            <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-slate-900">Chỉnh sửa tin đăng</h2><button type="button" onClick={() => setEditing(null)} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-50"><X className="h-5 w-5" /></button></div>
-            <div className="mt-5 space-y-4">
-              <label className="block text-sm font-medium text-slate-700">Tiêu đề<input required minLength={5} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-cyan-400" /></label>
-              <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-medium text-slate-700">Giá<input required type="number" min="0" value={editPrice} onChange={(event) => setEditPrice(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-cyan-400" /></label><label className="block text-sm font-medium text-slate-700">Tình trạng<select value={editCondition} onChange={(event) => setEditCondition(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-cyan-400">{Object.entries(CONDITION_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label></div>
-            </div>
-            <div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setEditing(null)} className="rounded-lg px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">Hủy</button><button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />} Lưu thay đổi</button></div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }
