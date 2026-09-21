@@ -18,6 +18,7 @@ import { useAuth } from "@/app/hooks";
 import Link from "@/components/ui/Link";
 import { normalizeUserRole } from "@/features/auth/types";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
+import NotificationBell from "@/features/notification/components/NotificationBell";
 
 const NAV_ITEMS = [
   { label: "Tin đăng", href: "/listings" },
@@ -137,6 +138,9 @@ export default function Header() {
         <div className="ml-auto hidden shrink-0 items-center gap-1.5 lg:flex">
           {isAuthenticated && (
             <>
+              {/* Notifications Bell */}
+              <NotificationBell />
+
               {/* Chat */}
               <Link
                 href="/chat"
@@ -371,6 +375,10 @@ export default function Header() {
           <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
             {isAuthenticated ? (
               <>
+                <div className="flex items-center justify-center rounded-lg border border-slate-200 px-2 py-1">
+                  <NotificationBell />
+                </div>
+
                 {/* Tin nhắn */}
                 <Link
                   href="/chat"
