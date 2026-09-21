@@ -40,7 +40,6 @@ interface PagedListings {
 interface FilterValues {
   search: string;
   categorySlug: string;
-  listingType: string;
   itemCondition: string;
   minPrice: string;
   maxPrice: string;
@@ -51,7 +50,6 @@ interface FilterValues {
 const EMPTY_FILTERS: FilterValues = {
   search: '',
   categorySlug: '',
-  listingType: '',
   itemCondition: '',
   minPrice: '',
   maxPrice: '',
@@ -83,10 +81,70 @@ const CONDITION_LABELS: Record<string, string> = {
   FAIR: 'Khá',
 };
 
-const TYPES = [
-  { value: '', label: 'Tất cả nhu cầu' },
-  { value: 'SELL', label: 'Cần bán' },
-  { value: 'BUY', label: 'Cần mua' },
+const VN_PROVINCES = [
+  'Hà Nội',
+  'TP. Hồ Chí Minh',
+  'Đà Nẵng',
+  'Quảng Ngãi',
+  'An Giang',
+  'Bà Rịa - Vũng Tàu',
+  'Bắc Giang',
+  'Bắc Kạn',
+  'Bạc Liêu',
+  'Bắc Ninh',
+  'Bến Tre',
+  'Bình Định',
+  'Bình Dương',
+  'Bình Phước',
+  'Bình Thuận',
+  'Cà Mau',
+  'Cần Thơ',
+  'Cao Bằng',
+  'Đắk Lắk',
+  'Đắk Nông',
+  'Điện Biên',
+  'Đồng Nai',
+  'Đồng Tháp',
+  'Gia Lai',
+  'Hà Giang',
+  'Hà Nam',
+  'Hà Tĩnh',
+  'Hải Dương',
+  'Hải Phòng',
+  'Hậu Giang',
+  'Hòa Bình',
+  'Hưng Yên',
+  'Khánh Hòa',
+  'Kiên Giang',
+  'Kon Tum',
+  'Lai Châu',
+  'Lâm Đồng',
+  'Lạng Sơn',
+  'Lào Cai',
+  'Long An',
+  'Nam Định',
+  'Nghệ An',
+  'Ninh Bình',
+  'Ninh Thuận',
+  'Phú Thọ',
+  'Phú Yên',
+  'Quảng Bình',
+  'Quảng Nam',
+  'Quảng Ninh',
+  'Quảng Trị',
+  'Sóc Trăng',
+  'Sơn La',
+  'Tây Ninh',
+  'Thái Bình',
+  'Thái Nguyên',
+  'Thanh Hóa',
+  'Thừa Thiên Huế',
+  'Tiền Giang',
+  'Trà Vinh',
+  'Tuyên Quang',
+  'Vĩnh Long',
+  'Vĩnh Phúc',
+  'Yên Bái',
 ];
 
 const SORT_OPTIONS = [
@@ -100,7 +158,6 @@ function filtersFromParams(params: URLSearchParams): FilterValues {
   return {
     search: params.get('search') ?? '',
     categorySlug: params.get('categorySlug') ?? params.get('category') ?? '',
-    listingType: params.get('listingType') ?? '',
     itemCondition: params.get('itemCondition') ?? '',
     minPrice: params.get('minPrice') ?? '',
     maxPrice: params.get('maxPrice') ?? '',
@@ -189,7 +246,7 @@ export default function ListingsPage() {
       const source = new URLSearchParams(paramsKey);
       const requestParams = new URLSearchParams();
       const categorySlug = source.get('categorySlug') ?? source.get('category');
-      const allowed = ['search', 'listingType', 'itemCondition', 'minPrice', 'maxPrice', 'city', 'sortBy', 'sortDirection'];
+      const allowed = ['search', 'itemCondition', 'minPrice', 'maxPrice', 'city', 'sortBy', 'sortDirection'];
       allowed.forEach((key) => {
         const value = source.get(key);
         if (value) requestParams.set(key, value);
@@ -230,7 +287,6 @@ export default function ListingsPage() {
 
     if (newFilters.search.trim()) next.set('search', newFilters.search.trim());
     if (newFilters.categorySlug.trim()) next.set('categorySlug', newFilters.categorySlug.trim());
-    if (newFilters.listingType.trim()) next.set('listingType', newFilters.listingType.trim());
     if (newFilters.itemCondition.trim()) next.set('itemCondition', newFilters.itemCondition.trim());
     if (newFilters.minPrice.trim()) next.set('minPrice', newFilters.minPrice.trim());
     if (newFilters.maxPrice.trim()) next.set('maxPrice', newFilters.maxPrice.trim());
@@ -291,9 +347,6 @@ export default function ListingsPage() {
     if (filters.categorySlug) {
       const cat = availableCategories.find((c) => c.slug === filters.categorySlug);
       badges.push({ key: 'categorySlug', label: `Danh mục: ${cat?.name || filters.categorySlug}` });
-    }
-    if (filters.listingType) {
-      badges.push({ key: 'listingType', label: `Nhu cầu: ${filters.listingType === 'BUY' ? 'Cần mua' : 'Cần bán'}` });
     }
     if (filters.itemCondition) {
       badges.push({ key: 'itemCondition', label: `Tình trạng: ${CONDITION_LABELS[filters.itemCondition] || filters.itemCondition}` });
@@ -416,32 +469,8 @@ export default function ListingsPage() {
             )}
           </div>
 
-          {/* Filter Group: Nhu cầu */}
-          <div>
-            <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Nhu cầu
-            </h3>
-            <div className="space-y-1">
-              {TYPES.map((type) => (
-                <button
-                  key={type.value}
-                  type="button"
-                  onClick={() => updateSingleFilter('listingType', type.value)}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium transition ${
-                    filters.listingType === type.value
-                      ? 'bg-cyan-50 text-cyan-800 font-semibold'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <span>{type.label}</span>
-                  {filters.listingType === type.value && <Check className="h-3.5 w-3.5 text-cyan-600" />}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Filter Group: Mức giá (Presets & Custom) */}
-          <div className="border-t border-slate-100 pt-5">
+          <div>
             <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
               Khoảng giá
             </h3>
@@ -506,20 +535,25 @@ export default function ListingsPage() {
             </div>
           </div>
 
-          {/* Filter Group: Khu vực */}
+          {/* Filter Group: Khu vực (Province/City Dropdown) */}
           <div className="border-t border-slate-100 pt-5">
             <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
               Khu vực
             </h3>
             <div className="relative">
               <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
+              <select
                 value={filters.city}
                 onChange={(e) => updateSingleFilter('city', e.target.value)}
-                placeholder="Tỉnh / thành phố..."
-                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2.5 text-xs outline-none focus:border-cyan-400 focus:bg-white"
-              />
+                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-cyan-400 focus:bg-white"
+              >
+                <option value="">Tất cả tỉnh thành</option>
+                {VN_PROVINCES.map((province) => (
+                  <option key={province} value={province}>
+                    {province}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </aside>
@@ -697,32 +731,8 @@ export default function ListingsPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-6 py-4 pr-1">
-              {/* Nhu cầu */}
-              <div>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Nhu cầu
-                </h3>
-                <div className="space-y-1">
-                  {TYPES.map((type) => (
-                    <button
-                      key={type.value}
-                      type="button"
-                      onClick={() => updateSingleFilter('listingType', type.value)}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium ${
-                        filters.listingType === type.value
-                          ? 'bg-cyan-50 text-cyan-800 font-semibold'
-                          : 'text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span>{type.label}</span>
-                      {filters.listingType === type.value && <Check className="h-4 w-4 text-cyan-600" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* Mức giá */}
-              <div className="border-t border-slate-100 pt-4">
+              <div>
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Khoảng giá
                 </h3>
@@ -786,18 +796,23 @@ export default function ListingsPage() {
                 </div>
               </div>
 
-              {/* Khu vực */}
+              {/* Khu vực (Dropdown) */}
               <div className="border-t border-slate-100 pt-4">
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Khu vực
                 </h3>
-                <input
-                  type="text"
+                <select
                   value={filters.city}
                   onChange={(e) => updateSingleFilter('city', e.target.value)}
-                  placeholder="Tỉnh / thành phố..."
                   className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs outline-none"
-                />
+                >
+                  <option value="">Tất cả tỉnh thành</option>
+                  {VN_PROVINCES.map((province) => (
+                    <option key={province} value={province}>
+                      {province}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
