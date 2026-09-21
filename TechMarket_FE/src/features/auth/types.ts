@@ -22,6 +22,8 @@ export interface User {
   phone?: string;
   role: UserRole;
   address?: string;
+  district?: string;
+  ward?: string;
   latitude?: number;
   longitude?: number;
   city?: string;

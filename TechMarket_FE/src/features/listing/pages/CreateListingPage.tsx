@@ -5,29 +5,32 @@ import {
   FileText,
   Loader2,
   Plus,
+  ShieldCheck,
   Sparkles,
   Trash2,
+  Upload,
   Video,
 } from "lucide-react";
 import { useAuth, useRouter } from "@/app/hooks";
 import ImageUpload from "@/components/ui/ImageUpload";
-import Link from "@/components/ui/Link";
 import { listingApi } from "@/features/listing/listingApi";
+import { uploadApi } from "@/features/upload/uploadApi";
 import {
   flattenCategories,
   type CategoryOption,
   type CategorySpecField,
   type ListingSpecifications,
 } from "@/features/listing/types";
-import {
-  getProvinces,
-  type Province,
-} from "@/services/addressLocationApi";
 
 interface UploadedImage {
   url: string;
   publicId: string;
   isPrimary?: boolean;
+}
+
+interface PdfDocument {
+  name: string;
+  url: string;
 }
 
 const CONDITIONS = [
@@ -37,22 +40,74 @@ const CONDITIONS = [
   { value: "FAIR", label: "Khá" },
 ];
 
-const WARRANTY_SUGGESTIONS = [
+const WARRANTY_OPTIONS = [
   "Hết bảo hành",
   "Còn BH 3 tháng",
   "Còn BH 6 tháng",
   "Còn BH 12 tháng (1 năm)",
   "Còn BH 24 tháng (2 năm)",
   "Còn BH 36 tháng chính hãng",
+  "OTHER",
 ];
 
-const TEST_POLICY_SUGGESTIONS = [
+const TEST_POLICY_OPTIONS = [
+  "Bao test 7 ngày",
   "Bao test 3 ngày",
-  "Bao test 7 ngày 1 đổi 1",
   "Bao test 14 ngày",
   "Bao test 30 ngày",
-  "Hỗ trợ cắm test trực tiếp tại nhà",
+  "Không bao test",
+  "OTHER",
 ];
+
+const FALLBACK_SPEC_TEMPLATES: Record<string, CategorySpecField[]> = {
+  laptop: [
+    { key: "brand", label: "Hãng sản xuất", type: "select", options: ["ASUS", "MSI", "Dell", "HP", "Lenovo", "Acer", "Apple MacBook", "Gigabyte"] },
+    { key: "cpu", label: "Chip CPU", type: "text", placeholder: "VD: Core i7-13700H, Ryzen 7 7840HS, M2..." },
+    { key: "ram", label: "Dung lượng RAM", type: "select", options: ["8GB", "16GB", "32GB", "64GB"] },
+    { key: "storage", label: "Ổ cứng", type: "text", placeholder: "VD: SSD 512GB NVMe" },
+    { key: "display_size", label: "Kích thước màn hình", type: "select", options: ["13.3 inch", "14.0 inch", "15.6 inch", "16.0 inch", "17.3 inch"] },
+    { key: "vga", label: "Card đồ họa (VGA)", type: "text", placeholder: "VD: RTX 4060 8GB, RTX 3050, Card onboard" },
+    { key: "weight_kg", label: "Trọng lượng (kg)", type: "number" }
+  ],
+  "man-hinh": [
+    { key: "brand", label: "Hãng sản xuất", type: "select", options: ["ASUS", "MSI", "Dell", "LG", "Samsung", "AOC", "Gigabyte", "ViewSonic"] },
+    { key: "screen_size", label: "Kích thước màn hình", type: "select", options: ["24 inch", "27 inch", "32 inch", "34 inch UltraWide", "22 inch"] },
+    { key: "resolution", label: "Độ phân giải", type: "select", options: ["Full HD (1920x1080)", "2K QHD (2560x1440)", "4K UHD (3840x2160)"] },
+    { key: "refresh_rate", label: "Tần số quét (Hz)", type: "select", options: ["60Hz", "75Hz", "100Hz", "144Hz", "165Hz", "180Hz", "240Hz"] },
+    { key: "panel_type", label: "Tấm nền", type: "select", options: ["IPS", "VA", "TN", "OLED"] }
+  ],
+  "ban-phim": [
+    { key: "brand", label: "Hãng sản xuất", type: "select", options: ["Logitech", "Razer", "Corsair", "Akko", "FL-Esports", "Keychron", "Dareu"] },
+    { key: "connection", label: "Kết nối", type: "select", options: ["Có dây USB", "Wireless 2.4G + Bluetooth", "Ba chế độ (Type-C/2.4G/BT)"] },
+    { key: "switch_type", label: "Loại Switch", type: "select", options: ["Red Switch (Linear)", "Blue Switch (Clicky)", "Brown Switch (Tactile)", "Custom Hotswap", "Phím cao su"] },
+    { key: "layout", label: "Layout phím", type: "select", options: ["Fullsize 104 phím", "TKL 87 phím", "75%", "68/65%", "Mini 60%"] }
+  ],
+  chuot: [
+    { key: "brand", label: "Hãng sản xuất", type: "select", options: ["Logitech", "Razer", "SteelSeries", "Glorious", "Pulsar", "VGN", "Dareu"] },
+    { key: "connection", label: "Kết nối", type: "select", options: ["Có dây USB", "Không dây Wireless 2.4G", "Wireless + Bluetooth"] },
+    { key: "dpi", label: "Độ nhạy tối đa (DPI)", type: "number" },
+    { key: "weight_g", label: "Trọng lượng (g)", type: "number" }
+  ],
+  "tai-nghe": [
+    { key: "brand", label: "Hãng sản xuất", type: "select", options: ["HyperX", "Logitech", "Razer", "SteelSeries", "Corsair", "Sony"] },
+    { key: "connection", label: "Kết nối", type: "select", options: ["Jack 3.5mm", "USB 7.1", "Wireless 2.4G", "Bluetooth"] },
+    { key: "design", label: "Kiểu tai nghe", type: "select", options: ["Over-ear (Chụp tai)", "In-ear (Nhét tai)", "Earbuds"] },
+    { key: "has_mic", label: "Tích hợp Micro", type: "boolean" }
+  ],
+  "pc-nguyen-bo": [
+    { key: "cpu", label: "Chip CPU", type: "text", placeholder: "VD: Intel Core i5-12400F, Ryzen 5 5600..." },
+    { key: "mainboard", label: "Mainboard", type: "text", placeholder: "VD: B760M, B550..." },
+    { key: "ram", label: "Dung lượng RAM", type: "select", options: ["16GB", "32GB", "64GB", "8GB"] },
+    { key: "vga", label: "Card đồ họa (VGA)", type: "text", placeholder: "VD: RTX 3060 12GB, RTX 4070..." },
+    { key: "storage", label: "Lưu trữ (SSD/HDD)", type: "text", placeholder: "VD: SSD 512GB NVMe" },
+    { key: "psu", label: "Nguồn (PSU)", type: "text", placeholder: "VD: 650W 80 Plus Bronze" }
+  ],
+  "thiet-bi-mang": [
+    { key: "brand", label: "Hãng sản xuất", type: "select", options: ["TP-Link", "ASUS", "Tenda", "MikroTik", "D-Link"] },
+    { key: "type", label: "Loại thiết bị", type: "select", options: ["Router Wi-Fi", "Bộ phát Mesh Wi-Fi", "Switch chia mạng", "Card mạng Wi-Fi/LAN"] },
+    { key: "standard", label: "Chuẩn Wi-Fi", type: "select", options: ["Wi-Fi 6 (802.11ax)", "Wi-Fi 5 (802.11ac)", "Wi-Fi 7"] }
+  ]
+};
 
 interface SpecRow {
   key: string;
@@ -63,52 +118,41 @@ const inputClass =
   "mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none transition focus:border-cyan-400 focus:bg-white";
 const labelClass = "block text-sm font-medium text-slate-700";
 
-function normalizeLocationName(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/thanh pho|tp|tinh/g, "")
-    .replace(/[^a-z0-9]/g, "");
-}
-
 export default function CreateListingPage() {
   const router = useRouter();
   const { user, isAuthenticated } = useAuth();
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
-  const [listingType, setListingType] = useState(
-    user?.role === "USER" ? "BUY" : "SELL",
-  );
+  const listingType = "SELL"; // Nhu cầu cố định Cần bán
   const [itemCondition, setItemCondition] = useState("GOOD");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const [city, setCity] = useState(user?.city || "");
-  const [customCity, setCustomCity] = useState("");
+
+  // Warranty states
+  const [warrantyOption, setWarrantyOption] = useState("Còn BH 12 tháng (1 năm)");
+  const [customWarrantyText, setCustomWarrantyText] = useState("");
+
+  // Test policy states
+  const [testPolicyOption, setTestPolicyOption] = useState("Bao test 7 ngày");
+  const [customTestDaysText, setCustomTestDaysText] = useState("");
+
   const [contactPhone, setContactPhone] = useState(user?.phone || "");
-  const [warrantyText, setWarrantyText] = useState("");
-  const [warrantyMonths, setWarrantyMonths] = useState("36");
   const [distributor, setDistributor] = useState("");
-  const [testDaysText, setTestDaysText] = useState("");
-  const [testDays, setTestDays] = useState("7");
   const [videoUrl, setVideoUrl] = useState("");
-  const [pdfUrl, setPdfUrl] = useState("");
-  const [allowInPersonTest, setAllowInPersonTest] = useState(false);
-  const [allowCodShipping, setAllowCodShipping] = useState(false);
-  const [specifications, setSpecifications] = useState<ListingSpecifications>(
-    {},
-  );
+
+  // Multiple PDF documents state
+  const [pdfFiles, setPdfFiles] = useState<PdfDocument[]>([]);
+  const [manualPdfUrl, setManualPdfUrl] = useState("");
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+
+  const [allowInPersonTest, setAllowInPersonTest] = useState(true);
+  const [allowCodShipping, setAllowCodShipping] = useState(true);
+  const [specifications, setSpecifications] = useState<ListingSpecifications>({});
   const [specRows, setSpecRows] = useState<SpecRow[]>([]);
   const [images, setImages] = useState<UploadedImage[]>([]);
-  const [provinces, setProvinces] = useState<Province[]>([]);
-  const [coordinates, setCoordinates] = useState<{
-    latitude?: number;
-    longitude?: number;
-  }>({});
   const [fetchingCategories, setFetchingCategories] = useState(true);
-  const [fetchingProvinces, setFetchingProvinces] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,10 +168,16 @@ export default function CreateListingPage() {
     [availableCategories, selectedCategoryId],
   );
 
-  const specFields = useMemo<CategorySpecField[]>(
-    () => selectedCategory?.specTemplate?.fields ?? [],
-    [selectedCategory],
-  );
+  const specFields = useMemo<CategorySpecField[]>(() => {
+    if (selectedCategory?.specTemplate?.fields?.length) {
+      return selectedCategory.specTemplate.fields;
+    }
+    if (selectedCategory?.slug) {
+      const slugKey = selectedCategory.slug.toLowerCase();
+      if (FALLBACK_SPEC_TEMPLATES[slugKey]) return FALLBACK_SPEC_TEMPLATES[slugKey];
+    }
+    return [];
+  }, [selectedCategory]);
 
   useEffect(() => {
     let active = true;
@@ -153,60 +203,7 @@ export default function CreateListingPage() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    const loadProvinces = async () => {
-      try {
-        const provinceList = await getProvinces();
-        if (active) setProvinces(provinceList);
-      } catch {
-        // Users can still enter a custom city when the address service is down.
-      } finally {
-        if (active) setFetchingProvinces(false);
-      }
-    };
-
-    void loadProvinces();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (user?.role === "USER") setListingType("BUY");
     if (user?.phone) setContactPhone(user.phone);
-    if (user?.city) {
-      const matchedProvince = provinces.find(
-        (province) =>
-          normalizeLocationName(province.name) ===
-          normalizeLocationName(user.city ?? ""),
-      );
-      if (matchedProvince) {
-        setCity(matchedProvince.name);
-        setCustomCity("");
-      } else {
-        setCity("OTHER");
-        setCustomCity(user.city);
-      }
-    }
-  }, [provinces, user]);
-
-  useEffect(() => {
-    if (
-      !user ||
-      (typeof user.latitude === "number" && typeof user.longitude === "number")
-    )
-      return;
-    if (!navigator.geolocation) return;
-
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) =>
-        setCoordinates({
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-        }),
-      () => undefined,
-      { enableHighAccuracy: false, maximumAge: 300000, timeout: 10000 },
-    );
   }, [user]);
 
   const updateSpecification = (
@@ -219,8 +216,6 @@ export default function CreateListingPage() {
   const handleCategoryChange = (categoryId: string) => {
     setSelectedCategoryId(categoryId);
     setSpecifications({});
-    // Category-specific fields are supplied by the backend specTemplate.
-    // Custom rows remain optional and are intentionally reset for a new type.
     setSpecRows([]);
   };
 
@@ -244,9 +239,66 @@ export default function CreateListingPage() {
       current.filter((_, rowIndex) => rowIndex !== index),
     );
 
+  const handlePdfFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(event.target.files || []);
+    if (selectedFiles.length === 0) return;
+
+    setUploadingPdf(true);
+    setError(null);
+    try {
+      const newDocs: PdfDocument[] = [];
+      for (const file of selectedFiles) {
+        const response = await uploadApi.uploadFile(file);
+        const uploadedUrl = response.data?.secure_url || response.data?.url || "";
+        if (uploadedUrl) {
+          newDocs.push({
+            name: file.name,
+            url: uploadedUrl,
+          });
+        }
+      }
+      setPdfFiles((current) => [...current, ...newDocs]);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Tải file PDF thất bại. Vui lòng thử lại.",
+      );
+    } finally {
+      setUploadingPdf(false);
+      event.target.value = "";
+    }
+  };
+
+  const addManualPdfUrl = () => {
+    const url = manualPdfUrl.trim();
+    if (!url) return;
+    const fileName = url.split("/").pop() || "Tài liệu PDF";
+    setPdfFiles((current) => [...current, { name: fileName, url }]);
+    setManualPdfUrl("");
+  };
+
+  const removePdfFile = (index: number) => {
+    setPdfFiles((current) => current.filter((_, idx) => idx !== index));
+  };
+
+  const effectiveWarrantyText = useMemo(() => {
+    if (warrantyOption === "OTHER") {
+      return customWarrantyText.trim();
+    }
+    return warrantyOption;
+  }, [warrantyOption, customWarrantyText]);
+
+  const effectiveTestDaysText = useMemo(() => {
+    if (testPolicyOption === "OTHER") {
+      return customTestDaysText.trim();
+    }
+    return testPolicyOption;
+  }, [testPolicyOption, customTestDaysText]);
+
   const generateMagicTitle = () => {
     if (!selectedCategory) {
-      setError("Vui lòng chọn danh mục linh kiện trước khi tạo tiêu đề.");
+      setError("Vui lòng chọn danh mục sản phẩm trước khi tạo tiêu đề.");
       return;
     }
 
@@ -257,10 +309,9 @@ export default function CreateListingPage() {
       FAIR: "Đã qua sử dụng",
     };
     const brand = String(specifications.brand ?? "").trim();
-    const need = listingType === "SELL" ? "[CẦN BÁN]" : "[CẦN MUA]";
-    const warranty = warrantyText.trim() ? ` (${warrantyText.trim()})` : "";
+    const warranty = effectiveWarrantyText ? ` (${effectiveWarrantyText})` : "";
     setTitle(
-      `${need} ${selectedCategory.name}${brand ? ` ${brand}` : ""} - ${conditionText[itemCondition] ?? itemCondition}${warranty}`,
+      `[CẦN BÁN] ${selectedCategory.name}${brand ? ` ${brand}` : ""} - ${conditionText[itemCondition] ?? itemCondition}${warranty}`,
     );
     setError(null);
   };
@@ -270,22 +321,21 @@ export default function CreateListingPage() {
       NEW: "Mới 100% nguyên seal/fullbox",
       LIKE_NEW: "Như mới 99%, ngoại hình đẹp",
       GOOD: "Hoạt động tốt và ổn định",
-      FAIR: "Đã qua sử dụng, có dấu hiệu sử dụng theo thời gian",
+      FAIR: "Đã qua sử dụng, hoạt động bình thường",
     };
 
     setDescription(`📌 TÌNH TRẠNG SẢN PHẨM:
 - Tình trạng: ${conditionText[itemCondition] ?? itemCondition}.
-- Hàng nguyên tem, chưa qua sửa chữa, sử dụng giữ gìn kỹ lưỡng.
-- Phụ kiện đi kèm: Vui lòng bổ sung hộp, sách hướng dẫn và phụ kiện đi kèm.
+- Sản phẩm hoạt động ổn định, giữ gìn kỹ lưỡng.
 
 🛡️ CHÍNH SÁCH BẢO HÀNH & BAO TEST:
-- Bảo hành: ${warrantyText.trim() || "Vui lòng liên hệ để biết thêm chi tiết"}${distributor.trim() ? ` tại ${distributor.trim()}` : ""}.
-- Bao test đổi trả: ${testDaysText.trim() || "Thỏa thuận khi giao dịch"}.
+- Bảo hành: ${effectiveWarrantyText || "Thỏa thuận"}${distributor.trim() ? ` (Hàng ${distributor.trim()})` : ""}.
+- Bao test đổi trả: ${effectiveTestDaysText || "Thỏa thuận khi giao dịch"}.
 
 🚚 GIAO DỊCH & VẬN CHUYỂN:
-- ${allowInPersonTest ? "Hỗ trợ xem hàng và cắm test trực tiếp." : "Không hỗ trợ kiểm tra trực tiếp."}
-- ${allowCodShipping ? "Hỗ trợ giao hàng COD và đồng kiểm." : "Chỉ giao dịch trực tiếp."}
-- Số điện thoại / Zalo: ${contactPhone.trim() || "Xem trong hồ sơ cá nhân"}`);
+- ${allowInPersonTest ? "Hỗ trợ xem hàng và cắm test trực tiếp tại địa chỉ shop." : "Giao dịch nhanh chóng."}
+- ${allowCodShipping ? "Hỗ trợ giao hàng COD và kiểm tra hàng." : "Chỉ giao dịch nhận trực tiếp."}
+- Liên hệ / Zalo: ${contactPhone.trim() || user?.phone || "Xem trong hồ sơ shop"}`);
     setError(null);
   };
 
@@ -299,33 +349,26 @@ export default function CreateListingPage() {
       setError("Vui lòng chọn danh mục.");
       return;
     }
-    if (user?.role === "USER" && listingType === "SELL") {
-      setError("Tài khoản thường chỉ có thể đăng tin cần mua.");
-      return;
-    }
-
-    const transactionCity = city === "OTHER" ? customCity.trim() : city;
-    if (!transactionCity) {
-      setError("Vui lòng nhập khu vực giao dịch.");
-      return;
-    }
 
     setLoading(true);
     setError(null);
 
     const finalSpecifications: Record<string, unknown> = { ...specifications };
-    if (warrantyText.trim())
-      finalSpecifications.warrantyText = warrantyText.trim();
-    if (testDaysText.trim())
-      finalSpecifications.testDaysText = testDaysText.trim();
+    if (effectiveWarrantyText)
+      finalSpecifications.warrantyText = effectiveWarrantyText;
+    if (effectiveTestDaysText)
+      finalSpecifications.testDaysText = effectiveTestDaysText;
     if (contactPhone.trim())
       finalSpecifications.contactPhone = contactPhone.trim();
     if (distributor.trim())
       finalSpecifications.distributor = distributor.trim();
-    finalSpecifications.warrantyMonths = `${warrantyMonths} Tháng`;
-    finalSpecifications.testDays = `${testDays} Ngày`;
     if (videoUrl.trim()) finalSpecifications.videoUrl = videoUrl.trim();
-    if (pdfUrl.trim()) finalSpecifications.pdfUrl = pdfUrl.trim();
+
+    if (pdfFiles.length > 0) {
+      finalSpecifications.pdfFiles = pdfFiles;
+      finalSpecifications.pdfUrl = pdfFiles[0].url;
+    }
+
     const customSpecs = specRows.reduce<Record<string, string>>(
       (result, row) => {
         const key = row.key.trim();
@@ -339,6 +382,11 @@ export default function CreateListingPage() {
     finalSpecifications.allowInPersonTest = allowInPersonTest;
     finalSpecifications.allowCodShipping = allowCodShipping;
 
+    // Tự động gán địa chỉ chi tiết từ Shop / Tài khoản (thôn/xã/huyện/tỉnh)
+    const shopCity = [user?.address, user?.ward, user?.district, user?.city]
+      .filter((s) => Boolean(s && s.trim()))
+      .join(", ") || user?.city || "Chưa cập nhật địa chỉ shop";
+
     try {
       const response = await listingApi.createListing<{ id: string }>({
         categoryId: Number(selectedCategoryId),
@@ -348,15 +396,9 @@ export default function CreateListingPage() {
         quantity: Math.max(1, Number(quantity) || 1),
         itemCondition,
         listingType,
-        city: transactionCity,
-        latitude:
-          typeof user?.latitude === "number"
-            ? user.latitude
-            : coordinates.latitude,
-        longitude:
-          typeof user?.longitude === "number"
-            ? user.longitude
-            : coordinates.longitude,
+        city: shopCity,
+        latitude: user?.latitude,
+        longitude: user?.longitude,
         specifications: finalSpecifications,
         images: images.map((image, index) => ({
           url: image.url,
@@ -389,24 +431,14 @@ export default function CreateListingPage() {
       )}
 
       <form onSubmit={handleSubmit} className="mt-3 space-y-5 pb-24">
+        {/* Thông tin cơ bản */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <h2 className="text-base font-semibold text-slate-900">
-            Thông tin cơ bản
+            Thông tin sản phẩm
           </h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <label className={labelClass}>
-              Nhu cầu
-              <select
-                value={listingType}
-                onChange={(event) => setListingType(event.target.value)}
-                className={inputClass}
-              >
-                {user?.role !== "USER" && <option value="SELL">Cần bán</option>}
-                <option value="BUY">Cần mua</option>
-              </select>
-            </label>
-            <label className={labelClass}>
-              Danh mục <span className="text-rose-500">*</span>
+              Danh mục linh kiện <span className="text-rose-500">*</span>
               {fetchingCategories ? (
                 <span className="mt-1.5 flex h-11 items-center gap-2 text-sm text-slate-500">
                   <Loader2 className="h-4 w-4 animate-spin" /> Đang tải danh
@@ -419,7 +451,7 @@ export default function CreateListingPage() {
                   onChange={(event) => handleCategoryChange(event.target.value)}
                   className={inputClass}
                 >
-                  <option value="">Chọn danh mục</option>
+                  <option value="">Chọn danh mục sản phẩm</option>
                   {availableCategories.map((category) => (
                     <option key={category.id} value={category.id}>
                       {category.name}
@@ -444,7 +476,7 @@ export default function CreateListingPage() {
               </select>
             </label>
             <label className={labelClass}>
-              Giá mong muốn <span className="text-rose-500">*</span>
+              Giá bán (VNĐ) <span className="text-rose-500">*</span>
               <input
                 required
                 type="number"
@@ -456,7 +488,7 @@ export default function CreateListingPage() {
               />
             </label>
             <label className={labelClass}>
-              Số lượng
+              Số lượng sẵn có
               <input
                 required
                 type="number"
@@ -467,51 +499,10 @@ export default function CreateListingPage() {
                 className={inputClass}
               />
             </label>
-            <label className={`${labelClass} sm:col-span-2`}>
-              Khu vực giao dịch
-              <select
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-                className={inputClass}
-              >
-                <option value="">
-                  {fetchingProvinces
-                    ? "Đang tải tỉnh / thành phố..."
-                    : "Chọn tỉnh / thành phố"}
-                </option>
-                {provinces.map((province) => (
-                  <option key={province.code} value={province.name}>
-                    {province.name}
-                  </option>
-                ))}
-                <option value="OTHER">Tỉnh thành khác</option>
-              </select>
-            </label>
-            {city === "OTHER" && (
-              <label className={`${labelClass} sm:col-span-2`}>
-                Tỉnh / thành phố khác <span className="text-rose-500">*</span>
-                <input
-                  required
-                  value={customCity}
-                  onChange={(event) => setCustomCity(event.target.value)}
-                  placeholder="Nhập tỉnh / thành phố"
-                  className={inputClass}
-                />
-              </label>
-            )}
           </div>
-
-          {user?.role === "USER" && (
-            <p className="mt-4 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-              Tài khoản thường có thể đăng tin cần mua. Để đăng bán, bạn có thể{" "}
-              <Link href="/seller/register" className="font-semibold underline">
-                đăng ký bán hàng
-              </Link>
-              .
-            </p>
-          )}
         </section>
 
+        {/* Nội dung tin đăng */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <h2 className="text-base font-semibold text-slate-900">
             Nội dung tin đăng
@@ -527,7 +518,7 @@ export default function CreateListingPage() {
                   onClick={generateMagicTitle}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 hover:text-cyan-800"
                 >
-                  <Sparkles className="h-3.5 w-3.5" /> Gợi ý tiêu đề SEO
+                  <Sparkles className="h-3.5 w-3.5" /> Gợi ý tiêu đề chuẩn
                 </button>
               </span>
               <input
@@ -537,42 +528,40 @@ export default function CreateListingPage() {
                 maxLength={255}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="Ví dụ: Cần bán RTX 3060 12GB còn bảo hành"
+                placeholder="Ví dụ: [CẦN BÁN] VGA RTX 3060 12GB - Mới 99% còn bảo hành 12 tháng"
                 className={inputClass}
               />
             </div>
             <div className={labelClass}>
               <span className="flex items-center justify-between gap-3">
                 <label htmlFor="listing-description">
-                  Mô tả <span className="text-rose-500">*</span>
+                  Mô tả sản phẩm <span className="text-rose-500">*</span>
                 </label>
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={generateDescriptionTemplate}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 hover:text-cyan-800"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" /> Tạo khung mô tả
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={generateDescriptionTemplate}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 hover:text-cyan-800"
+                >
+                  <Sparkles className="h-3.5 w-3.5" /> Tạo mẫu mô tả nhanh
+                </button>
               </span>
               <textarea
                 id="listing-description"
                 required
                 minLength={10}
-                rows={6}
+                rows={5}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Tình trạng sử dụng, phụ kiện đi kèm, cách giao dịch..."
+                placeholder="Mô tả chi tiết tình trạng sản phẩm, phụ kiện kèm theo..."
                 className="mt-1.5 w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none transition focus:border-cyan-400 focus:bg-white"
               />
             </div>
           </div>
 
-          {selectedCategory ? (
+          {selectedCategory && specFields.length > 0 && (
             <div className="mt-6 border-t border-slate-100 pt-5">
               <h3 className="text-sm font-semibold text-slate-800">
-                Thông số sản phẩm
+                Thông số kĩ thuật ({selectedCategory.name})
               </h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {specFields.map((field) => {
@@ -638,91 +627,189 @@ export default function CreateListingPage() {
                 })}
               </div>
             </div>
-          ) : null}
+          )}
 
           {selectedCategory && (
             <div className="mt-6 border-t border-slate-100 pt-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-800">
-                    Thông số tùy chọn
+                    Thông số bổ sung
                   </h3>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Thêm các thông tin riêng của sản phẩm để người mua dễ so
-                    sánh.
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Thêm các thông số kỹ thuật tùy chỉnh khác (nếu cần).
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={addSpecRow}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-700 hover:bg-cyan-100"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-semibold text-cyan-700 hover:bg-cyan-100"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Thêm thông số
+                  <Plus className="h-3.5 w-3.5" /> Thêm dòng
                 </button>
               </div>
-              <div className="mt-4 space-y-2">
-                {specRows.length === 0 ? (
-                  <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
-                    Chưa có thông số tùy chọn.
-                  </p>
-                ) : (
-                  specRows.map((row, index) => (
-                    <div key={`${index}-${row.key}`} className="flex gap-2">
-                      <input
-                        value={row.key}
-                        onChange={(event) =>
-                          updateSpecRow(index, "key", event.target.value)
-                        }
-                        placeholder="Tên thông số"
-                        className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-cyan-400"
-                      />
-                      <input
-                        value={row.value}
-                        onChange={(event) =>
-                          updateSpecRow(index, "value", event.target.value)
-                        }
-                        placeholder="Giá trị"
-                        className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-cyan-400"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeSpecRow(index)}
-                        aria-label="Xóa thông số"
-                        className="rounded-lg border border-rose-200 px-2.5 text-rose-600 hover:bg-rose-50"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))
-                )}
+              <div className="mt-3 space-y-2">
+                {specRows.map((row, index) => (
+                  <div key={`${index}-${row.key}`} className="flex gap-2">
+                    <input
+                      value={row.key}
+                      onChange={(event) =>
+                        updateSpecRow(index, "key", event.target.value)
+                      }
+                      placeholder="Tên thông số (VD: LED RGB)"
+                      className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-cyan-400"
+                    />
+                    <input
+                      value={row.value}
+                      onChange={(event) =>
+                        updateSpecRow(index, "value", event.target.value)
+                      }
+                      placeholder="Giá trị (VD: Có)"
+                      className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-cyan-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeSpecRow(index)}
+                      aria-label="Xóa thông số"
+                      className="rounded-lg border border-rose-200 px-2.5 text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
           )}
         </section>
 
+        {/* Bảo hành & Giao dịch */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-slate-900">Hình ảnh</h2>
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-cyan-600" />
+            <h2 className="text-base font-semibold text-slate-900">
+              Bảo hành & Giao dịch
+            </h2>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className={labelClass}>
+              <label htmlFor="warranty-select">Thông tin bảo hành</label>
+              <select
+                id="warranty-select"
+                value={warrantyOption}
+                onChange={(event) => setWarrantyOption(event.target.value)}
+                className={inputClass}
+              >
+                {WARRANTY_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt === "OTHER" ? "Khác (Nhập tùy chỉnh)" : opt}
+                  </option>
+                ))}
+              </select>
+              {warrantyOption === "OTHER" && (
+                <input
+                  type="text"
+                  required
+                  value={customWarrantyText}
+                  onChange={(event) => setCustomWarrantyText(event.target.value)}
+                  placeholder="Nhập thông tin bảo hành (VD: Còn BH 33 tháng)"
+                  className="mt-2 h-10 w-full rounded-lg border border-cyan-300 bg-white px-3 text-sm outline-none focus:border-cyan-500"
+                />
+              )}
+            </div>
+
+            <div className={labelClass}>
+              <label htmlFor="test-policy-select">Chính sách bao test</label>
+              <select
+                id="test-policy-select"
+                value={testPolicyOption}
+                onChange={(event) => setTestPolicyOption(event.target.value)}
+                className={inputClass}
+              >
+                {TEST_POLICY_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt === "OTHER" ? "Khác (Nhập tùy chỉnh)" : opt}
+                  </option>
+                ))}
+              </select>
+              {testPolicyOption === "OTHER" && (
+                <input
+                  type="text"
+                  required
+                  value={customTestDaysText}
+                  onChange={(event) => setCustomTestDaysText(event.target.value)}
+                  placeholder="Nhập thời gian bao test (VD: Bao test 45 ngày)"
+                  className="mt-2 h-10 w-full rounded-lg border border-cyan-300 bg-white px-3 text-sm outline-none focus:border-cyan-500"
+                />
+              )}
+            </div>
+
+            <label className={labelClass}>
+              Hãng / Nhà phân phối (Tùy chọn)
+              <input
+                value={distributor}
+                onChange={(event) => setDistributor(event.target.value)}
+                placeholder="VD: Mai Hoàng, Viễn Sơn, SPC..."
+                className={inputClass}
+              />
+            </label>
+
+            <label className={labelClass}>
+              Số điện thoại / Zalo liên hệ
+              <input
+                type="tel"
+                value={contactPhone}
+                onChange={(event) => setContactPhone(event.target.value)}
+                placeholder="Nhập số điện thoại liên hệ"
+                className={inputClass}
+              />
+            </label>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:gap-6 border-t border-slate-100 pt-4">
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowInPersonTest}
+                onChange={(event) => setAllowInPersonTest(event.target.checked)}
+                className="h-4 w-4 accent-cyan-600 rounded"
+              />
+              Cho kiểm tra / cắm test trực tiếp
+            </label>
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowCodShipping}
+                onChange={(event) => setAllowCodShipping(event.target.checked)}
+                className="h-4 w-4 accent-cyan-600 rounded"
+              />
+              Hỗ trợ giao hàng COD
+            </label>
+          </div>
+        </section>
+
+        {/* Hình ảnh */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900">Hình ảnh sản phẩm</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Tối đa 6 ảnh. Ảnh đầu tiên sẽ là ảnh đại diện.
+            Tối đa 6 ảnh. Ảnh đầu tiên sẽ làm ảnh đại diện cho tin đăng.
           </p>
           <div className="mt-4">
             <ImageUpload images={images} onChange={setImages} maxFiles={6} />
           </div>
         </section>
 
+        {/* Video & Tài liệu PDF */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <div className="flex items-center gap-2">
             <Video className="h-5 w-5 text-cyan-600" />
             <h2 className="text-base font-semibold text-slate-900">
-              Video và tài liệu
+              Video & Tài liệu đính kèm (Tùy chọn)
             </h2>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Đính kèm video giới thiệu hoặc link datasheet để tăng độ tin cậy.
-          </p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+
+          <div className="mt-4 space-y-4">
             <label className={labelClass}>
-              Link video (YouTube / MP4)
+              Link Video giới thiệu (YouTube / MP4)
               <input
                 type="url"
                 value={videoUrl}
@@ -731,152 +818,108 @@ export default function CreateListingPage() {
                 className={inputClass}
               />
             </label>
-            <label className={labelClass}>
-              <span className="inline-flex items-center gap-1.5">
-                <FileText className="h-4 w-4 text-slate-400" /> Link datasheet /
-                PDF
-              </span>
-              <input
-                type="url"
-                value={pdfUrl}
-                onChange={(event) => setPdfUrl(event.target.value)}
-                placeholder="https://.../datasheet.pdf"
-                className={inputClass}
-              />
-            </label>
+
+            <div className="border-t border-slate-100 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                    <FileText className="h-4 w-4 text-cyan-600" /> Tài liệu & Datasheet PDF
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Tải lên một hoặc nhiều file PDF (Datasheet, sách HDSD, phiếu bảo hành...)
+                  </p>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-3.5 py-2 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-100">
+                  {uploadingPdf ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Đang tải file PDF...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="h-3.5 w-3.5" /> Tải file PDF từ máy
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    multiple
+                    accept=".pdf,application/pdf"
+                    disabled={uploadingPdf}
+                    onChange={handlePdfFileUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {/* Dán link tay tùy chọn */}
+              <div className="mt-3 flex gap-2">
+                <input
+                  type="url"
+                  value={manualPdfUrl}
+                  onChange={(event) => setManualPdfUrl(event.target.value)}
+                  placeholder="Hoặc dán đường dẫn link PDF (https://.../datasheet.pdf)"
+                  className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-cyan-400"
+                />
+                <button
+                  type="button"
+                  onClick={addManualPdfUrl}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Thêm link
+                </button>
+              </div>
+
+              {/* Danh sách các file PDF đã tải/đính kèm */}
+              {pdfFiles.length > 0 && (
+                <ul className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  {pdfFiles.map((doc, index) => (
+                    <li
+                      key={`${doc.url}-${index}`}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-2.5 text-xs font-medium text-slate-700 shadow-sm"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="h-4 w-4 shrink-0 text-rose-600" />
+                        <span className="truncate font-semibold text-slate-800">{doc.name}</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <a
+                          href={doc.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-cyan-700 font-semibold hover:underline shrink-0"
+                        >
+                          Mở file PDF
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => removePdfFile(index)}
+                          className="rounded p-1 text-rose-600 hover:bg-rose-50"
+                          aria-label="Xóa file PDF"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </section>
 
-        <details className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-          <summary className="cursor-pointer text-base font-semibold text-slate-900">
-            Liên hệ và giao dịch (không bắt buộc)
-          </summary>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className={labelClass}>
-              Số điện thoại / Zalo
-              <input
-                type="tel"
-                value={contactPhone}
-                onChange={(event) => setContactPhone(event.target.value)}
-                className={inputClass}
-              />
-            </label>
-            <label className={labelClass}>
-              Hãng / Nhà phân phối
-              <input
-                value={distributor}
-                onChange={(event) => setDistributor(event.target.value)}
-                placeholder="Mai Hoàng, Viễn Sơn, SPC..."
-                className={inputClass}
-              />
-            </label>
-            <div className={`${labelClass} sm:col-span-2`}>
-              <label htmlFor="warranty-text">Thông tin bảo hành</label>
-              <input
-                id="warranty-text"
-                value={warrantyText}
-                onChange={(event) => setWarrantyText(event.target.value)}
-                placeholder="Ví dụ: Còn 6 tháng"
-                className={inputClass}
-              />
-              <div className="mt-2 flex flex-wrap gap-2">
-                {WARRANTY_SUGGESTIONS.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    onClick={() => setWarrantyText(suggestion)}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${warrantyText === suggestion ? "border-cyan-600 bg-cyan-600 text-white" : "border-slate-200 bg-slate-50 text-slate-600 hover:border-cyan-300 hover:text-cyan-700"}`}
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <label className={labelClass}>
-              Thời hạn bảo hành chuẩn
-              <select
-                value={warrantyMonths}
-                onChange={(event) => setWarrantyMonths(event.target.value)}
-                className={inputClass}
-              >
-                <option value="36">36 tháng</option>
-                <option value="24">24 tháng</option>
-                <option value="12">12 tháng</option>
-                <option value="6">6 tháng</option>
-                <option value="0">Không bảo hành</option>
-              </select>
-            </label>
-            <div className={`${labelClass} sm:col-span-2`}>
-              <label htmlFor="test-policy">Chính sách bao test</label>
-              <input
-                id="test-policy"
-                value={testDaysText}
-                onChange={(event) => setTestDaysText(event.target.value)}
-                placeholder="Ví dụ: Bao test 7 ngày"
-                className={inputClass}
-              />
-              <div className="mt-2 flex flex-wrap gap-2">
-                {TEST_POLICY_SUGGESTIONS.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    onClick={() => setTestDaysText(suggestion)}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${testDaysText === suggestion ? "border-cyan-600 bg-cyan-600 text-white" : "border-slate-200 bg-slate-50 text-slate-600 hover:border-cyan-300 hover:text-cyan-700"}`}
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <label className={labelClass}>
-              Số ngày bao test chuẩn
-              <select
-                value={testDays}
-                onChange={(event) => setTestDays(event.target.value)}
-                className={inputClass}
-              >
-                <option value="30">30 ngày</option>
-                <option value="15">15 ngày</option>
-                <option value="7">7 ngày</option>
-                <option value="0">Không bao test</option>
-              </select>
-            </label>
-          </div>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:gap-6">
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={allowInPersonTest}
-                onChange={(event) => setAllowInPersonTest(event.target.checked)}
-                className="h-4 w-4 accent-cyan-600"
-              />{" "}
-              Cho kiểm tra trực tiếp
-            </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={allowCodShipping}
-                onChange={(event) => setAllowCodShipping(event.target.checked)}
-                className="h-4 w-4 accent-cyan-600"
-              />{" "}
-              Hỗ trợ giao hàng COD
-            </label>
-          </div>
-        </details>
-
+        {/* Nút đăng tin */}
         <div className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2">
           <button
             type="submit"
             disabled={loading || fetchingCategories}
-            className="inline-flex min-w-48 items-center justify-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-cyan-600/20 transition hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-w-48 items-center justify-center gap-1.5 rounded-xl bg-cyan-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-600/25 transition hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Đang đăng...
+                <Loader2 className="h-4 w-4 animate-spin" /> Đang đăng tin...
               </>
             ) : (
               <>
-                <CheckCircle2 className="h-4 w-4" /> Đăng tin
+                <CheckCircle2 className="h-4 w-4" /> Đăng tin ngay
               </>
             )}
           </button>

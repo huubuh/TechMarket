@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   BarChart3,
@@ -56,6 +56,10 @@ interface ListingDetail {
     avatarUrl?: string;
     phone?: string;
     city?: string;
+    district?: string;
+    ward?: string;
+    address?: string;
+    fullAddress?: string;
     isVerified: boolean;
     joinedAt: string;
   };
@@ -101,6 +105,17 @@ function formatSpecValue(value: unknown) {
   return String(value);
 }
 
+function formatDisplayLocation(cityRaw?: string, seller?: { fullAddress?: string; city?: string }) {
+  const full = seller?.fullAddress || cityRaw || seller?.city;
+  if (!full || full === 'Toàn quốc') return 'Địa chỉ shop';
+  const parts = full.split(',').map((p) => p.trim()).filter(Boolean);
+  const uniqueParts = parts.filter((part, idx) => idx === 0 || part.toLowerCase() !== parts[idx - 1].toLowerCase());
+  if (uniqueParts.length > 2) {
+    return uniqueParts.slice(-2).join(', ');
+  }
+  return uniqueParts.join(', ');
+}
+
 function getYoutubeEmbedUrl(url: string) {
   try {
     const parsed = new URL(url);
@@ -138,6 +153,7 @@ export default function ListingDetailPage() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const fetchedRef = useRef<string | null>(null);
 
   const fetchDetail = useCallback(async () => {
     setLoading(true);
@@ -156,8 +172,10 @@ export default function ListingDetailPage() {
   }, [id]);
 
   useEffect(() => {
+    if (fetchedRef.current === id) return;
+    fetchedRef.current = id;
     void fetchDetail();
-  }, [fetchDetail]);
+  }, [id, fetchDetail]);
 
   const specEntries = useMemo(() => {
     if (!listing?.specifications) return [];
@@ -314,7 +332,9 @@ export default function ListingDetailPage() {
   const contactPhone = String(listing.specifications?.contactPhone || listing.seller.phone || '');
   const condition = CONDITION_LABELS[listing.itemCondition] ?? listing.itemCondition;
   const videoUrl = typeof listing.specifications?.videoUrl === 'string' ? listing.specifications.videoUrl : '';
-  const pdfUrl = typeof listing.specifications?.pdfUrl === 'string' ? listing.specifications.pdfUrl : '';
+  const pdfFiles: Array<{ name: string; url: string }> = Array.isArray(listing.specifications?.pdfFiles) && listing.specifications.pdfFiles.length > 0
+    ? (listing.specifications.pdfFiles as Array<{ name: string; url: string }>)
+    : (typeof listing.specifications?.pdfUrl === 'string' && listing.specifications.pdfUrl.trim() ? [{ name: 'Datasheet / Tài liệu PDF', url: listing.specifications.pdfUrl.trim() }] : []);
   const warrantyInfo = String(listing.specifications?.warrantyText || listing.specifications?.warrantyMonths || '');
   const testInfo = String(listing.specifications?.testDaysText || listing.specifications?.testDays || '');
   const customSpecs = listing.specifications?.customSpecs && typeof listing.specifications.customSpecs === 'object'
@@ -383,7 +403,7 @@ export default function ListingDetailPage() {
 
             <dl className="mt-5 space-y-3 border-t border-slate-100 pt-4 text-sm">
               <div className="flex justify-between gap-4"><dt className="text-slate-500">Tình trạng</dt><dd className="font-medium text-slate-800">{condition}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="text-slate-500">Khu vực</dt><dd className="flex items-center gap-1 text-right font-medium text-slate-800"><MapPin className="h-4 w-4 text-slate-400" />{listing.city || 'Toàn quốc'}</dd></div>
+              <div className="flex justify-between gap-3 items-start"><dt className="text-slate-500 shrink-0">Khu vực</dt><dd className="flex items-start justify-end gap-1 text-right text-xs sm:text-sm font-medium text-slate-800"><MapPin className="h-4 w-4 shrink-0 text-slate-400 mt-0.5" /><span className="leading-tight text-right break-words max-w-[210px]" title={listing.seller.fullAddress || listing.city}>{formatDisplayLocation(listing.city, listing.seller)}</span></dd></div>
               <div className="flex justify-between gap-4"><dt className="text-slate-500">Đăng ngày</dt><dd className="font-medium text-slate-800">{new Date(listing.createdAt).toLocaleDateString('vi-VN')}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-slate-500">Lượt xem</dt><dd className="font-medium text-slate-800">{listing.viewCount || 0}</dd></div>
               {listing.quantity !== undefined && <div className="flex justify-between gap-4"><dt className="text-slate-500">Số lượng</dt><dd className="flex items-center gap-1 font-medium text-slate-800"><PackageCheck className="h-4 w-4 text-emerald-600" />{listing.quantity}</dd></div>}
@@ -422,8 +442,9 @@ export default function ListingDetailPage() {
                   {listing.seller.fullName}
                   {listing.seller.isVerified && <ShieldCheck aria-label="Đã xác thực" className="h-4 w-4 shrink-0 text-emerald-600" />}
                 </p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                  {listing.seller.joinedAt ? `Tham gia ${new Date(listing.seller.joinedAt).toLocaleDateString('vi-VN')}` : listing.seller.city || 'Thành viên TechMarket'}
+                <p className="mt-0.5 text-xs text-slate-500 flex items-center gap-1 truncate" title={listing.seller.fullAddress || listing.seller.city}>
+                  <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
+                  <span className="truncate">{listing.seller.fullAddress || listing.seller.city || 'Thành viên TechMarket'}</span>
                 </p>
               </div>
             </div>
@@ -455,7 +476,7 @@ export default function ListingDetailPage() {
         </section>
       </div>
 
-      {(videoUrl || pdfUrl || customSpecs.length > 0) && (
+      {(videoUrl || pdfFiles.length > 0 || customSpecs.length > 0) && (
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           {videoUrl && (
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -469,10 +490,20 @@ export default function ListingDetailPage() {
               </div>
             </section>
           )}
-          {pdfUrl && (
+          {pdfFiles.length > 0 && (
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900"><FileText className="h-5 w-5 text-cyan-600" /> Tài liệu sản phẩm</h2>
-              <a href={pdfUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-semibold text-cyan-700 hover:bg-cyan-100"><FileText className="h-4 w-4" /> Mở datasheet / PDF <ExternalLink className="h-4 w-4" /></a>
+              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900"><FileText className="h-5 w-5 text-cyan-600" /> Tài liệu sản phẩm ({pdfFiles.length})</h2>
+              <div className="mt-4 space-y-2">
+                {pdfFiles.map((doc, idx) => (
+                  <a key={`${doc.url}-${idx}`} href={doc.url} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 rounded-xl border border-cyan-200 bg-cyan-50/60 p-3 text-sm font-semibold text-cyan-800 transition hover:bg-cyan-100">
+                    <span className="flex items-center gap-2 truncate">
+                      <FileText className="h-4 w-4 shrink-0 text-rose-600" />
+                      <span className="truncate">{doc.name || `Tài liệu PDF ${idx + 1}`}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs shrink-0 font-medium text-cyan-700">Xem / Tải về <ExternalLink className="h-3.5 w-3.5" /></span>
+                  </a>
+                ))}
+              </div>
             </section>
           )}
           {customSpecs.length > 0 && (
