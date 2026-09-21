@@ -14,9 +14,11 @@ target/
 logs/
 *.log
 
-# Environment
+# Environment & Secrets
 .env
 .env.local
+firebase-service-account.json
+src/main/resources/firebase-service-account.json
 
 # OS
 .DS_Store

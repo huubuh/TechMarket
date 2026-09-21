@@ -14,6 +14,8 @@ import com.pcmarket.order.entity.OrderStatus;
 import com.pcmarket.order.repository.OrderRepository;
 import com.pcmarket.user.entity.User;
 import com.pcmarket.user.repository.UserRepository;
+import com.pcmarket.notification.entity.NotificationType;
+import com.pcmarket.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -35,6 +37,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     @Transactional
     public OrderResponse createOrder(UUID buyerId, CreateOrderRequest request) {
@@ -93,6 +96,19 @@ public class OrderService {
                 listing.setStatus(ListingStatus.SOLD);
             }
             listingRepository.save(listing);
+        }
+
+        // Notify seller about the new order
+        try {
+            notificationService.createNotification(
+                    listing.getSeller(),
+                    "Đơn hàng mới #" + orderCode,
+                    buyer.getFullName() + " vừa đặt mua " + listing.getTitle() + " (x" + requestedQty + ")",
+                    NotificationType.ORDER_CREATED,
+                    "/seller/dashboard"
+            );
+        } catch (Exception e) {
+            log.warn("Failed to send order creation notification: {}", e.getMessage());
         }
 
         log.info("Order created successfully: orderCode={}, buyerId={}, listingId={}", orderCode, buyerId, listing.getId());
@@ -163,6 +179,37 @@ public class OrderService {
         order.setStatus(targetStatus);
         Order saved = orderRepository.save(order);
         log.info("Order status updated: orderCode={}, newStatus={}, updatedBy={}", order.getOrderCode(), targetStatus, userId);
+
+        // Notify party about status update
+        try {
+            User notifyTarget = isSeller ? order.getBuyer() : order.getSeller();
+            String title = "Cập nhật đơn hàng #" + order.getOrderCode();
+            String message;
+            String targetUrl;
+
+            if (targetStatus == OrderStatus.CONFIRMED) {
+                message = "Người bán " + order.getSeller().getFullName() + " đã xác nhận đơn hàng của bạn.";
+                targetUrl = "/profile?tab=orders";
+            } else if (targetStatus == OrderStatus.SHIPPING) {
+                message = "Đơn hàng của bạn đã được bàn giao cho đơn vị vận chuyển.";
+                targetUrl = "/profile?tab=orders";
+            } else if (targetStatus == OrderStatus.COMPLETED) {
+                message = isBuyer
+                        ? "Người mua đã xác nhận nhận hàng thành công."
+                        : "Đơn hàng của bạn đã hoàn tất thành công.";
+                targetUrl = isBuyer ? "/seller/dashboard" : "/profile?tab=orders";
+            } else if (targetStatus == OrderStatus.CANCELLED) {
+                message = (isBuyer ? "Người mua" : "Người bán") + " đã hủy đơn hàng #" + order.getOrderCode();
+                targetUrl = isBuyer ? "/seller/dashboard" : "/profile?tab=orders";
+            } else {
+                message = "Trạng thái đơn hàng đổi sang " + targetStatus;
+                targetUrl = "/profile?tab=orders";
+            }
+
+            notificationService.createNotification(notifyTarget, title, message, NotificationType.ORDER_STATUS_CHANGED, targetUrl);
+        } catch (Exception e) {
+            log.warn("Failed to send order status notification: {}", e.getMessage());
+        }
 
         return OrderResponse.fromEntity(saved);
     }

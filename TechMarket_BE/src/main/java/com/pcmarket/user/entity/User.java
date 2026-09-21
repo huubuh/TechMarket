@@ -102,6 +102,9 @@ public class User {
     @Column(name = "last_seen_at")
     private LocalDateTime lastSeenAt;
 
+    @Column(name = "fcm_token", length = 500)
+    private String fcmToken;
+
     public enum Role {
         USER, SELLER, ADMIN
     }
