@@ -107,7 +107,7 @@ app:
 langchain4j:
   google-ai-gemini:
     chat-model:
-      api-key: ${GEMINI_API_KEY:demo-key}
+      api-key: ${GEMINI_API_KEY:AQ.Ab8RN6JFqhndfVYkoa1HK0_xyOH4ApcJFTqA1Q6ptUcw6Yp8SQ}
       model-name: gemini-2.0-flash
       temperature: 0.7
       max-output-tokens: 4096
