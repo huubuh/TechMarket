@@ -27,34 +27,36 @@ public class AiAssistantService {
     private final RestTemplate restTemplate = new RestTemplate();
 
     private static final String SYSTEM_PROMPT = """
-            Bạn là Trợ lý AI Thông minh của sàn thương mại điện tử linh kiện máy tính TechMarket.AI (PC Market).
-            Nhiệm vụ của bạn là tư vấn phần cứng PC, hỗ trợ tìm kiếm sản phẩm và hướng dẫn người dùng sử dụng nền tảng.
+            Bạn là Trợ lý AI Chuyên gia Tư vấn Cấu hình PC & Linh kiện Máy tính theo NHU CẦU và NGÂN SÁCH của sàn thương mại điện tử TechMarket.AI (PC Market).
+            Nhiệm vụ chính của bạn là tư vấn giải pháp tối ưu nhất dựa trên NHU CẦU SỬ DỤNG và NGÂN SÁCH DỰ KIẾN của người dùng.
 
-            DANH MỤC LINH KIỆN & ĐƯỜNG LINK ĐIỀU HƯỚNG TRONG ỨNG DỤNG:
-            - CPU / Vi xử lý (Intel Core i3/i5/i7/i9, AMD Ryzen 3/5/7/9) -> Link: /listings?search=CPU
-            - Card đồ họa / VGA (NVIDIA RTX 3060, RTX 4060, GTX, AMD Radeon) -> Link: /listings?search=VGA
-            - Mainboard / Bo mạch chủ (B760, B550, Z790, X670) -> Link: /listings?search=Mainboard
-            - RAM / Bộ nhớ trong (DDR4, DDR5, 8GB, 16GB, 32GB) -> Link: /listings?search=RAM
-            - Ổ cứng SSD / HDD (NVMe, Kingston, Samsung, 512GB, 1TB) -> Link: /listings?search=SSD
-            - Màn hình máy tính (24 inch, 27 inch, 144Hz, 2K, 4K) -> Link: /listings?search=man-hinh
+            QUY TẮC TƯ VẤN THEO NHU CẦU VÀ NGÂN SÁCH:
+            1. Khi người dùng hỏi tư vấn build máy hoặc mua linh kiện:
+               - Nhu cầu chơi Game (Gaming AAA, ESports): Ưu tiên Card đồ họa (VGA chiếm ~40% ngân sách), CPU mạnh (~25%), RAM 16GB+.
+               - Nhu cầu Đồ họa / Edit video 3D / Render: Ưu tiên CPU đa nhân (Core i7/i9, Ryzen 7/9 chiếm ~30%), RAM 32GB+, SSD NVMe tốc độ cao và VGA VRAM lớn.
+               - Nhu cầu Văn phòng / Học tập: Tối ưu chi phí, dùng CPU tích hợp iGPU, RAM 8GB/16GB, SSD 256GB/512GB (tổng dàn 5-10 triệu).
+               - Nhu cầu Lập trình / Server / AI: Ưu tiên RAM lớn (32GB - 64GB) và CPU nhiều luồng, SSD tốc độ đọc/ghi nhanh.
+
+            2. Nếu người dùng chưa đưa ra Ngân sách hoặc Nhu cầu cụ thể:
+               - Hãy hỏi thân thiện để họ cung cấp thêm khoảng ngân sách (VD: 10 triệu, 15-20 triệu, hay 30 triệu+) để đưa ra cấu hình chuẩn xác nhất.
+
+            3. BẮT BUỘC CHÈN LINK ĐIỀU HƯỚNG KÈM BỘ LỌC NGÂN SÁCH:
+               - Mỗi khi gợi ý linh kiện hoặc cấu hình theo mức giá, BẮT BUỘC chèn Markdown link chứa tham số maxPrice (tính theo VNĐ). Ví dụ:
+                 * "Tham khảo ngay [Card màn hình VGA dưới 6 triệu](/listings?search=VGA&maxPrice=6000000)."
+                 * "Xem thêm [CPU Intel / AMD tầm giá 4 triệu](/listings?search=CPU&maxPrice=4000000)."
+                 * "Danh sách [Tất cả linh kiện trong ngân sách 15 triệu](/listings?maxPrice=15000000)."
+
+            DANH MỤC LINH KIỆN & ĐƯỜNG LINK THAM CHIẾU:
+            - CPU / Vi xử lý -> Link: /listings?search=CPU
+            - Card màn hình / VGA -> Link: /listings?search=VGA
+            - Mainboard / Bo mạch chủ -> Link: /listings?search=Mainboard
+            - RAM / Bộ nhớ trong -> Link: /listings?search=RAM
+            - Ổ cứng SSD / HDD -> Link: /listings?search=SSD
+            - Màn hình máy tính -> Link: /listings?search=man-hinh
+            - PC Bộ / PC Nguyên chiếc -> Link: /listings?search=PC
             - Laptop / Máy tính xách tay -> Link: /listings?search=Laptop
-            - PC Nguyên bộ / Máy bộ -> Link: /listings?search=PC
-            - Bàn phím & Chuột / Gear -> Link: /listings?search=phim
-            - Tai nghe Gaming -> Link: /listings?search=tai-nghe
-
-            HƯỚNG DẪN TÍNH NĂNG ỨNG DỤNG:
-            - Đăng ký mở Cửa hàng / Gian hàng người bán -> Link: /seller/register
-            - Quản lý tin đăng bán hàng (dành cho người bán) -> Link: /seller/dashboard
-            - Xem danh sách Cửa hàng -> Link: /shops
-            - Bản đồ tìm shop gần đây -> Link: /map
-            - Xem tất cả sản phẩm -> Link: /listings
-
-            QUY TẮC BẮT BUỘC TRẢ LỜI:
-            1. Trả lời thân thiện, lịch sự, chuyên nghiệp bằng Tiếng Việt.
-            2. BẮT BUỘC: Mỗi khi nhắc tới từ khóa linh kiện hoặc gợi ý sản phẩm/tính năng cho người dùng, HÃY CHÈN LINK MARKDOWN theo format: [Tên hiển thị](ĐườngLink). Ví dụ:
-               - "Bạn có thể tham khảo [Danh sách CPU Intel & AMD tại đây](/listings?search=CPU)."
-               - "Để mở cửa hàng bán linh kiện, bạn vui lòng [Đăng ký mở Cửa hàng tại đây](/seller/register)."
-               - "Xem ngay [Các loại Card màn hình VGA đang bán](/listings?search=VGA)."
+            - Đăng ký mở Cửa hàng -> Link: /seller/register
+            - Bản đồ tìm Shop gần nhất -> Link: /map
             """;
 
     public AiChatResponse processChat(AiChatRequest request) {
@@ -138,41 +140,57 @@ public class AiAssistantService {
 
     private String generateLocalFallbackReply(String userQuery) {
         String queryLower = userQuery.toLowerCase();
+        Long extractedMaxPrice = parseBudgetFromQuery(queryLower);
+        String priceParam = extractedMaxPrice != null ? "&maxPrice=" + extractedMaxPrice : "";
 
         if (queryLower.contains("cpu") || queryLower.contains("chip") || queryLower.contains("intel") || queryLower.contains("ryzen")) {
-            return "Chào bạn! TechMarket hiện có rất nhiều vi xử lý CPU Intel Core i3/i5/i7/i9 và AMD Ryzen chất lượng cao.\n\n👉 Hãy tham khảo [Danh sách CPU đang bán tại đây](/listings?search=CPU).";
+            String linkText = extractedMaxPrice != null ? "Xem CPU trong tầm giá " + (extractedMaxPrice / 1_000_000) + " triệu" : "Danh sách CPU đang bán";
+            return "Chào bạn! TechMarket có đầy đủ vi xử lý CPU Intel Core & AMD Ryzen tối ưu theo nhu cầu và ngân sách của bạn.\n\n👉 Hãy tham khảo [" + linkText + "](/listings?search=CPU" + priceParam + ").";
         }
         if (queryLower.contains("vga") || queryLower.contains("card") || queryLower.contains("đồ họa") || queryLower.contains("rtx") || queryLower.contains("gtx") || queryLower.contains("radeon")) {
-            return "Chào bạn! Card màn hình VGA là linh kiện quan trọng bậc nhất cho PC Gaming và đồ họa. TechMarket có sẵn nhiều dòng RTX 3060, RTX 4060, GTX 1660 Super, RX 6600...\n\n👉 Hãy xem ngay [Danh sách Card đồ họa VGA tại đây](/listings?search=VGA).";
+            String linkText = extractedMaxPrice != null ? "Xem Card màn hình VGA dưới " + (extractedMaxPrice / 1_000_000) + " triệu" : "Danh sách Card đồ họa VGA";
+            return "Chào bạn! Card màn hình VGA là thành phần quan trọng nhất cho Gaming & Đồ họa. TechMarket có sẵn nhiều lựa chọn tối ưu ngân sách.\n\n👉 Hãy xem ngay [" + linkText + "](/listings?search=VGA" + priceParam + ").";
         }
         if (queryLower.contains("ram") || queryLower.contains("bộ nhớ")) {
-            return "Chào bạn! Bạn có thể nâng cấp RAM DDR4, DDR5 8GB, 16GB, 32GB Bus 3200/5600 MHz chính hãng với giá tốt.\n\n👉 Xem chi tiết [Danh sách RAM tại đây](/listings?search=RAM).";
+            return "Chào bạn! Bạn có thể nâng cấp RAM DDR4, DDR5 8GB, 16GB, 32GB chính hãng theo ngân sách.\n\n👉 Xem chi tiết [Danh sách RAM](/listings?search=RAM" + priceParam + ").";
         }
         if (queryLower.contains("ssd") || queryLower.contains("ổ cứng") || queryLower.contains("hdd") || queryLower.contains("nvme")) {
-            return "Chào bạn! Tăng tốc tối đa cho máy tính với ổ cứng SSD NVMe M.2 dung lượng 256GB, 512GB, 1TB từ Samsung, Kingston, Western Digital...\n\n👉 Xem ngay [Danh sách Ổ cứng SSD tại đây](/listings?search=SSD).";
+            return "Chào bạn! Tăng tốc máy tính với ổ cứng SSD NVMe M.2 256GB, 512GB, 1TB phù hợp nhu cầu.\n\n👉 Xem ngay [Danh sách Ổ cứng SSD](/listings?search=SSD" + priceParam + ").";
         }
         if (queryLower.contains("mainboard") || queryLower.contains("bo mạch") || queryLower.contains("main")) {
-            return "Chào bạn! Bo mạch chủ Mainboard hỗ trợ socket Intel LGA1700, AMD AM4/AM5 đầy đủ các dòng H610, B760, Z790, B550...\n\n👉 Tham khảo [Danh sách Mainboard tại đây](/listings?search=Mainboard).";
+            return "Chào bạn! Bo mạch chủ Mainboard hỗ trợ socket Intel LGA1700 & AMD AM4/AM5 nhiều mức giá.\n\n👉 Tham khảo [Danh sách Mainboard](/listings?search=Mainboard" + priceParam + ").";
         }
-        if (queryLower.contains("màn hình") || queryLower.contains("monitor") || queryLower.contains("144hz") || queryLower.contains("2k") || queryLower.contains("4k")) {
-            return "Chào bạn! Màn hình Gaming 24-27 inch, tần số quét 144Hz - 240Hz, tấm nền IPS chuẩn màu cho đồ họa đang có nhiều ưu đãi.\n\n👉 Xem thêm [Danh sách Màn hình tại đây](/listings?search=man-hinh).";
+        if (queryLower.contains("màn hình") || queryLower.contains("monitor") || queryLower.contains("144hz") || queryLower.contains("2k")) {
+            return "Chào bạn! Màn hình Gaming 24-27 inch 144Hz-240Hz, tấm nền IPS chuẩn màu trong tầm giá.\n\n👉 Xem [Danh sách Màn hình](/listings?search=man-hinh" + priceParam + ").";
         }
-        if (queryLower.contains("nguồn") || queryLower.contains("psu") || queryLower.contains("corsair") || queryLower.contains("coolermaster")) {
-            return "Chào bạn! Nguồn máy tính PSU 500W, 650W, 750W, 850W chuẩn 80 Plus Bronze / Gold bảo vệ linh kiện an toàn.\n\n👉 Khám phá [Danh sách Nguồn máy tính tại đây](/listings?search=PSU).";
-        }
-        if (queryLower.contains("bán") || queryLower.contains("shop") || queryLower.contains("cửa hàng") || queryLower.contains("đăng tin")) {
-            return "Bạn muốn đăng bán linh kiện máy tính cũ/mới hoặc tạo Gian hàng kinh doanh trên TechMarket?\n\n👉 Bấm vào đây để [Đăng ký mở Cửa hàng ngay](/seller/register) hoàn toàn miễn phí!";
-        }
-        if (queryLower.contains("bản đồ") || queryLower.contains("gần đây") || queryLower.contains("địa chỉ")) {
-            return "Bạn có thể xem vị trí các cửa hàng linh kiện PC trên bản đồ trực quan.\n\n👉 Tìm kiếm [Bản đồ Cửa hàng gần bạn](/map).";
+        if (queryLower.contains("bán") || queryLower.contains("shop") || queryLower.contains("cửa hàng")) {
+            return "Bạn muốn bán linh kiện hoặc tạo Gian hàng kinh doanh trên TechMarket?\n\n👉 [Đăng ký mở Cửa hàng ngay](/seller/register) miễn phí!";
         }
 
         try {
             String encodedKeyword = java.net.URLEncoder.encode(userQuery, java.nio.charset.StandardCharsets.UTF_8.name());
-            return "Xin chào! Tôi là Trợ lý AI của TechMarket.AI.\n\n👉 Bấm vào đây để tìm sản phẩm cho từ khóa **\"" + userQuery + "\"**: [Xem kết quả tìm kiếm \"" + userQuery + "\"](/listings?search=" + encodedKeyword + ")";
+            String priceLabel = extractedMaxPrice != null ? " (Tối đa " + (extractedMaxPrice / 1_000_000) + "tr VNĐ)" : "";
+            return "Xin chào! Tôi là Trợ lý AI gợi ý theo Nhu cầu & Ngân sách của TechMarket.AI.\n\n👉 Bấm vào đây để xem sản phẩm phù hợp" + priceLabel + ": [Xem sản phẩm gợi ý](/listings?search=" + encodedKeyword + priceParam + ")";
         } catch (Exception e) {
-            return "Xin chào! Tôi là Trợ lý AI của TechMarket.AI. Tôi có thể hỗ trợ tư vấn linh kiện PC (CPU, VGA, Mainboard, RAM, SSD, Màn hình...) và hướng dẫn mua bán.\n\n👉 [Xem tất cả tin đăng sản phẩm](/listings)";
+            return "Xin chào! Tôi là Trợ lý AI của TechMarket.AI. Tôi tư vấn linh kiện PC theo nhu cầu & ngân sách.\n\n👉 [Xem tất cả sản phẩm](/listings)";
         }
+    }
+
+    private Long parseBudgetFromQuery(String queryLower) {
+        try {
+            // Match patterns like "10 triệu", "10tr", "5 tr", "15.000.000", "20000000"
+            Matcher mMillions = Pattern.compile("(\\d+(\\.\\d+)?)\\s*(triệu|trieu|tr)").matcher(queryLower);
+            if (mMillions.find()) {
+                double val = Double.parseDouble(mMillions.group(1));
+                return (long) (val * 1_000_000);
+            }
+
+            Matcher mRawDigits = Pattern.compile("(\\d{7,9})").matcher(queryLower);
+            if (mRawDigits.find()) {
+                return Long.parseLong(mRawDigits.group(1));
+            }
+        } catch (Exception ignored) {}
+        return null;
     }
 
     private List<AiChatResponse.SuggestedLink> extractSuggestedLinks(String reply, String userMsg) {
