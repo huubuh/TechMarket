@@ -232,6 +232,58 @@ export default function HomePage() {
               Khám phá Chợ linh kiện <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
+
+          {/* AI Budget Recommender Banner */}
+          <div className="mt-10 rounded-2xl border border-cyan-500/30 bg-gradient-to-r from-cyan-950/60 via-slate-900/80 to-indigo-950/60 p-5 shadow-2xl backdrop-blur-md text-left max-w-4xl mx-auto">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cyan-500/20 ring-2 ring-cyan-400/30">
+                  <Sparkles className="h-6 w-6 text-amber-300" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white flex items-center gap-2">
+                    AI Tư vấn Cấu hình theo Nhu cầu & Ngân sách
+                    <span className="rounded-full bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 text-[10px] font-bold text-amber-300">New AI Feature</span>
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    Nhập Nhu cầu (Gaming, Đồ họa, Học tập) và Ngân sách - AI sẽ tính toán phân bổ linh kiện và chọn sản phẩm tối ưu nhất!
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-cyan-300 font-semibold">Thử gợi ý ngân sách nhanh:</span>
+              <button
+                type="button"
+                onClick={() => navigate('/listings?search=PC&maxPrice=15000000')}
+                className="rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-cyan-200 hover:bg-cyan-500 hover:text-white transition"
+              >
+                🎮 PC Gaming 15TR
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/listings?search=PC&maxPrice=25000000')}
+                className="rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-cyan-200 hover:bg-cyan-500 hover:text-white transition"
+              >
+                🎨 PC Đồ họa 25TR
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/listings?search=VGA&maxPrice=6000000')}
+                className="rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-cyan-200 hover:bg-cyan-500 hover:text-white transition"
+              >
+                💎 VGA dưới 6TR
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/listings?search=CPU&maxPrice=5000000')}
+                className="rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-cyan-200 hover:bg-cyan-500 hover:text-white transition"
+              >
+                ⚡ CPU dưới 5TR
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 

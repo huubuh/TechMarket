@@ -9,11 +9,14 @@ import {
   ExternalLink,
   Cpu,
   Monitor,
-  HardDrive,
-  Store,
-  MapPin,
   ChevronRight,
   Loader2,
+  DollarSign,
+  SlidersHorizontal,
+  Gamepad2,
+  Palette,
+  Briefcase,
+  Code,
 } from 'lucide-react';
 import { aiApi, type SuggestedLink } from '../aiApi';
 
@@ -26,39 +29,60 @@ interface ChatMessage {
 }
 
 const QUICK_PROMPTS = [
-  { label: 'Tìm CPU Intel / AMD', query: 'Tôi muốn tìm CPU cho máy tính', icon: Cpu },
-  { label: 'Tìm Card VGA Gaming', query: 'Tư vấn Card màn hình VGA RTX', icon: Monitor },
-  { label: 'Tìm RAM & SSD NVMe', query: 'Cần nâng cấp RAM và SSD', icon: HardDrive },
-  { label: 'Hướng dẫn Đăng tin bán', query: 'Làm thế nào để bán đồ trên TechMarket?', icon: Store },
-  { label: 'Bản đồ Shop gần đây', query: 'Tìm địa chỉ cửa hàng trên bản đồ', icon: MapPin },
+  { label: '🎯 PC Gaming 15 triệu', query: 'Tư vấn cấu hình PC Gaming trong ngân sách 15 triệu', icon: Gamepad2 },
+  { label: '🎨 PC Đồ họa 25 triệu', query: 'Tư vấn cấu hình PC Làm đồ họa 3D Render ngân sách 25 triệu', icon: Palette },
+  { label: '💎 VGA dưới 6 triệu', query: 'Tìm Card màn hình VGA dưới 6 triệu tốt nhất', icon: Monitor },
+  { label: '💻 Laptop Học tập 12tr', query: 'Tư vấn Laptop học tập văn phòng ngân sách 12 triệu', icon: Briefcase },
+  { label: '🚀 CPU & RAM dưới 5tr', query: 'Tư vấn nâng cấp CPU và RAM dưới 5 triệu', icon: Cpu },
+];
+
+const NEED_OPTIONS = [
+  { label: 'Gaming (ESports & AAA)', value: 'Gaming', icon: Gamepad2 },
+  { label: 'Đồ họa & Edit Video', value: 'Đồ họa / Edit Video', icon: Palette },
+  { label: 'Văn phòng & Học tập', value: 'Văn phòng / Học tập', icon: Briefcase },
+  { label: 'Lập trình & Server / AI', value: 'Lập trình / AI', icon: Code },
+];
+
+const BUDGET_OPTIONS = [
+  { label: '< 10 Triệu', value: 'dưới 10 triệu' },
+  { label: '10 - 15 Triệu', value: 'từ 10 đến 15 triệu' },
+  { label: '15 - 25 Triệu', value: 'từ 15 đến 25 triệu' },
+  { label: '25 - 40 Triệu', value: 'từ 25 đến 40 triệu' },
+  { label: '> 40 Triệu', value: 'trên 40 triệu' },
 ];
 
 export default function AiChatWidget() {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
+  const [showWizard, setShowWizard] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [unreadCount, setUnreadCount] = useState(0);
 
+  // Wizard state
+  const [selectedNeed, setSelectedNeed] = useState('Gaming');
+  const [selectedBudget, setSelectedBudget] = useState('từ 15 đến 25 triệu');
+  const [selectedProduct, setSelectedProduct] = useState('Bộ PC hoàn chỉnh');
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !showWizard) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, isOpen, loading]);
+  }, [messages, isOpen, loading, showWizard]);
 
   // Focus input on open
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !showWizard) {
       setUnreadCount(0);
       setTimeout(() => inputRef.current?.focus(), 150);
     }
-  }, [isOpen]);
+  }, [isOpen, showWizard]);
 
   // Set initial welcome message
   useEffect(() => {
@@ -67,10 +91,10 @@ export default function AiChatWidget() {
         {
           id: 'welcome-1',
           sender: 'ai',
-          text: 'Xin chào! Tôi là **Trợ lý AI TechMarket** 🤖\nTôi có thể giúp bạn tìm kiếm linh kiện PC (CPU, VGA, RAM, SSD...) hoặc hướng dẫn sử dụng sàn mua bán. Hãy đặt câu hỏi cho tôi nhé!',
+          text: 'Xin chào! Tôi là **TechMarket AI - Chuyên gia Tư vấn Cấu hình theo Nhu cầu & Ngân sách** 🤖\n\nHãy cho tôi biết **Nhu cầu sử dụng** và **Ngân sách tối đa** của bạn, tôi sẽ tính toán phân bổ linh kiện và gợi ý các sản phẩm tối ưu nhất trong tầm giá!',
           suggestedLinks: [
+            { label: '🎯 Thử Bộ công cụ Ngân sách', url: '#wizard' },
             { label: 'Xem tất cả sản phẩm', url: '/listings' },
-            { label: 'Đăng ký mở Cửa hàng', url: '/seller/register' },
           ],
           timestamp: new Date(),
         },
@@ -82,6 +106,7 @@ export default function AiChatWidget() {
     const textToSend = customQuery || input;
     if (!textToSend.trim() || loading) return;
 
+    setShowWizard(false);
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
       sender: 'user',
@@ -124,13 +149,18 @@ export default function AiChatWidget() {
     }
   };
 
+  const handleRunWizard = () => {
+    const query = `Tôi có nhu cầu sử dụng: ${selectedNeed}. Ngân sách dự kiến của tôi là ${selectedBudget}. Hãy tư vấn cho tôi ${selectedProduct} tối ưu nhất kèm danh sách linh kiện trong tầm giá này.`;
+    handleSend(query);
+  };
+
   const handleReset = () => {
     setConversationId(undefined);
     setMessages([
       {
         id: Date.now().toString(),
         sender: 'ai',
-        text: 'Cuộc trò chuyện đã được làm mới! Bạn cần hỗ trợ gì tiếp theo?',
+        text: 'Cuộc trò chuyện đã được làm mới! Bạn muốn tư vấn cấu hình PC hay tìm linh kiện theo ngân sách nào tiếp theo?',
         suggestedLinks: [{ label: 'Xem tất cả sản phẩm', url: '/listings' }],
         timestamp: new Date(),
       },
@@ -138,6 +168,10 @@ export default function AiChatWidget() {
   };
 
   const handleLinkClick = (url: string) => {
+    if (url === '#wizard') {
+      setShowWizard(true);
+      return;
+    }
     if (url.startsWith('http://') || url.startsWith('https://')) {
       window.open(url, '_blank');
     } else {
@@ -148,7 +182,6 @@ export default function AiChatWidget() {
 
   // Helper to render markdown bold and links
   const renderMessageContent = (content: string) => {
-    // Regex for markdown links [label](url)
     const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
     const parts: (string | React.ReactNode)[] = [];
     let lastIndex = 0;
@@ -167,7 +200,7 @@ export default function AiChatWidget() {
           key={`${match.index}-${url}`}
           type="button"
           onClick={() => handleLinkClick(url)}
-          className="my-1 inline-flex items-center gap-1.5 rounded-lg bg-cyan-600/10 px-2.5 py-1 text-xs font-semibold text-cyan-700 hover:bg-cyan-600 hover:text-white transition-all shadow-sm border border-cyan-200/50"
+          className="my-1 inline-flex items-center gap-1.5 rounded-lg bg-cyan-600/10 px-2.5 py-1 text-xs font-semibold text-cyan-700 hover:bg-cyan-600 hover:text-white transition-all shadow-2xs border border-cyan-200/50"
         >
           <span>{label}</span>
           <ChevronRight className="h-3 w-3" />
@@ -181,11 +214,9 @@ export default function AiChatWidget() {
       parts.push(content.substring(lastIndex));
     }
 
-    // Process line breaks and bold formatting in text strings
     return parts.map((part, index) => {
       if (typeof part === 'string') {
         const formattedLines = part.split('\n').map((line, lIdx) => {
-          // Process **bold**
           const boldParts = line.split(/(\*\*[^*]+\*\*)/g).map((subStr, bIdx) => {
             if (subStr.startsWith('**') && subStr.endsWith('**')) {
               return <strong key={bIdx} className="font-semibold text-slate-900">{subStr.slice(2, -2)}</strong>;
@@ -215,7 +246,7 @@ export default function AiChatWidget() {
             type="button"
             onClick={() => setIsOpen(true)}
             className="group relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300 border-2 border-white/80 focus:outline-none"
-            title="Hỏi Trợ lý AI TechMarket"
+            title="AI Tư vấn Nhu cầu & Ngân sách"
             aria-label="Mở Trợ lý AI Chatbot"
           >
             <Bot className="h-7 w-7 text-white transition-transform duration-300 group-hover:rotate-12" />
@@ -240,7 +271,7 @@ export default function AiChatWidget() {
 
       {/* Floating Chat Window Modal */}
       {isOpen && (
-        <div className="fixed bottom-5 right-5 z-50 flex h-[540px] w-[380px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl transition-all duration-300 animate-in fade-in slide-in-from-bottom-5">
+        <div className="fixed bottom-5 right-5 z-50 flex h-[560px] w-[390px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl transition-all duration-300 animate-in fade-in slide-in-from-bottom-5">
           {/* Top Header */}
           <div className="flex items-center justify-between bg-gradient-to-r from-cyan-700 via-cyan-800 to-blue-800 px-4 py-3 text-white shadow-sm">
             <div className="flex items-center gap-3">
@@ -254,12 +285,20 @@ export default function AiChatWidget() {
                   <Sparkles className="h-3.5 w-3.5 text-amber-300 fill-amber-300" />
                 </h3>
                 <p className="text-[11px] text-cyan-200/90 font-medium">
-                  Hỗ trợ tìm kiếm & tư vấn 24/7
+                  Tư vấn Nhu cầu & Ngân sách
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setShowWizard((w) => !w)}
+                title="Bộ công cụ chọn Ngân sách"
+                className={`rounded-lg p-1.5 transition-colors ${showWizard ? 'bg-amber-400 text-slate-900 font-bold' : 'text-cyan-200 hover:bg-white/10 hover:text-white'}`}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+              </button>
               <button
                 type="button"
                 onClick={handleReset}
@@ -281,112 +320,230 @@ export default function AiChatWidget() {
             </div>
           </div>
 
-          {/* Quick Prompts Bar */}
-          <div className="flex gap-1.5 overflow-x-auto border-b border-slate-100 bg-slate-50/80 px-3 py-2 scrollbar-none">
-            {QUICK_PROMPTS.map((prompt, idx) => {
-              const Icon = prompt.icon;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handleSend(prompt.query)}
-                  className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 py-1 text-xs font-medium text-slate-700 shadow-2xs hover:border-cyan-400 hover:bg-cyan-50/60 hover:text-cyan-700 transition-all"
-                >
-                  <Icon className="h-3.5 w-3.5 text-cyan-600" />
-                  <span>{prompt.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {/* Interactive Budget Wizard Form (Drawer) */}
+          {showWizard ? (
+            <div className="flex flex-1 flex-col justify-between overflow-y-auto bg-slate-50 p-4 space-y-4">
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+                  <SlidersHorizontal className="h-4 w-4 text-cyan-600" />
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                    Bộ lọc AI theo Nhu cầu & Ngân sách
+                  </h4>
+                </div>
 
-          {/* Messages Container */}
-          <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-slate-50/40 p-4">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex gap-2.5 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                {msg.sender === 'ai' && (
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-600 text-white shadow-xs">
-                    <Bot className="h-4 w-4" />
+                {/* 1. Need Selector */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    1. Nhu cầu sử dụng chính:
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {NEED_OPTIONS.map((opt) => {
+                      const Icon = opt.icon;
+                      const active = selectedNeed === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setSelectedNeed(opt.value)}
+                          className={`flex items-center gap-2 rounded-xl p-2.5 text-xs text-left transition border ${
+                            active
+                              ? 'border-cyan-600 bg-cyan-50 text-cyan-900 font-semibold ring-1 ring-cyan-600'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                          }`}
+                        >
+                          <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-cyan-600' : 'text-slate-400'}`} />
+                          <span className="truncate">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 2. Budget Selector */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center justify-between">
+                    <span>2. Mức ngân sách dự kiến:</span>
+                    <span className="text-cyan-700 font-bold text-xs">{selectedBudget}</span>
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BUDGET_OPTIONS.map((b) => {
+                      const active = selectedBudget === b.value;
+                      return (
+                        <button
+                          key={b.value}
+                          type="button"
+                          onClick={() => setSelectedBudget(b.value)}
+                          className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition border ${
+                            active
+                              ? 'bg-cyan-600 text-white border-cyan-600 shadow-2xs'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {b.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. Product Category */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    3. Sản phẩm cần tư vấn:
+                  </label>
+                  <select
+                    value={selectedProduct}
+                    onChange={(e) => setSelectedProduct(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-cyan-500"
+                  >
+                    <option value="Bộ PC hoàn chỉnh">Bộ PC nguyên dàn hoàn chỉnh</option>
+                    <option value="Card màn hình VGA">Card màn hình VGA</option>
+                    <option value="CPU / Vi xử lý">CPU / Vi xử lý</option>
+                    <option value="RAM & SSD">Bộ nhớ RAM & SSD</option>
+                    <option value="Màn hình máy tính">Màn hình máy tính Gaming/Đồ họa</option>
+                    <option value="Laptop">Laptop Gaming / Văn phòng</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Submit Wizard */}
+              <div className="pt-2 border-t border-slate-200 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowWizard(false)}
+                  className="w-1/3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  Quay lại
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRunWizard}
+                  className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md hover:from-cyan-700 hover:to-blue-700"
+                >
+                  <Sparkles className="h-4 w-4 text-amber-300 fill-amber-300" />
+                  <span>AI Gợi Ý Ngay</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Quick Prompts Bar */}
+              <div className="flex gap-1.5 overflow-x-auto border-b border-slate-100 bg-slate-50/80 px-3 py-2 scrollbar-none">
+                {QUICK_PROMPTS.map((prompt, idx) => {
+                  const Icon = prompt.icon;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleSend(prompt.query)}
+                      className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 py-1 text-xs font-medium text-slate-700 shadow-2xs hover:border-cyan-400 hover:bg-cyan-50/60 hover:text-cyan-700 transition-all"
+                    >
+                      <Icon className="h-3.5 w-3.5 text-cyan-600" />
+                      <span>{prompt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Messages Container */}
+              <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-slate-50/40 p-4">
+                {messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`flex gap-2.5 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                  >
+                    {msg.sender === 'ai' && (
+                      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-600 text-white shadow-xs">
+                        <Bot className="h-4 w-4" />
+                      </div>
+                    )}
+
+                    <div className={`max-w-[85%] ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
+                      <div
+                        className={`rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
+                          msg.sender === 'user'
+                            ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white rounded-tr-xs'
+                            : 'bg-white text-slate-800 border border-slate-200/70 rounded-tl-xs'
+                        }`}
+                      >
+                        {renderMessageContent(msg.text)}
+                      </div>
+
+                      {/* Suggested Links Chips */}
+                      {msg.suggestedLinks && msg.suggestedLinks.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {msg.suggestedLinks.map((link, lIdx) => (
+                            <button
+                              key={lIdx}
+                              type="button"
+                              onClick={() => handleLinkClick(link.url)}
+                              className="flex items-center gap-1 rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-[11px] font-semibold text-cyan-700 hover:bg-cyan-600 hover:text-white transition-all shadow-2xs"
+                            >
+                              <span>{link.label}</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <span className={`mt-1 block text-[10px] text-slate-400 ${msg.sender === 'user' ? 'text-right' : 'text-left'}`}>
+                        {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+
+                {loading && (
+                  <div className="flex items-center gap-2.5 text-xs text-slate-500">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan-600 text-white shadow-xs">
+                      <Bot className="h-4 w-4" />
+                    </div>
+                    <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-xs border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-600" />
+                      <span className="font-medium text-slate-600">AI đang tính toán phân bổ ngân sách...</span>
+                    </div>
                   </div>
                 )}
 
-                <div className={`max-w-[85%] ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div
-                    className={`rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
-                      msg.sender === 'user'
-                        ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white rounded-tr-xs'
-                        : 'bg-white text-slate-800 border border-slate-200/70 rounded-tl-xs'
-                    }`}
-                  >
-                    {renderMessageContent(msg.text)}
-                  </div>
-
-                  {/* Suggested Links Chips */}
-                  {msg.suggestedLinks && msg.suggestedLinks.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {msg.suggestedLinks.map((link, lIdx) => (
-                        <button
-                          key={lIdx}
-                          type="button"
-                          onClick={() => handleLinkClick(link.url)}
-                          className="flex items-center gap-1 rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-[11px] font-semibold text-cyan-700 hover:bg-cyan-600 hover:text-white transition-all shadow-2xs"
-                        >
-                          <span>{link.label}</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <span className={`mt-1 block text-[10px] text-slate-400 ${msg.sender === 'user' ? 'text-right' : 'text-left'}`}>
-                    {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                </div>
+                <div ref={messagesEndRef} />
               </div>
-            ))}
 
-            {loading && (
-              <div className="flex items-center gap-2.5 text-xs text-slate-500">
-                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan-600 text-white shadow-xs">
-                  <Bot className="h-4 w-4" />
-                </div>
-                <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-xs border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-600" />
-                  <span className="font-medium text-slate-600">TechMarket AI đang suy nghĩ...</span>
-                </div>
-              </div>
-            )}
+              {/* Input Form */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSend();
+                }}
+                className="flex items-center gap-2 border-t border-slate-100 bg-white p-3 shadow-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => setShowWizard(true)}
+                  title="Mở bộ chọn Nhu cầu & Ngân sách"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200 hover:bg-amber-100 transition-colors"
+                >
+                  <DollarSign className="h-4 w-4" />
+                </button>
 
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Input Form */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSend();
-            }}
-            className="flex items-center gap-2 border-t border-slate-100 bg-white p-3 shadow-xs"
-          >
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Nhập câu hỏi (VD: Cần tìm CPU i7, VGA RTX 4060...)"
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-800 outline-none focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-400"
-            />
-            <button
-              type="submit"
-              disabled={!input.trim() || loading}
-              aria-label="Gửi câu hỏi"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-sm hover:from-cyan-700 hover:to-blue-700 disabled:opacity-40 transition-all"
-            >
-              <Send className="h-4 w-4" />
-            </button>
-          </form>
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Nhập câu hỏi (VD: Build PC 15tr chơi Game, VGA dưới 6tr...)"
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-800 outline-none focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-400"
+                />
+                <button
+                  type="submit"
+                  disabled={!input.trim() || loading}
+                  aria-label="Gửi câu hỏi"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-sm hover:from-cyan-700 hover:to-blue-700 disabled:opacity-40 transition-all"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </form>
+            </>
+          )}
         </div>
       )}
     </>
