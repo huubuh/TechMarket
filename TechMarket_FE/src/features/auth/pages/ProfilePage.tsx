@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { authApi } from "@/features/auth/authApi";
 import ImageUpload from "@/components/ui/ImageUpload";
-import { orderApi } from "@/features/order/orderApi";
+import { orderApi, type OrderItemData } from "@/features/order/orderApi";
 import {
   getDistrictWithWards,
   getProvinceWithDistricts,
@@ -769,7 +769,7 @@ export default function ProfilePage() {
                     images={
                       avatarUrl ? [{ url: avatarUrl, publicId: "avatar" }] : []
                     }
-                    onChange={(imgs) => setAvatarUrl(imgs[0]?.url || "")}
+                    onChange={(imgs: Array<{ url: string; publicId?: string }>) => setAvatarUrl(imgs[0]?.url || "")}
                     maxFiles={1}
                   />
                 </div>
@@ -1307,7 +1307,7 @@ export default function ProfilePage() {
                 <p className="text-xs text-cyan-700">Tổng chi tiêu</p>
                 <p className="mt-2 text-2xl font-semibold text-cyan-800">
                   {purchasedOrders
-                    .reduce((sum, order) => sum + order.amount, 0)
+                    .reduce((sum, order) => sum + (order.totalAmount || order.price * order.quantity), 0)
                     .toLocaleString("vi-VN")}{" "}
                   đ
                 </p>
@@ -1320,14 +1320,15 @@ export default function ProfilePage() {
               </h3>
               {purchasedOrders.map((order) => {
                 const total =
-                  purchasedOrders.reduce((sum, item) => sum + item.amount, 0) ||
+                  purchasedOrders.reduce((sum, item) => sum + (item.totalAmount || item.price * item.quantity), 0) ||
                   1;
-                const percent = Math.round((order.amount / total) * 100);
+                const orderAmount = order.totalAmount || order.price * order.quantity;
+                const percent = Math.round((orderAmount / total) * 100);
                 return (
                   <div key={order.id}>
                     <div className="flex justify-between gap-3 text-xs">
                       <span className="truncate text-slate-600">
-                        {order.product}
+                        {order.listing?.title || `Đơn hàng #${order.orderCode}`}
                       </span>
                       <span className="font-semibold text-slate-800">
                         {percent}%

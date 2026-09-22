@@ -1,5 +1,5 @@
-import { type FormEvent, useEffect, useState } from 'react';
-import { ShoppingBag, X, MapPin, Truck, Store, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { useState, useEffect, type FormEvent } from 'react';
+import { ShoppingBag, X, MapPin, Truck, Store, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/app/hooks';
 import { getProvinces, type Province } from '@/services/addressLocationApi';
 import { orderApi, type OrderItemData } from '../orderApi';
@@ -166,7 +166,7 @@ export default function CheckoutModal({ listing, onClose, onSuccess }: CheckoutM
                 <div className="flex items-center rounded-lg border border-slate-200 bg-white">
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    onClick={() => setQuantity((q: number) => Math.max(1, q - 1))}
                     disabled={quantity <= 1}
                     className="px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-30"
                   >
@@ -175,7 +175,7 @@ export default function CheckoutModal({ listing, onClose, onSuccess }: CheckoutM
                   <span className="px-2 text-xs font-semibold text-slate-800">{quantity}</span>
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
+                    onClick={() => setQuantity((q: number) => Math.min(maxQuantity, q + 1))}
                     disabled={quantity >= maxQuantity}
                     className="px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-30"
                   >
@@ -268,7 +268,7 @@ export default function CheckoutModal({ listing, onClose, onSuccess }: CheckoutM
                     className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-normal outline-none focus:border-cyan-500 focus:bg-white"
                   >
                     <option value="">-- Chọn Tỉnh / Thành phố --</option>
-                    {provinces.map((p) => (
+                    {provinces.map((p: Province) => (
                       <option key={p.code} value={p.name}>
                         {p.name}
                       </option>

@@ -3,6 +3,7 @@ import Footer from '@/components/ui/Footer';
 import Header from '@/components/ui/Header';
 import ScrollToTop from '@/components/ui/ScrollToTop';
 import ChatDock from '@/features/chat/components/ChatDock';
+import AiChatWidget from '@/features/ai/components/AiChatWidget';
 
 interface PublicLayoutProps {
   minimal?: boolean;
@@ -23,6 +24,7 @@ export default function PublicLayout({
         <Outlet />
       </main>
       {!minimal && !fullScreen && <ChatDock />}
+      {!minimal && !fullScreen && <AiChatWidget />}
       {!minimal && !fullScreen && <Footer />}
     </div>
   );

@@ -89,7 +89,7 @@ export default function NotificationBell() {
           }
 
           // Foreground message listener
-          unsubscribeOnMessage = onMessage(messaging, (payload) => {
+          unsubscribeOnMessage = onMessage(messaging, (_payload) => {
             void fetchUnreadCount();
             if (isOpen) {
               void fetchNotifications();

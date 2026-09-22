@@ -56,7 +56,7 @@ export interface OrderItemData {
 }
 
 export const orderApi = {
-  createOrder: <T>(payload: CreateOrderPayload) =>
+  createOrder: <T = OrderItemData>(payload: CreateOrderPayload) =>
     apiRequest<T>({
       url: '/orders',
       method: 'POST',
