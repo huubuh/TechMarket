@@ -1,42 +1,87 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  ChevronDown,
-  Cpu,
+  Globe2,
   LogOut,
+  MapPin,
   Menu,
   MessageCircle,
   Plus,
   Search,
   ShieldCheck,
   Store,
-  LayoutDashboard,
+  Package,
+  FileText,
+  TrendingUp,
   User as UserIcon,
   X,
 } from "lucide-react";
-import { useAuth } from "@/app/hooks";
+
+import { useAuthStore } from "@/features/auth/authStore";
+import { useActiveIdentity } from "@/features/identity/useActiveIdentity";
+import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
+import { useShopScopeAction } from "@/features/identity/hooks/useShopScopeAction";
+import {
+  SCOPE_ISSUE_MESSAGES,
+  type ScopeIssue,
+} from "@/features/identity/scope";
 import Link from "@/components/ui/Link";
 import { normalizeUserRole } from "@/features/auth/types";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
 import NotificationBell from "@/features/notification/components/NotificationBell";
+import CategoryMegaMenu from "@/components/ui/CategoryMegaMenu";
+import { useCategoryTree } from "@/features/listing/hooks/useCategoryTree";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const NAV_ITEMS = [
-  { label: "Tin đăng", href: "/listings" },
-  { label: "Gian hàng", href: "/shops" },
-  { label: "Cộng đồng", href: "/community" },
-  { label: "Gần bạn", href: "/map" },
+  { label: "Tin đăng", href: "/listings", icon: FileText },
+  { label: "Cộng đồng", href: "/community", icon: Globe2 },
+  { label: "Gần bạn", href: "/map", icon: MapPin },
 ];
 
 export default function Header() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const { user, isAuthenticated, logout } = useAuth();
+  const user = useAuthStore((state) => state.user);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const logout = useAuthStore((state) => state.logout);
   const { unreadCount } = useChatRealtime();
+  const {
+    categories,
+    isLoading: categoriesLoading,
+    isError: categoriesError,
+    refetch: refetchCategories,
+  } = useCategoryTree();
+  const identity = useActiveIdentity();
+  const setScope = useActiveIdentityStore((state) => state.setScope);
+  const scope = useActiveIdentityStore((state) => state.scope);
+  const isShop = scope === "SHOP";
+  const { displayName, avatarUrl } = identity;
+  const activateShop = useShopScopeAction({
+    ensureShop: identity.ensureShop,
+    setScope,
+  });
   const userRole = normalizeUserRole(user?.role);
+  const publicPageHref =
+    user?.id != null ? `/users/${user.id}` : null;
+  const createListingHref = "/listings/create";
+  const chatHref = "/chat";
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [switchError, setSwitchError] = useState<ScopeIssue | null>(null);
+
+  const closeMenus = () => {
+    setIsMenuOpen(false);
+    setShowUserMenu(false);
+  };
 
   const [searchQuery, setSearchQuery] = useState(
     () => new URLSearchParams(location.search).get("search") ?? "",
@@ -67,390 +112,417 @@ export default function Header() {
     navigate("/");
   };
 
+  const handleSwitchIdentity = async () => {
+    setSwitchError(null);
+    if (isShop) {
+      setShowUserMenu(false);
+      setIsMenuOpen(false);
+      setScope("PERSONAL");
+      navigate("/");
+      return;
+    }
+    const result = await activateShop();
+    if (result.status === "stale") return;
+    if (result.status === "activated") {
+      setShowUserMenu(false);
+      setIsMenuOpen(false);
+      navigate("/");
+    } else if (result.issue === "SHOP_MISSING") {
+      setShowUserMenu(false);
+      setIsMenuOpen(false);
+      navigate("/seller/register");
+    } else setSwitchError(result.issue);
+  };
+
+  const openBoughtOrders = () => {
+    closeMenus();
+    setScope("PERSONAL");
+    navigate("/my/orders");
+  };
+
+  const openSoldOrders = () => {
+    closeMenus();
+    navigate(`/my/sales?scope=${isShop ? "SHOP" : "PERSONAL"}`);
+  };
+
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 text-slate-900 backdrop-blur">
+    <header className="sticky top-0 z-50 bg-white border-b border-slate-200 text-slate-900">
       {/* ================= DESKTOP HEADER ================= */}
 
-      <div className="relative mx-auto flex h-16 max-w-[1440px] items-center px-4 sm:px-6 lg:px-8">
-        {/* ================= LEFT ================= */}
+      <div className="marketplace-container pt-1">
+        <div className="relative flex items-center gap-5 h-14">
+          {/* ================= LEFT ================= */}
 
-        <div className="flex shrink-0 items-center gap-3">
-          {/* Logo */}
-          <Link
-            href="/"
-            className="flex shrink-0 items-center gap-2.5 text-lg font-semibold tracking-tight text-slate-900"
-          >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-600 text-white">
-              <Cpu className="h-5 w-5" />
-            </span>
-
-            <span>
-              TechMarket
-              <span className="text-cyan-600">.AI</span>
-            </span>
-          </Link>
-
-          {/* Search */}
-          <form
-            onSubmit={handleSearch}
-            className="relative hidden w-[280px] xl:block"
-          >
-            <label htmlFor="header-search" className="sr-only">
-              Tìm kiếm tin đăng
-            </label>
-
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-
-            <input
-              id="header-search"
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Tìm sản phẩm..."
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none transition focus:border-cyan-400 focus:bg-white"
-            />
-          </form>
-        </div>
-
-        {/* ================= CENTER ================= */}
-
-        <nav
-          aria-label="Điều hướng chính"
-          className="ml-5 hidden shrink-0 items-center gap-0.5 lg:flex"
-        >
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition ${
-                isActive(item.href)
-                  ? "bg-cyan-50 text-cyan-700"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-              }`}
-            >
-              {item.label}
+          <div className="flex items-center flex-1 min-w-0 gap-4 xl:gap-6">
+            {/* Logo */}
+            <Link href="/" className="flex items-center shrink-0">
+              <img
+                src="/TechMarket.svg"
+                alt="Tech Market"
+                className="w-auto h-9 lg:h-10"
+              />
             </Link>
-          ))}
-        </nav>
 
-        {/* ================= RIGHT ================= */}
+            {/* Search */}
+            <form
+              onSubmit={handleSearch}
+              className="relative hidden min-w-0 max-w-[620px] flex-1 lg:block"
+            >
+              <label htmlFor="header-search" className="sr-only">
+                Tìm kiếm tin đăng
+              </label>
 
-        <div className="ml-auto hidden shrink-0 items-center gap-1.5 lg:flex">
-          {isAuthenticated && (
-            <>
-              {/* Notifications Bell */}
-              <NotificationBell />
+              <Search className="absolute w-5 h-5 -translate-y-1/2 pointer-events-none left-4 top-1/2 text-slate-600" />
 
-              {/* Chat */}
-              <Link
-                href="/chat"
-                aria-label="Tin nhắn"
-                title="Tin nhắn"
-                className="relative inline-flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-cyan-700"
-              >
-                <span className="relative inline-flex">
-                  <MessageCircle className="h-5 w-5" />
-                  {unreadCount > 0 && (
-                    <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-4 text-white shadow-sm">
-                      {unreadCount > 99 ? '99+' : unreadCount}
-                    </span>
-                  )}
-                </span>
-                <span>Tin nhắn</span>
-              </Link>
+              <input
+                id="header-search"
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Tìm sản phẩm..."
+                className="header-search-field header-search-field-desktop w-full pl-12 pr-4 text-base transition border border-transparent rounded-full outline-none h-11 bg-[var(--tm-search-bg)] text-slate-900 placeholder:font-semibold placeholder:text-slate-500"
+              />
+            </form>
+          </div>
 
-              {/* Đăng tin / Mở Cửa hàng */}
-              {userRole === "USER" ? (
-                <Link
-                  href="/seller/register"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700"
-                >
-                  <Store className="h-4 w-4" /> Mở Cửa hàng
-                </Link>
-              ) : (
-                <Link
-                  href="/listings/create"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700"
-                >
-                  Đăng tin
-                </Link>
-              )}
-            </>
-          )}
+          {/* ================= RIGHT ================= */}
 
-          {/* ================= USER ================= */}
-
-          {isAuthenticated && user ? (
-            <div className="relative">
-              {/* User Button */}
-              <button
-                type="button"
-                aria-expanded={showUserMenu}
-                aria-haspopup="menu"
-                onClick={() => setShowUserMenu((open) => !open)}
-                className="flex items-center gap-2 rounded-lg border border-slate-200 p-1.5 pr-2 text-left transition hover:bg-slate-50"
-              >
-                {/* Avatar */}
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-cyan-50 text-xs font-semibold text-cyan-700">
-                  {user.avatarUrl ? (
-                    <img
-                      src={user.avatarUrl}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    user.fullName?.charAt(0).toUpperCase() || "U"
-                  )}
-                </span>
-
-                {/* Name */}
-                <span className="max-w-28 truncate text-xs font-medium text-slate-700">
-                  {user.fullName}
-                </span>
-
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-              </button>
-
-              {/* ================= USER DROPDOWN ================= */}
-
-              {showUserMenu && (
-                <div
-                  role="menu"
-                  className="absolute right-0 z-20 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
-                >
-                  {/* Profile */}
-                  <Link
-                    href="/profile"
-                    role="menuitem"
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
-                  >
-                    <UserIcon className="h-4 w-4 text-slate-500" />
-                    Hồ sơ
-                  </Link>
-
-                  {/* Admin: chỉ tài khoản ADMIN mới được nhìn thấy */}
-                  {userRole === "ADMIN" && (
-                    <Link
-                      href="/admin"
-                      role="menuitem"
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
-                    >
-                      <ShieldCheck className="h-4 w-4 text-slate-500" />
-                      Quản trị
-                    </Link>
-                  )}
-
-                  {/* Seller dashboard */}
-                  {(user.role === "SELLER" || user.role === "ADMIN") && (
-                    <Link
-                      href="/seller/dashboard"
-                      role="menuitem"
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
-                    >
-                      <LayoutDashboard className="h-4 w-4 text-slate-500" />
-                      Quản lý tin đăng
-                    </Link>
-                  )}
-
-                  {/* Shop */}
-                  {(user.role === "SELLER" || user.role === "ADMIN") && (
-                    <Link
-                      href={`/shops/${user.id}`}
-                      role="menuitem"
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
-                    >
-                      <Store className="h-4 w-4 text-slate-500" />
-                      Gian hàng của tôi
-                    </Link>
-                  )}
-
-                  {/* Register Seller */}
-                  {user.role === "USER" && (
-                    <Link
-                      href="/seller/register"
-                      role="menuitem"
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
-                    >
-                      <Store className="h-4 w-4 text-slate-500" />
-                      Đăng ký bán hàng
-                    </Link>
-                  )}
-
-                  <div className="my-1 border-t border-slate-100" />
-
-                  {/* Logout */}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={handleLogout}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-rose-600 hover:bg-rose-50"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    Đăng xuất
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <>
-              {/* Login */}
-              <Link
-                href="/login"
-                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-              >
-                Đăng nhập
-              </Link>
-
-              {/* Register */}
-              <Link
-                href="/register"
-                className="rounded-lg bg-cyan-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
-              >
-                Đăng ký
-              </Link>
-            </>
-          )}
-        </div>
-
-        {/* ================= MOBILE BUTTON ================= */}
-
-        <button
-          type="button"
-          aria-label={isMenuOpen ? "Đóng menu" : "Mở menu"}
-          aria-expanded={isMenuOpen}
-          onClick={() => setIsMenuOpen((open) => !open)}
-          className="ml-auto rounded-lg p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
-        >
-          {isMenuOpen ? (
-            <X className="h-6 w-6" />
-          ) : (
-            <Menu className="h-6 w-6" />
-          )}
-        </button>
-      </div>
-
-      {/* ================= MOBILE MENU ================= */}
-
-      {isMenuOpen && (
-        <div className="border-t border-slate-100 bg-white px-4 py-4 lg:hidden">
-          {/* Mobile Search */}
-          <form onSubmit={handleSearch} className="relative mb-3">
-            <label htmlFor="mobile-search" className="sr-only">
-              Tìm kiếm tin đăng
-            </label>
-
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-
-            <input
-              id="mobile-search"
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Tìm sản phẩm..."
-              className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none focus:border-cyan-400 focus:bg-white"
-            />
-          </form>
-
-          {/* Navigation */}
-          <nav
-            aria-label="Điều hướng di động"
-            className="grid grid-cols-2 gap-1"
-          >
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`rounded-lg px-3 py-2.5 text-sm font-medium ${
-                  isActive(item.href)
-                    ? "bg-cyan-50 text-cyan-700"
-                    : "text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          {/* Actions */}
-          <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-            {isAuthenticated ? (
+          <div className="items-center hidden gap-1 ml-auto shrink-0 lg:flex">
+            {isAuthenticated && (
               <>
-                <div className="flex items-center justify-center rounded-lg border border-slate-200 px-2 py-1">
-                  <NotificationBell />
-                </div>
+                {/* Notifications Bell */}
+                <NotificationBell />
 
-                {/* Tin nhắn */}
+                {/* Chat */}
                 <Link
-                  href="/chat"
-                  className="relative flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-700"
+                  href={chatHref}
+                  aria-label="Tin nhắn"
+                  title="Tin nhắn"
+                  className="relative inline-flex items-center justify-center p-2 transition rounded-lg text-slate-600 hover:bg-slate-50 hover:text-cyan-700"
                 >
                   <span className="relative inline-flex">
-                    <MessageCircle className="h-4 w-4" />
+                    <MessageCircle className="w-5 h-5" />
                     {unreadCount > 0 && (
-                      <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[9px] font-bold leading-4 text-white">
-                        {unreadCount > 99 ? '99+' : unreadCount}
+                      <span className="absolute px-1 text-xs font-bold leading-4 text-center text-white rounded-full shadow-sm -right-2 -top-2 min-w-4 bg-status-danger">
+                        {unreadCount > 99 ? "99+" : unreadCount}
                       </span>
                     )}
                   </span>
-                  Tin nhắn
                 </Link>
 
-                {/* Đăng tin / Mở Cửa hàng */}
-                {userRole === "USER" ? (
-                  <Link
-                    href="/seller/register"
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-cyan-600 px-3 py-2.5 text-sm font-semibold text-white"
-                  >
-                    <Store className="h-4 w-4" />
-                    Mở Cửa hàng
-                  </Link>
-                ) : (
-                  <Link
-                    href="/listings/create"
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-cyan-600 px-3 py-2.5 text-sm font-semibold text-white"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Đăng tin
-                  </Link>
-                )}
-
-                {/* Profile */}
                 <Link
-                  href="/profile"
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-700"
+                  href={createListingHref}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-cyan-700"
                 >
-                  <UserIcon className="h-4 w-4" />
-                  Tài khoản
+                  <Plus className="w-4 h-4" /> Đăng tin
                 </Link>
-
-                {/* Seller Dashboard */}
-                {(user?.role === "SELLER" || user?.role === "ADMIN") && (
-                  <Link
-                    href="/seller/dashboard"
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2.5 text-sm font-semibold text-cyan-700"
-                  >
-                    <LayoutDashboard className="h-4 w-4" />
-                    Quản lý tin
-                  </Link>
-                )}
               </>
-            ) : (
+            )}
+
+            {!isAuthenticated && (
               <>
                 <Link
                   href="/login"
-                  className="flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-center text-sm font-medium text-slate-700"
+                  className="px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50"
                 >
                   Đăng nhập
                 </Link>
-
                 <Link
                   href="/register"
-                  className="flex-1 rounded-lg bg-cyan-600 px-3 py-2.5 text-center text-sm font-semibold text-white"
+                  className="rounded-lg bg-cyan-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
                 >
                   Đăng ký
                 </Link>
               </>
             )}
+          </div>
+
+          {/* ================= MOBILE BUTTON ================= */}
+
+          {/* Dropdown avatar dùng chung cho desktop và mobile. */}
+          {isAuthenticated && user && (
+            <DropdownMenu
+              open={showUserMenu}
+              onOpenChange={(open) => {
+                if (open) {
+                  setIsMenuOpen(false);
+                  setSwitchError(null);
+                }
+                setShowUserMenu(open);
+              }}
+            >
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Menu tài khoản"
+                  className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full lg:ml-0"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-cyan-50 text-sm font-semibold text-cyan-700">
+                    {avatarUrl ? (
+                      <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                    ) : isShop ? (
+                      <Store className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      displayName?.charAt(0).toUpperCase() || "U"
+                    )}
+                  </span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 p-1.5">
+                {publicPageHref && (
+                  <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
+                    <Link href={publicPageHref} onClick={closeMenus}>
+                      <UserIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                      Trang cá nhân
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
+                  <Link href={`/my/listings?scope=${isShop ? "SHOP" : "PERSONAL"}`} onClick={closeMenus}>
+                    <Package className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    Quản lý tin
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={openBoughtOrders} className="gap-2.5 px-3 py-2.5">
+                  <FileText className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  Đơn mua
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={openSoldOrders} className="gap-2.5 px-3 py-2.5">
+                  <TrendingUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  Đơn bán
+                </DropdownMenuItem>
+                {userRole === "ADMIN" && (
+                  <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
+                    <Link href="/admin" onClick={closeMenus}>
+                      <ShieldCheck className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                      Quản trị
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {(isShop || userRole === "SELLER" || userRole === "USER") && (
+                  <DropdownMenuItem
+                    onSelect={(event) => {
+                      // Giữ menu mở để hiển thị lỗi nếu chuyển danh tính thất bại.
+                      event.preventDefault();
+                      void handleSwitchIdentity();
+                    }}
+                    className="gap-2.5 px-3 py-2.5"
+                  >
+                    <Store className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    {isShop ? "Chuyển về cá nhân" : "Chuyển sang cửa hàng"}
+                  </DropdownMenuItem>
+                )}
+                {switchError && (
+                  <p role="alert" className="px-3 py-2 text-xs text-status-danger">
+                    {SCOPE_ISSUE_MESSAGES[switchError]}
+                  </p>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={handleLogout} className="gap-2.5 px-3 py-2.5 text-status-danger focus:bg-status-danger-soft-strong focus:text-status-danger">
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  Đăng xuất
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
+          <button
+            type="button"
+            aria-label={isMenuOpen ? "Đóng menu" : "Mở menu"}
+            aria-expanded={isMenuOpen}
+            onClick={() => {
+              setShowUserMenu(false);
+              setIsMenuOpen((open) => !open);
+            }}
+            className={`p-2 ${isAuthenticated && user ? "ml-1" : "ml-auto"} rounded-lg text-slate-600 hover:bg-slate-50 lg:hidden`}
+          >
+            {isMenuOpen ? (
+              <X className="w-6 h-6" />
+            ) : (
+              <Menu className="w-6 h-6" />
+            )}
+          </button>
+        </div>
+
+        {/* ================= DESKTOP CATEGORY NAVIGATION ================= */}
+
+        <div className="hidden bg-white lg:block">
+          <div className="relative flex items-center h-10 gap-6">
+            <CategoryMegaMenu
+              categories={categories}
+              isLoading={categoriesLoading}
+              isError={categoriesError}
+              onRetry={() => void refetchCategories()}
+              closeSignal={`${showUserMenu}-${isMenuOpen}`}
+              variant="desktop"
+            />
+
+            <nav
+              aria-label="Điều hướng chính"
+              className="flex items-center h-full gap-5 ml-auto shrink-0 xl:gap-6"
+            >
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`inline-flex h-full items-center gap-1.5 border-b-2 whitespace-nowrap text-sm font-semibold outline-none transition-colors hover:border-slate-900 focus-visible:ring-2 focus-visible:ring-cyan-600/30 ${
+                      isActive(item.href)
+                        ? "border-slate-900 text-slate-900"
+                        : "border-transparent text-slate-900"
+                    }`}
+                  >
+                    <Icon
+                      className="w-4 h-4 shrink-0 text-slate-600"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      {/* ================= MOBILE MENU ================= */}
+
+      {isMenuOpen && (
+        <div className="bg-white border-t border-slate-100 lg:hidden">
+          <div className="marketplace-container py-4">
+            {/* Mobile Search */}
+            <form onSubmit={handleSearch} className="relative mb-3">
+              <label htmlFor="mobile-search" className="sr-only">
+                Tìm kiếm tin đăng
+              </label>
+
+              <Search className="absolute w-4 h-4 -translate-y-1/2 pointer-events-none left-3 top-1/2 text-slate-400" />
+
+              <input
+                id="mobile-search"
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Tìm sản phẩm..."
+                className="w-full pr-3 text-sm border outline-none header-search-field header-search-field-mobile h-11 rounded-xl border-slate-200 bg-slate-50 pl-9 placeholder:font-semibold"
+              />
+            </form>
+
+            {/* Navigation */}
+            <nav
+              aria-label="Điều hướng di động"
+              className="grid grid-cols-2 gap-1"
+            >
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-semibold ${
+                      isActive(item.href)
+                        ? "bg-cyan-50 text-slate-900"
+                        : "text-slate-900 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Icon
+                      className="w-4 h-4 shrink-0 text-slate-600"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="pt-3 mt-3 border-t border-slate-100">
+              <CategoryMegaMenu
+                categories={categories}
+                isLoading={categoriesLoading}
+                isError={categoriesError}
+                onRetry={() => void refetchCategories()}
+                variant="mobile"
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-wrap gap-2 pt-3 mt-3 border-t border-slate-100">
+              {isAuthenticated ? (
+                <>
+                  <div className="flex items-center gap-3 p-3 basis-full rounded-xl bg-slate-50">
+                    <span className="flex items-center justify-center w-10 h-10 overflow-hidden font-semibold shrink-0 rounded-xl bg-cyan-50 text-cyan-700">
+                      {avatarUrl ? (
+                        <img
+                          src={avatarUrl}
+                          alt=""
+                          className="object-cover w-full h-full"
+                        />
+                      ) : isShop ? (
+                        <Store className="w-5 h-5" />
+                      ) : (
+                        displayName?.charAt(0).toUpperCase() || "U"
+                      )}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold truncate text-slate-900">
+                        {displayName}
+                      </span>
+                      <span className="block text-xs text-slate-500">
+                        Tài khoản
+                      </span>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-center px-2 py-1 border rounded-lg border-slate-200">
+                    <NotificationBell />
+                  </div>
+
+                  {/* Tin nhắn */}
+                  <Link
+                    href={chatHref}
+                    className="relative flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-700"
+                  >
+                    <span className="relative inline-flex">
+                      <MessageCircle className="w-4 h-4" />
+                      {unreadCount > 0 && (
+                        <span className="absolute px-1 text-xs font-bold leading-4 text-center text-white rounded-full -right-2 -top-2 min-w-4 bg-status-danger">
+                          {unreadCount > 99 ? "99+" : unreadCount}
+                        </span>
+                      )}
+                    </span>
+                    Tin nhắn
+                  </Link>
+
+                  <Link
+                    href={createListingHref}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-cyan-600 px-3 py-2.5 text-sm font-semibold text-white"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Đăng tin
+                  </Link>
+
+
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    className="flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-center text-sm font-medium text-slate-700"
+                  >
+                    Đăng nhập
+                  </Link>
+
+                  <Link
+                    href="/register"
+                    className="flex-1 rounded-lg bg-cyan-600 px-3 py-2.5 text-center text-sm font-semibold text-white"
+                  >
+                    Đăng ký
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}

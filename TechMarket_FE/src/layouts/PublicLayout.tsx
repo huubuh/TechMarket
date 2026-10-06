@@ -4,6 +4,7 @@ import Header from '@/components/ui/Header';
 import ScrollToTop from '@/components/ui/ScrollToTop';
 import ChatDock from '@/features/chat/components/ChatDock';
 import AiChatWidget from '@/features/ai/components/AiChatWidget';
+import RouteBreadcrumbBar from '@/layouts/RouteBreadcrumbBar';
 
 interface PublicLayoutProps {
   minimal?: boolean;
@@ -20,6 +21,7 @@ export default function PublicLayout({
     >
       <ScrollToTop />
       {!minimal && <Header />}
+      {!minimal && !fullScreen && <RouteBreadcrumbBar />}
       <main className={fullScreen ? 'flex min-h-0 flex-1 flex-col' : 'flex-1'}>
         <Outlet />
       </main>

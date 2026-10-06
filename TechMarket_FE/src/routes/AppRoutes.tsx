@@ -1,12 +1,19 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes } from 'react-router-dom';
 import AppLayout from '@/layouts/AppLayout';
 import PublicLayout from '@/layouts/PublicLayout';
+import AccountAreaLayout from '@/layouts/AccountAreaLayout';
 import NotFoundPage from './NotFoundPage';
 import ProtectedRoute from './ProtectedRoute';
-import RoleRoute from './RoleRoute';
 
 const AdminPage = lazy(() => import('@/features/admin/pages/AdminPage'));
+const AdminLayout = lazy(() => import('@/layouts/AdminLayout'));
+const AdminUsersPage = lazy(() => import('@/features/admin/pages/AdminUsersPage'));
+const AdminSellersPage = lazy(() => import('@/features/admin/pages/AdminSellersPage'));
+const AdminListingsPage = lazy(() => import('@/features/admin/pages/AdminListingsPage'));
+const AdminCategoriesPage = lazy(() => import('@/features/admin/pages/AdminCategoriesPage'));
+const AdminCommunityPage = lazy(() => import('@/features/admin/pages/AdminCommunityPage'));
+const AdminReportsPage = lazy(() => import('@/features/admin/pages/AdminReportsPage'));
 const ChatPage = lazy(() => import('@/features/chat/pages/ChatPage'));
 const CommunityPage = lazy(() => import('@/features/community/pages/CommunityPage'));
 const CommunityThreadPage = lazy(
@@ -25,9 +32,11 @@ const ListingDetailPage = lazy(() => import('@/features/listing/pages/ListingDet
 const ListingsPage = lazy(() => import('@/features/listing/pages/ListingsPage'));
 const MapPage = lazy(() => import('@/features/listing/pages/MapPage'));
 const SellerRegisterPage = lazy(() => import('@/features/seller/pages/SellerRegisterPage'));
-const SellerDashboardPage = lazy(() => import('@/features/seller/pages/SellerDashboardPage'));
+const MyListingsPage = lazy(() => import('@/features/seller/pages/MyListingsPage'));
+const LegacyShopRoute = lazy(() => import('@/features/seller/pages/LegacyShopRoute'));
 const ShopDetailPage = lazy(() => import('@/features/seller/pages/ShopDetailPage'));
 const ShopsPage = lazy(() => import('@/features/seller/pages/ShopsPage'));
+const OrdersPage = lazy(() => import('@/features/order/pages/OrdersPage'));
 
 export default function AppRoutes() {
   return (
@@ -60,20 +69,32 @@ export default function AppRoutes() {
       </Route>
 
       <Route element={<ProtectedRoute />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminPage />} />
+          <Route path="users" element={<AdminUsersPage />} />
+          <Route path="sellers" element={<AdminSellersPage />} />
+          <Route path="listings" element={<AdminListingsPage />} />
+          <Route path="categories" element={<AdminCategoriesPage />} />
+          <Route path="community" element={<AdminCommunityPage />} />
+          <Route path="reports" element={<AdminReportsPage />} />
+          <Route path="*" element={<p className="text-sm text-slate-500">Không tìm thấy trang quản trị. <Link to="/admin" className="font-semibold text-cyan-700 underline">Về Tổng quan</Link></p>} />
+        </Route>
         <Route element={<PublicLayout fullScreen />}>
           <Route path="/chat" element={<ChatPage />} />
         </Route>
         <Route element={<AppLayout />}>
           <Route path="/listings/create" element={<CreateListingPage />} />
           <Route path="/listings/:id/edit" element={<EditListingPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/seller/register" element={<SellerRegisterPage />} />
-          <Route element={<RoleRoute roles={['SELLER', 'ADMIN']} />}>
-            <Route path="/seller/dashboard" element={<SellerDashboardPage />} />
+          {/* Giữ layout tài khoản khi đổi tab; các đường dẫn và guard vẫn như cũ. */}
+          <Route element={<AccountAreaLayout />}>
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/my/listings" element={<MyListingsPage />} />
+            <Route path="/my/orders" element={<OrdersPage mode="bought" />} />
+            <Route path="/my/sales" element={<OrdersPage mode="sold" />} />
           </Route>
-          {/* AdminPage performs a fresh server-side role check so a role changed
-              in the database is reflected without requiring a backend change. */}
-          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/shop/manage" element={<LegacyShopRoute destination="profile" />} />
+          <Route path="/seller/dashboard" element={<LegacyShopRoute destination="listings" />} />
         </Route>
       </Route>
       </Routes>
