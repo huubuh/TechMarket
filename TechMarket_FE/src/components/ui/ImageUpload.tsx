@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { UploadCloud, X, Loader2 } from 'lucide-react';
-import { uploadApi } from '@/features/upload/uploadApi';
+import { uploadApi } from '@/features/upload/services/uploadApi';
 import type { UploadedImage } from '@/features/upload/types';
 
 interface ImageUploadProps {
@@ -81,18 +81,18 @@ export default function ImageUpload({ images, onChange, maxFiles = 5 }: ImageUpl
         {images.map((img, index) => (
           <div key={img.publicId || index} className="relative group rounded-xl overflow-hidden border border-slate-700 bg-slate-800 aspect-square">
             {/* eslint-disable-next-html-element-suppression */}
-            <img src={img.url} alt="Uploaded product" className="w-full h-full object-cover" />
+            <img src={img.url} alt="Uploaded product" className="w-full h-full object-contain" />
             <button
               type="button"
               onClick={() => handleRemove(index)}
-              className="absolute top-1.5 right-1.5 p-1 rounded-full bg-slate-900/80 text-slate-300 hover:text-rose-400 backdrop-blur-sm transition"
+              className="absolute top-1.5 right-1.5 p-1 rounded-full bg-slate-900 text-slate-300 hover:text-status-danger transition"
             >
               <X className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setPrimary(index)}
-              className={`absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-[10px] font-bold ${
+              className={`absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-xs font-bold ${
                 img.isPrimary ? 'bg-cyan-500 text-white' : 'bg-slate-900/80 text-slate-300 hover:bg-slate-800'
               }`}
             >
@@ -108,8 +108,8 @@ export default function ImageUpload({ images, onChange, maxFiles = 5 }: ImageUpl
             ) : (
               <>
                 <UploadCloud className="w-6 h-6 text-slate-400 mb-1" />
-                <span className="text-[11px] font-semibold text-slate-300">Tải ảnh lên</span>
-                <span className="text-[9px] text-slate-500">Tối đa {maxFiles} ảnh</span>
+                <span className="text-xs font-semibold text-slate-300">Tải ảnh lên</span>
+                <span className="text-xs text-slate-500">Tối đa {maxFiles} ảnh</span>
               </>
             )}
             <input type="file" accept="image/*" multiple onChange={handleFileChange} disabled={uploading} className="hidden" />
@@ -117,7 +117,7 @@ export default function ImageUpload({ images, onChange, maxFiles = 5 }: ImageUpl
         )}
       </div>
 
-      {error && <p className="text-xs text-rose-400">{error}</p>}
+      {error && <p className="text-xs text-status-danger">{error}</p>}
     </div>
   );
 }
