@@ -4,16 +4,20 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { chatApi } from "../chatApi";
+import { chatApi } from "../services/chatApi";
+import type { ActiveScope } from "@/features/identity/activeIdentityStore";
 import type { ChatAttachmentUpload, Conversation, Message } from "../types";
+import { errorMessage } from "../utils/errorMessage";
 
 const MAX_CHAT_ATTACHMENT_SIZE = 50 * 1024 * 1024;
 
 interface UseChatComposerOptions {
   conversationId?: string;
+  actorScope: ActiveScope;
   sendTyping: (conversationId: string, typing: boolean) => void;
   setMessages: Dispatch<SetStateAction<Message[]>>;
   setError: Dispatch<SetStateAction<string | null>>;
@@ -21,6 +25,7 @@ interface UseChatComposerOptions {
 
 export function useChatComposer({
   conversationId,
+  actorScope,
   sendTyping,
   setMessages,
   setError,
@@ -40,6 +45,15 @@ export function useChatComposer({
   const typingTimerRef = useRef<number | undefined>(undefined);
   const typingSentRef = useRef(false);
   const typingLastSentAtRef = useRef(0);
+  // Giữ id cho tới khi gửi thành công để BE chống trùng khi người dùng gửi lại.
+  const pendingClientMessageIdRef = useRef<string | null>(null);
+  const actorContextRef = useRef({ actorScope, conversationId });
+  const isCurrentActorContext = useCallback(
+    (scope: ActiveScope, id?: string) =>
+      actorContextRef.current.actorScope === scope &&
+      actorContextRef.current.conversationId === id,
+    [],
+  );
 
   const stopTyping = useCallback(
     (id?: string) => {
@@ -61,6 +75,7 @@ export function useChatComposer({
   const handleInputChange = useCallback(
     (value: string) => {
       setInput(value);
+      pendingClientMessageIdRef.current = null;
       if (!conversationId) return;
       if (!value.trim()) {
         stopTyping(conversationId);
@@ -92,20 +107,20 @@ export function useChatComposer({
       setUploading(true);
       setError(null);
       try {
-        const response = await chatApi.uploadAttachment(file);
+        const response = await chatApi.uploadAttachment(file, actorScope);
+        if (!isCurrentActorContext(actorScope, conversationId)) return;
         if (response.data)
           setUploads((current) => [...current, response.data!].slice(0, 5));
       } catch (requestError) {
+        if (!isCurrentActorContext(actorScope, conversationId)) return;
         setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Không thể tải tệp lên.",
+          errorMessage(requestError, "Không thể tải tệp lên."),
         );
       } finally {
-        setUploading(false);
+        if (isCurrentActorContext(actorScope, conversationId)) setUploading(false);
       }
     },
-    [setError],
+    [actorScope, conversationId, isCurrentActorContext, setError],
   );
 
   const removeUpload = useCallback((token: string) => {
@@ -123,13 +138,16 @@ export function useChatComposer({
       setSending(true);
       setInput("");
       setError(null);
+      const clientMessageId = pendingClientMessageIdRef.current ?? crypto.randomUUID();
+      pendingClientMessageIdRef.current = clientMessageId;
       try {
         const response = await chatApi.sendMessage(conversationId, {
-          clientMessageId: crypto.randomUUID(),
+          clientMessageId,
           content: content || undefined,
           attachmentTokens: uploads.map((item) => item.token),
           replyToMessageId: replyTo?.id,
-        });
+        }, actorScope);
+        if (!isCurrentActorContext(actorScope, conversationId)) return;
         if (response.data) {
           setMessages((current) =>
             current.some((item) => item.id === response.data?.id)
@@ -137,21 +155,23 @@ export function useChatComposer({
               : [...current, response.data!],
           );
         }
+        pendingClientMessageIdRef.current = null;
         setUploads([]);
         setReplyTo(null);
       } catch (requestError) {
+        if (!isCurrentActorContext(actorScope, conversationId)) return;
         setInput(content);
         setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Không thể gửi tin nhắn.",
+          errorMessage(requestError, "Không thể gửi tin nhắn."),
         );
       } finally {
-        setSending(false);
+        if (isCurrentActorContext(actorScope, conversationId)) setSending(false);
       }
     },
     [
       conversationId,
+      actorScope,
+      isCurrentActorContext,
       input,
       replyTo?.id,
       sending,
@@ -169,7 +189,9 @@ export function useChatComposer({
           message.conversationId,
           message.id,
           emoji,
+          actorScope,
         );
+        if (!isCurrentActorContext(actorScope, conversationId)) return;
         if (response.data) {
           setMessages((current) =>
             current.map((item) =>
@@ -178,14 +200,13 @@ export function useChatComposer({
           );
         }
       } catch (requestError) {
+        if (!isCurrentActorContext(actorScope, conversationId)) return;
         setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Không thể thả biểu cảm.",
+          errorMessage(requestError, "Không thể thả biểu cảm."),
         );
       }
     },
-    [setError, setMessages],
+    [actorScope, conversationId, isCurrentActorContext, setError, setMessages],
   );
 
   const handleRecall = useCallback(
@@ -201,7 +222,9 @@ export function useChatComposer({
         const response = await chatApi.recallMessage(
           message.conversationId,
           message.id,
+          actorScope,
         );
+        if (!isCurrentActorContext(actorScope, conversationId)) return;
         if (response.data) {
           setMessages((current) =>
             current.map((item) =>
@@ -210,33 +233,34 @@ export function useChatComposer({
           );
         }
       } catch (requestError) {
+        if (!isCurrentActorContext(actorScope, conversationId)) return;
         setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Không thể thu hồi tin nhắn.",
+          errorMessage(requestError, "Không thể thu hồi tin nhắn."),
         );
       } finally {
-        setRecallingMessageId(null);
+        if (isCurrentActorContext(actorScope, conversationId)) setRecallingMessageId(null);
       }
     },
-    [recallingMessageId, setError, setMessages],
+    [actorScope, conversationId, isCurrentActorContext, recallingMessageId, setError, setMessages],
   );
 
   const openForward = useCallback(
     (message: Message) => {
       setForwarding(message);
       void chatApi
-        .getConversations("", 0, 50)
-        .then((response) => setForwardTargets(response.data?.content ?? []))
-        .catch((requestError) =>
+        .getConversations("", 0, 50, actorScope)
+        .then((response) => {
+          if (isCurrentActorContext(actorScope, conversationId))
+            setForwardTargets(response.data?.content ?? []);
+        })
+        .catch((requestError) => {
+          if (!isCurrentActorContext(actorScope, conversationId)) return;
           setError(
-            requestError instanceof Error
-              ? requestError.message
-              : "Không thể tải cuộc trò chuyện.",
-          ),
-        );
+            errorMessage(requestError, "Không thể tải cuộc trò chuyện."),
+          );
+        });
     },
-    [setError],
+    [actorScope, conversationId, isCurrentActorContext, setError],
   );
 
   const handleForward = useCallback(
@@ -247,7 +271,8 @@ export function useChatComposer({
         const response = await chatApi.sendMessage(targetConversation.id, {
           clientMessageId: crypto.randomUUID(),
           forwardedFromMessageId: forwarding.id,
-        });
+        }, actorScope);
+        if (!isCurrentActorContext(actorScope, conversationId)) return;
         if (targetConversation.id === conversationId && response.data) {
           setMessages((current) =>
             current.some((item) => item.id === response.data?.id)
@@ -257,16 +282,15 @@ export function useChatComposer({
         }
         setForwarding(null);
       } catch (requestError) {
+        if (!isCurrentActorContext(actorScope, conversationId)) return;
         setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Không thể chuyển tiếp tin nhắn.",
+          errorMessage(requestError, "Không thể chuyển tiếp tin nhắn."),
         );
       } finally {
-        setForwardSending(false);
+        if (isCurrentActorContext(actorScope, conversationId)) setForwardSending(false);
       }
     },
-    [conversationId, forwardSending, forwarding, setError, setMessages],
+    [actorScope, conversationId, forwardSending, forwarding, isCurrentActorContext, setError, setMessages],
   );
 
   const clearDraft = useCallback(
@@ -278,6 +302,21 @@ export function useChatComposer({
     },
     [stopTyping],
   );
+
+  useLayoutEffect(() => {
+    actorContextRef.current = { actorScope, conversationId };
+    pendingClientMessageIdRef.current = null;
+    stopTyping(conversationId);
+    setInput("");
+    setUploads([]);
+    setReplyTo(null);
+    setForwarding(null);
+    setForwardTargets([]);
+    setSending(false);
+    setForwardSending(false);
+    setUploading(false);
+    setRecallingMessageId(null);
+  }, [actorScope, conversationId, stopTyping]);
 
   return {
     input,

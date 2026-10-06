@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useAuth, useParams } from '@/app/hooks';
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useParams } from '@/app/hooks';
+import { useAuthStore } from '@/features/auth/authStore';
 import Link from '@/components/ui/Link';
 import {
-  ArrowLeft,
   CheckCircle2,
   Eye,
   Loader2,
@@ -13,7 +14,8 @@ import {
   Share2,
   ThumbsUp,
 } from 'lucide-react';
-import { communityApi } from '@/features/community/communityApi';
+import { communityApi } from '@/features/community/services/communityApi';
+import { communityQueryKeys } from '@/features/community/queryKeys';
 
 interface ThreadDetail {
   id: string;
@@ -45,13 +47,29 @@ interface ThreadReply {
 
 export default function VozThreadDetailPage() {
   const { id: threadId = '' } = useParams<{ id: string }>();
-  const { isAuthenticated } = useAuth();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const queryClient = useQueryClient();
 
-  const [thread, setThread] = useState<ThreadDetail | null>(null);
-  const [replies, setReplies] = useState<ThreadReply[]>([]);
-  const [loadingThread, setLoadingThread] = useState(true);
-  const [loadingReplies, setLoadingReplies] = useState(false);
-  const [submittingReply, setSubmittingReply] = useState(false);
+  const threadQuery = useQuery({
+    queryKey: communityQueryKeys.thread(threadId),
+    enabled: Boolean(threadId),
+    queryFn: async () => {
+      const response = await communityApi.getThread<ThreadDetail>(threadId);
+      return response.success ? response.data ?? null : null;
+    },
+  });
+  const repliesQuery = useQuery({
+    queryKey: communityQueryKeys.replies(threadId),
+    enabled: Boolean(threadId),
+    queryFn: async () => {
+      const response = await communityApi.getReplies<ThreadReply[]>(threadId);
+      return response.success ? response.data ?? [] : [];
+    },
+  });
+  const thread = threadQuery.data ?? null;
+  const replies = repliesQuery.data ?? [];
+  const loadingThread = threadQuery.isPending;
+  const loadingReplies = repliesQuery.isPending;
 
   const [isUng, setIsUng] = useState(false);
   const [ungCount, setUngCount] = useState(0);
@@ -61,40 +79,47 @@ export default function VozThreadDetailPage() {
   const [replyText, setReplyText] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const fetchThreadDetail = useCallback(async () => {
-    setLoadingThread(true);
-    try {
-      const res = await communityApi.getThread<ThreadDetail>(threadId);
-      if (res.success && res.data) {
-        setThread(res.data);
-        setUngCount(res.data.likeCount || 0);
-        setIsUng(!!res.data.isLikedByCurrentUser);
-      }
-    } catch {
-      // Ignore load error
-    } finally {
-      setLoadingThread(false);
-    }
-  }, [threadId]);
-
-  const fetchThreadReplies = useCallback(async () => {
-    setLoadingReplies(true);
-    try {
-      const res = await communityApi.getReplies<ThreadReply[]>(threadId);
-      if (res.success && res.data) {
-        setReplies(res.data);
-      }
-    } catch {
-      // Ignore replies load error
-    } finally {
-      setLoadingReplies(false);
-    }
-  }, [threadId]);
-
   useEffect(() => {
-    fetchThreadDetail();
-    fetchThreadReplies();
-  }, [fetchThreadDetail, fetchThreadReplies]);
+    if (!thread) return;
+    setUngCount(thread.likeCount || 0);
+    setIsUng(Boolean(thread.isLikedByCurrentUser));
+  }, [thread]);
+
+  const toggleLikeMutation = useMutation({
+    mutationFn: () => communityApi.toggleLike<ThreadDetail>(threadId),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: communityQueryKeys.thread(threadId) });
+      const previousThread = queryClient.getQueryData<ThreadDetail>(communityQueryKeys.thread(threadId));
+      queryClient.setQueryData<ThreadDetail>(communityQueryKeys.thread(threadId), (current) =>
+        current
+          ? {
+              ...current,
+              isLikedByCurrentUser: !current.isLikedByCurrentUser,
+              likeCount: Math.max(0, current.likeCount + (current.isLikedByCurrentUser ? -1 : 1)),
+            }
+          : current,
+      );
+      return { previousThread };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previousThread) {
+        queryClient.setQueryData(communityQueryKeys.thread(threadId), context.previousThread);
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: communityQueryKeys.thread(threadId) }),
+  });
+  const createReplyMutation = useMutation({
+    mutationFn: (content: string) => communityApi.createReply<ThreadReply>(threadId, content),
+    onSuccess: (response) => {
+      if (response.success && response.data) {
+        queryClient.setQueryData<ThreadReply[]>(communityQueryKeys.replies(threadId), (current) => [
+          ...(current ?? []),
+          response.data!,
+        ]);
+      }
+    },
+  });
+  const submittingReply = createReplyMutation.isPending;
 
   const handleToggleUng = async () => {
     if (!isAuthenticated) {
@@ -102,14 +127,10 @@ export default function VozThreadDetailPage() {
       return;
     }
 
-    const nextUng = !isUng;
-    setIsUng(nextUng);
-    setUngCount((previous) => (nextUng ? previous + 1 : Math.max(0, previous - 1)));
-
     try {
-      await communityApi.toggleLike<ThreadDetail>(threadId);
+      await toggleLikeMutation.mutateAsync();
     } catch {
-      // Keep the existing optimistic reaction behavior.
+      // The mutation restores the previous query snapshot on failure.
     }
   };
 
@@ -138,19 +159,15 @@ export default function VozThreadDetailPage() {
 
     if (!replyText.trim()) return;
 
-    setSubmittingReply(true);
     try {
-      const res = await communityApi.createReply<ThreadReply>(threadId, replyText);
+      const res = await createReplyMutation.mutateAsync(replyText);
       if (res.success && res.data) {
-        setReplies((previous) => [...previous, res.data]);
         setReplyText('');
         setToastMessage('Đã đăng trả lời thành công!');
         setTimeout(() => setToastMessage(null), 2500);
       }
     } catch {
       alert('Đăng trả lời thất bại.');
-    } finally {
-      setSubmittingReply(false);
     }
   };
 
@@ -162,7 +179,7 @@ export default function VozThreadDetailPage() {
 
   if (loadingThread) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f8f9fc] p-4">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
         <div className="flex items-center gap-2 text-sm text-slate-500" role="status">
           <Loader2 className="h-5 w-5 animate-spin text-cyan-600" aria-hidden="true" />
           Đang tải bài viết...
@@ -173,7 +190,7 @@ export default function VozThreadDetailPage() {
 
   if (!thread) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f8f9fc] px-4 py-12">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center">
           <p className="text-sm font-medium text-slate-700">Bài viết này không tồn tại hoặc đã bị xóa.</p>
           <Link
@@ -188,12 +205,12 @@ export default function VozThreadDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8f9fc] px-4 py-6 text-slate-900 sm:px-6 lg:py-8">
+    <div className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6 lg:py-8">
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 top-20 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-sm text-emerald-700 shadow-sm sm:right-6"
+          className="fixed right-4 top-20 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-status-success-border bg-white px-4 py-3 text-sm text-status-success shadow-sm sm:right-6"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{toastMessage}</span>
@@ -201,22 +218,13 @@ export default function VozThreadDetailPage() {
       )}
 
       <div className="mx-auto max-w-4xl space-y-5">
-        <nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Điều hướng bài viết">
-          <Link
-            href="/community"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Quay lại cộng đồng
-          </Link>
-          <span className="text-sm text-slate-500">{thread.channelName}</span>
-        </nav>
+        <p className="text-sm text-slate-500">{thread.channelName}</p>
 
         <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <header className="space-y-3 border-b border-slate-100 p-4 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               {thread.isPinned && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-status-warning">
                   <Pin className="h-3.5 w-3.5" aria-hidden="true" />
                   Đã ghim
                 </span>
@@ -290,9 +298,9 @@ export default function VozThreadDetailPage() {
                 type="button"
                 onClick={handleToggleGach}
                 aria-pressed={isGach}
-                className={`rounded-lg border px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
+                className={`rounded-lg border px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-danger ${
                   isGach
-                    ? 'border-rose-200 bg-rose-50 text-rose-700'
+                    ? 'border-status-danger-border bg-status-danger-soft text-status-danger-strong'
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
@@ -385,6 +393,7 @@ export default function VozThreadDetailPage() {
             <h3 className="text-sm font-semibold text-slate-900">Viết bình luận</h3>
             {isAuthenticated ? (
               <form onSubmit={handleSendReply} className="mt-3 space-y-3">
+                <p className="text-xs text-slate-500">Bình luận sẽ hiển thị bằng tên và ảnh tài khoản cá nhân của bạn.</p>
                 <label htmlFor="thread-reply" className="sr-only">
                   Nội dung bình luận
                 </label>

@@ -2,6 +2,15 @@ export function formatPrice(value: number) {
   return `${new Intl.NumberFormat("vi-VN").format(Number(value) || 0)} ₫`;
 }
 
+export function formatTime(value?: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  const today = new Date();
+  return date.toDateString() === today.toDateString()
+    ? date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+    : date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+}
+
 export function formatLastSeen(value?: string) {
   if (!value) return "Ngoại tuyến";
   const date = new Date(value);

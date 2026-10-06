@@ -6,11 +6,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { chatApi } from "../chatApi";
+import { chatApi } from "../services/chatApi";
 import type { Message } from "../types";
+import type { ActiveScope } from "@/features/identity/activeIdentityStore";
+import { errorMessage } from "../utils/errorMessage";
 
 interface UseChatMessageHistoryOptions {
   conversationId?: string;
+  actorScope: ActiveScope;
   currentUserId?: string;
   messages: Message[];
   setMessages: Dispatch<SetStateAction<Message[]>>;
@@ -21,6 +24,7 @@ interface UseChatMessageHistoryOptions {
 
 export function useChatMessageHistory({
   conversationId,
+  actorScope,
   currentUserId,
   messages,
   setMessages,
@@ -50,7 +54,7 @@ export function useChatMessageHistory({
       setHasOlder(false);
     }
     setLoadingOlder(false);
-  }, [conversationId]);
+  }, [actorScope, conversationId]);
 
   const setInitialPageLast = useCallback(
     (conversationId: string, last: boolean) => {
@@ -79,6 +83,9 @@ export function useChatMessageHistory({
       const response = await chatApi.getMessages(
         conversationId,
         oldest.createdAt,
+        0,
+        50,
+        actorScope,
       );
       if (requestVersion !== requestVersionRef.current) return;
       const olderMessages = [...(response.data?.content ?? [])].reverse();
@@ -108,9 +115,7 @@ export function useChatMessageHistory({
     } catch (requestError) {
       if (requestVersion === requestVersionRef.current) {
         setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Không thể tải tin nhắn cũ.",
+          errorMessage(requestError, "Không thể tải tin nhắn cũ."),
         );
       }
     } finally {
@@ -119,7 +124,7 @@ export function useChatMessageHistory({
         setLoadingOlder(false);
       }
     }
-  }, [conversationId, hasOlder, loading, messages, setError, setMessages]);
+  }, [actorScope, conversationId, hasOlder, loading, messages, setError, setMessages]);
 
   const handleScroll = useCallback(() => {
     const container = containerRef.current;

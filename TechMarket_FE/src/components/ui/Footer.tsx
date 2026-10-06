@@ -1,4 +1,3 @@
-import { Cpu } from 'lucide-react';
 import Link from '@/components/ui/Link';
 
 const FOOTER_LINKS = [
@@ -13,11 +12,8 @@ export default function Footer() {
     <footer className="border-t border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-7 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <div>
-          <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-600 text-white">
-              <Cpu className="h-4 w-4" />
-            </span>
-            TechMarket.AI
+          <Link href="/" className="inline-flex items-center">
+            <img src="/TechMarket.svg" alt="Tech Market" className="h-8 w-auto" />
           </Link>
           <p className="mt-2 text-xs text-slate-500">Mua bán linh kiện PC rõ ràng, thuận tiện và an toàn hơn.</p>
         </div>
