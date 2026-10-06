@@ -1,367 +1,431 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  Building,
   CheckCircle2,
   Clock,
-  FileText,
-  Info,
+  ImagePlus,
   Loader2,
-  ShieldCheck,
+  MapPin,
   Store,
   XCircle,
-} from 'lucide-react';
-import { useAuth, useRouter } from '@/app/hooks';
-import Link from '@/components/ui/Link';
-import { sellerApi } from '@/features/seller/sellerApi';
+} from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@/app/hooks";
+import { useAuthStore } from "@/features/auth/authStore";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import Link from "@/components/ui/Link";
+import SearchableSelect from "@/components/ui/SearchableSelect";
+import { Textarea } from "@/components/ui/textarea";
+import { useAddressProvinces, useProvinceDetails } from "@/features/address";
+import { sellerApi } from "@/features/seller/services/sellerApi";
+import { sellerQueryKeys } from "@/features/seller/queryKeys";
+import type {
+  SellerRequestData,
+  SellerRequestPayload,
+} from "@/features/seller/types";
+import { authApi } from "@/features/auth/services/authApi";
+import { normalizeUserRole } from "@/features/auth/types";
 
-interface SellerRequestData {
-  id: string;
-  shopName: string;
-  identityNumber: string;
-  businessAddress: string;
-  description: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-  rejectionReason?: string;
-  createdAt: string;
-}
+const emptyForm: SellerRequestPayload = {
+  shopName: "",
+  description: "",
+  provinceCode: "",
+  districtCode: "",
+  wardCode: "",
+  addressDetail: "",
+  contactPhone: "",
+};
+
+const controlClass =
+  "mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white";
 
 export default function SellerRegisterPage() {
   const router = useRouter();
-  const { user, isAuthenticated } = useAuth();
-
-  const [existingRequest, setExistingRequest] = useState<SellerRequestData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-
-  const [shopName, setShopName] = useState('');
-  const [identityNumber, setIdentityNumber] = useState('');
-  const [businessAddress, setBusinessAddress] = useState('');
-  const [description, setDescription] = useState('');
-
+  const user = useAuthStore((state) => state.user);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const updateUser = useAuthStore((state) => state.updateUser);
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState<SellerRequestPayload>(emptyForm);
+  const [avatar, setAvatar] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [resubmitId, setResubmitId] = useState<string | null>(null);
+
+  const requestQuery = useQuery({
+    queryKey: sellerQueryKeys.myRequest(user?.id ?? "anonymous"),
+    enabled: isAuthenticated && Boolean(user?.id),
+    queryFn: async () =>
+      (await sellerApi.getMyRequest<SellerRequestData>()).data ?? null,
+  });
+  const existingRequest = requestQuery.data;
+  const provincesQuery = useAddressProvinces();
+  const provinceDetails = useProvinceDetails(form.provinceCode);
+  const provinces = provincesQuery.provinces;
+  const wards = provinceDetails.wards;
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      router.push('/login');
+    if (!isAuthenticated) router.replace("/login");
+  }, [isAuthenticated, router]);
+
+  useEffect(() => {
+    if (!avatar) {
+      setPreview(existingRequest?.avatarUrl ?? null);
       return;
     }
+    const url = URL.createObjectURL(avatar);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [avatar, existingRequest?.avatarUrl]);
 
-    if (user?.role === 'SELLER' || user?.role === 'ADMIN') {
-      setLoading(false);
+  useEffect(() => {
+    if (!existingRequest || existingRequest.status !== "REJECTED") return;
+    setForm({
+      shopName: existingRequest.shopName ?? "",
+      description: existingRequest.description ?? "",
+      provinceCode: existingRequest.provinceCode ?? "",
+      districtCode: existingRequest.districtCode ?? "",
+      wardCode: existingRequest.wardCode ?? "",
+      addressDetail: existingRequest.addressDetail ?? "",
+      contactPhone:
+        existingRequest.contactPhone ?? existingRequest.userPhone ?? "",
+    });
+    setResubmitId(existingRequest.id);
+  }, [existingRequest]);
+
+  useEffect(() => {
+    if (existingRequest?.status !== "APPROVED" || user?.role === "SELLER")
       return;
-    }
+    void authApi
+      .getProfile<{ role?: string }>()
+      .then((response) => {
+        const role = normalizeUserRole(response.data?.role);
+        if (role === "SELLER") updateUser({ role });
+      })
+      .catch(() => {
+        // The approval state is still visible; the next authenticated request can refresh the role.
+      });
+  }, [existingRequest?.status, updateUser, user?.role]);
 
-    loadMyRequest();
-  }, [isAuthenticated, user, router]);
+  const loading = requestQuery.isPending || provincesQuery.isLoading;
+  const submittingMutation = useMutation({
+    mutationFn: async () => {
+      if (!avatar && !resubmitId) throw new Error("Vui lòng chọn ảnh đại diện cửa hàng.");
+      return resubmitId
+        ? sellerApi.resubmitRequest<SellerRequestData>(resubmitId, form, {
+            avatar,
+          })
+        : sellerApi.createRequest<SellerRequestData>(form, { avatar });
+    },
+  });
 
-  const loadMyRequest = async () => {
-    setLoading(true);
-    try {
-      const res = await sellerApi.getMyRequest<SellerRequestData>();
-      if (res.success && res.data) {
-        setExistingRequest(res.data);
-      }
-    } catch {
-      // Ignore request error if not created yet
-    } finally {
-      setLoading(false);
-    }
+  const setField = <K extends keyof SellerRequestPayload>(
+    key: K,
+    value: SellerRequestPayload[K],
+  ) => {
+    setForm((current) => ({ ...current, [key]: value }));
+    setError(null);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
+  const addressLabel = useMemo(() => {
+    const province = provinces.find(
+      (item) => String(item.code) === form.provinceCode,
+    )?.name;
+    const ward = wards.find(
+      (item) => String(item.code) === form.wardCode,
+    )?.name;
+    return [form.addressDetail, ward, province].filter(Boolean).join(", ");
+  }, [form.addressDetail, form.provinceCode, form.wardCode, provinces, wards]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (
+      form.shopName.trim().length < 3 ||
+      !form.provinceCode ||
+      !form.wardCode ||
+      !form.addressDetail.trim()
+    ) {
+      setError("Vui lòng nhập tên cửa hàng và đầy đủ địa chỉ.");
+      return;
+    }
+    if (!/^[0-9+() .-]{8,30}$/.test(form.contactPhone.trim())) {
+      setError("Số điện thoại liên hệ không hợp lệ.");
+      return;
+    }
+    if (!avatar && !resubmitId) {
+      setError("Vui lòng chọn ảnh đại diện cửa hàng.");
+      return;
+    }
     setError(null);
-    setSuccess(null);
-
     try {
-      const res = await sellerApi.createRequest<SellerRequestData>({
-        shopName,
-        identityNumber,
-        businessAddress,
-        description,
-      });
-
-      if (res.success && res.data) {
-        setExistingRequest(res.data);
-        setSuccess('Đã gửi đơn đăng ký Seller thành công! Đang chờ Ban Quản Trị xem xét và phê duyệt.');
+      const response = await submittingMutation.mutateAsync();
+      if (response.data) {
+        queryClient.setQueryData(
+          sellerQueryKeys.myRequest(user?.id ?? "anonymous"),
+          response.data,
+        );
+        setAvatar(null);
+        setResubmitId(null);
       }
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Gửi đơn đăng ký thất bại. Vui lòng thử lại.');
-      }
-    } finally {
-      setSubmitting(false);
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Gửi hồ sơ thất bại.",
+      );
     }
   };
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-        <div className="flex items-center gap-2 text-sm text-slate-600" role="status">
-          <Loader2 className="h-5 w-5 animate-spin text-indigo-600" aria-hidden="true" />
-          Đang kiểm tra trạng thái tài khoản...
-        </div>
+      <main className="flex min-h-[60vh] items-center justify-center gap-2 text-sm text-slate-600">
+        <Loader2 className="w-5 h-5 animate-spin" />
+        Đang tải hồ sơ...
       </main>
     );
   }
 
-  if (user?.role === 'SELLER' || user?.role === 'ADMIN') {
+  // Chưa đọc được hồ sơ cũ hoặc danh sách tỉnh thì không hiện form, tránh gửi hồ sơ khi trạng thái chưa rõ.
+  if (requestQuery.isError || provincesQuery.isError) {
     return (
-      <main className="min-h-screen bg-slate-50 px-4 py-16 sm:px-6">
-        <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-sm">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h1 className="mt-4 text-xl font-semibold text-slate-900">Tài khoản đã có quyền bán hàng</h1>
-          <p className="mt-2 text-sm text-slate-500">Bạn có thể tạo và quản lý tin đăng của gian hàng.</p>
-          <Link
-            href="/listings/create"
-            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700"
+      <main className="max-w-xl px-4 py-16 mx-auto text-center">
+        <p role="alert" className="text-sm text-status-danger-strong">
+          Không tải được thông tin đăng ký cửa hàng.
+        </p>
+        <Button
+          variant="outline"
+          className="mt-4"
+          onClick={() => {
+            void requestQuery.refetch();
+            void provincesQuery.refetch();
+          }}
+        >
+          Thử lại
+        </Button>
+      </main>
+    );
+  }
+
+  if (user?.role === "SELLER" || existingRequest?.status === "APPROVED") {
+    return (
+      <main className="max-w-xl px-4 py-16 mx-auto text-center">
+        <CheckCircle2 className="w-12 h-12 mx-auto text-status-success" />
+        <h1 className="mt-4 text-2xl font-semibold text-slate-900">
+          Cửa hàng đã được duyệt
+        </h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Bạn có thể chuyển sang khu quản trị cửa hàng để đăng sản phẩm và xử lý
+          đơn hàng.
+        </p>
+        <Button asChild className="mt-6">
+          <Link href="/shop/manage">Chuyển sang cửa hàng</Link>
+        </Button>
+      </main>
+    );
+  }
+
+  if (existingRequest?.status === "PENDING" && !resubmitId) {
+    return (
+      <main className="max-w-xl px-4 py-12 mx-auto">
+        <section className="p-6 text-center bg-white border shadow-sm rounded-2xl border-slate-200">
+          <Clock className="w-10 h-10 mx-auto text-status-warning" />
+          <h1 className="mt-4 text-xl font-semibold text-slate-900">
+            Hồ sơ đang chờ admin duyệt
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Bạn sẽ có thể chuyển sang quản trị cửa hàng sau khi hồ sơ được
+            duyệt.
+          </p>
+          <p className="mt-4 text-sm font-medium text-slate-900">
+            {existingRequest.shopName}
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            {existingRequest.contactPhone || existingRequest.userPhone}
+          </p>
+          <Button
+            variant="outline"
+            className="mt-6"
+            onClick={() => void requestQuery.refetch()}
           >
-            Đăng sản phẩm
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
+            Làm mới trạng thái
+          </Button>
+        </section>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6">
-      <div className="mx-auto max-w-[720px] space-y-6">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-sm text-slate-600 transition hover:text-indigo-700"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Trang chủ
+    <main className="min-h-[70vh] bg-slate-50 px-4 py-8 text-slate-900 sm:px-6">
+      <div className="max-w-2xl mx-auto">
+        <Link href="/" className="text-sm text-slate-600 hover:text-cyan-700">
+          ← Trang chủ
         </Link>
-
-        <header className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-            <Store className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900 sm:text-3xl">Đăng ký người bán</h1>
-            <p className="mt-1.5 text-sm text-slate-500">Gửi thông tin để đăng ký gian hàng.</p>
-          </div>
+        <header className="mt-5">
+          <h1 className="flex items-center gap-2 text-2xl font-semibold">
+            <Store className="h-7 w-7 text-cyan-600" />
+            Mở cửa hàng
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Điền thông tin cửa hàng trong một bước. Admin sẽ duyệt hồ sơ trước
+            khi mở quyền quản trị.
+          </p>
         </header>
 
-        {existingRequest ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="request-status-title">
-            <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-              <h2 id="request-status-title" className="text-lg font-semibold text-slate-900">
-                Trạng thái đơn đăng ký
-              </h2>
-
-              {existingRequest.status === 'PENDING' && (
-                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
-                  <Clock className="h-4 w-4" aria-hidden="true" />
-                  Đang chờ duyệt
-                </span>
-              )}
-              {existingRequest.status === 'APPROVED' && (
-                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700">
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  Đã được duyệt
-                </span>
-              )}
-              {existingRequest.status === 'REJECTED' && (
-                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-sm font-medium text-rose-700">
-                  <XCircle className="h-4 w-4" aria-hidden="true" />
-                  Bị từ chối
-                </span>
-              )}
+        <section className="p-6 mt-6 bg-white border shadow-sm rounded-2xl border-slate-200 sm:p-8">
+          {existingRequest?.status === "REJECTED" && (
+            <div className="flex gap-2 p-3 mb-5 text-sm rounded-xl bg-status-danger-soft text-status-danger-strong">
+              <XCircle className="w-5 h-5 shrink-0" />
+              Hồ sơ bị từ chối:{" "}
+              {existingRequest.rejectionReason ||
+                "Vui lòng cập nhật lại thông tin."}
             </div>
-
-            {success && (
-              <div
-                className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"
-                role="status"
-              >
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{success}</span>
-              </div>
-            )}
-
-            <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-slate-500">Tên gian hàng</dt>
-                <dd className="mt-1 font-medium text-slate-900">{existingRequest.shopName}</dd>
-              </div>
-              <div>
-                <dt className="text-slate-500">Số CCCD / MST</dt>
-                <dd className="mt-1 font-medium text-slate-900">{existingRequest.identityNumber}</dd>
-              </div>
-              {existingRequest.businessAddress && (
-                <div className="sm:col-span-2">
-                  <dt className="text-slate-500">Địa chỉ kinh doanh</dt>
-                  <dd className="mt-1 font-medium text-slate-900">{existingRequest.businessAddress}</dd>
-                </div>
-              )}
-              <div className="sm:col-span-2">
-                <dt className="text-slate-500">Ngày gửi</dt>
-                <dd className="mt-1 font-medium text-slate-900">
-                  <time dateTime={existingRequest.createdAt}>
-                    {new Date(existingRequest.createdAt).toLocaleString('vi-VN')}
-                  </time>
-                </dd>
-              </div>
-            </dl>
-
-            {existingRequest.status === 'PENDING' && (
-              <div className="mt-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Đơn đăng ký đang được quản trị viên xem xét.</span>
-              </div>
-            )}
-
-            {existingRequest.status === 'REJECTED' && (
-              <div className="mt-5 space-y-4">
-                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-                  <p className="font-medium">Lý do từ chối</p>
-                  <p className="mt-1">{existingRequest.rejectionReason || 'Thông tin chưa đạt yêu cầu xác minh.'}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setExistingRequest(null)}
-                  className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700"
-                >
-                  Nộp lại đơn đăng ký
-                </button>
-              </div>
-            )}
-          </section>
-        ) : (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="seller-form-title">
-            <h2 id="seller-form-title" className="text-lg font-semibold text-slate-900">
-              Thông tin gian hàng
-            </h2>
-
-            {error && (
-              <div
-                className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
-                role="alert"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {success && (
-              <div
-                className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"
-                role="status"
-              >
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{success}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-              <div>
-                <label htmlFor="shop-name" className="text-sm font-medium text-slate-700">
-                  Tên gian hàng <span className="text-rose-600">*</span>
-                </label>
-                <div className="relative mt-1.5">
-                  <Store
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                    aria-hidden="true"
+          )}
+          {error && (
+            <p
+              role="alert"
+              className="p-3 mb-5 text-sm rounded-xl bg-status-danger-soft text-status-danger-strong"
+            >
+              {error}
+            </p>
+          )}
+          <form onSubmit={submit} className="space-y-5">
+            <div>
+              <p className="text-sm font-medium text-slate-700">
+                Ảnh đại diện cửa hàng{" "}
+                <span className="text-status-danger">*</span>
+              </p>
+              <label className="flex items-center justify-center mt-2 overflow-hidden border border-dashed cursor-pointer min-h-32 rounded-2xl border-slate-300 bg-slate-50 hover:border-cyan-500">
+                {preview ? (
+                  <img
+                    src={preview}
+                    alt="Ảnh đại diện cửa hàng"
+                    className="object-cover w-32 h-32 rounded-full"
                   />
-                  <input
-                    id="shop-name"
-                    type="text"
-                    required
-                    placeholder="Nhập tên gian hàng"
-                    value={shopName}
-                    onChange={(e) => setShopName(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="identity-number" className="text-sm font-medium text-slate-700">
-                  Số CCCD / CMND hoặc mã số thuế <span className="text-rose-600">*</span>
-                </label>
-                <div className="relative mt-1.5">
-                  <FileText
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="identity-number"
-                    type="text"
-                    required
-                    placeholder="Nhập thông tin định danh"
-                    value={identityNumber}
-                    onChange={(e) => setIdentityNumber(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="business-address" className="text-sm font-medium text-slate-700">
-                  Địa chỉ kinh doanh
-                </label>
-                <div className="relative mt-1.5">
-                  <Building
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="business-address"
-                    type="text"
-                    placeholder="Nhập địa chỉ (nếu có)"
-                    value={businessAddress}
-                    onChange={(e) => setBusinessAddress(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="shop-description" className="text-sm font-medium text-slate-700">
-                  Mô tả sản phẩm kinh doanh
-                </label>
-                <textarea
-                  id="shop-description"
-                  rows={4}
-                  placeholder="Mô tả ngắn về các sản phẩm bạn kinh doanh"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    Đang gửi đơn...
-                  </>
                 ) : (
-                  <>
-                    Gửi đơn đăng ký
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </>
+                  <span className="flex flex-col items-center gap-2 text-sm text-slate-500">
+                    <ImagePlus className="w-8 h-8" />
+                    Chọn ảnh JPG, PNG hoặc WebP (tối đa 5 MB)
+                  </span>
                 )}
-              </button>
-            </form>
-          </section>
-        )}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(event) =>
+                    setAvatar(event.target.files?.[0] ?? null)
+                  }
+                />
+              </label>
+            </div>
+            <label className="block text-sm font-medium text-slate-700">
+              Tên cửa hàng <span className="text-status-danger">*</span>
+              <Input
+                className={controlClass}
+                value={form.shopName}
+                maxLength={100}
+                onChange={(event) => setField("shopName", event.target.value)}
+              />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Giới thiệu cửa hàng{" "}
+              <span className="font-normal text-slate-400">
+                (không bắt buộc)
+              </span>
+              <Textarea
+                className="mt-1.5 min-h-28"
+                maxLength={1000}
+                value={form.description}
+                onChange={(event) =>
+                  setField("description", event.target.value)
+                }
+              />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Điện thoại liên hệ <span className="text-status-danger">*</span>
+              <Input
+                className={controlClass}
+                value={form.contactPhone}
+                maxLength={30}
+                onChange={(event) =>
+                  setField("contactPhone", event.target.value)
+                }
+              />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm font-medium text-slate-700">
+                Tỉnh/thành phố <span className="text-status-danger">*</span>
+                <SearchableSelect
+                  value={form.provinceCode}
+                  required
+                  options={provinces.map((item) => ({
+                    value: String(item.code),
+                    label: item.name,
+                  }))}
+                  placeholder="Chọn tỉnh/thành phố"
+                  onChange={(value) =>
+                    setForm((current) => ({
+                      ...current,
+                      provinceCode: value,
+                      districtCode: "",
+                      wardCode: "",
+                    }))
+                  }
+                  inputClassName={controlClass}
+                />
+              </label>
+              <label className="block text-sm font-medium text-slate-700">
+                Phường/xã <span className="text-status-danger">*</span>
+                <SearchableSelect
+                  value={form.wardCode}
+                  required
+                  disabled={!form.provinceCode || provinceDetails.isLoading}
+                  options={wards.map((item) => ({
+                    value: String(item.code),
+                    label: item.name,
+                  }))}
+                  placeholder={
+                    provinceDetails.isLoading ? "Đang tải..." : "Chọn phường/xã"
+                  }
+                  onChange={(value) => setField("wardCode", value)}
+                  inputClassName={controlClass}
+                />
+              </label>
+            </div>
+            <label className="block text-sm font-medium text-slate-700">
+              Địa chỉ chi tiết <span className="text-status-danger">*</span>
+              <Input
+                className={controlClass}
+                value={form.addressDetail}
+                maxLength={500}
+                placeholder="Số nhà, tên đường"
+                onChange={(event) =>
+                  setField("addressDetail", event.target.value)
+                }
+              />
+            </label>
+            {addressLabel && (
+              <p className="flex items-center gap-2 text-xs text-slate-500">
+                <MapPin className="w-4 h-4" />
+                {addressLabel}
+              </p>
+            )}
+            <Button
+              type="submit"
+              disabled={submittingMutation.isPending}
+              className="w-full"
+            >
+              {submittingMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Đang gửi hồ sơ...
+                </>
+              ) : resubmitId ? (
+                "Gửi lại hồ sơ"
+              ) : (
+                "Gửi hồ sơ mở cửa hàng"
+              )}
+            </Button>
+          </form>
+        </section>
       </div>
     </main>
   );

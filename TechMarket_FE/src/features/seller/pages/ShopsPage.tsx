@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   MapPin,
   MessageCircle,
@@ -8,11 +11,12 @@ import {
   Search,
   ShieldCheck,
   Star,
-  Store,
 } from "lucide-react";
-import { useAuth } from "@/app/hooks";
+
+import { useAuthStore } from "@/features/auth/authStore";
 import Link from "@/components/ui/Link";
-import { sellerApi } from "@/features/seller/sellerApi";
+import { sellerApi } from "@/features/seller/services/sellerApi";
+import { sellerQueryKeys } from "@/features/seller/queryKeys";
 
 interface ShopItem {
   id: string;
@@ -30,71 +34,42 @@ interface ShopItem {
   createdAt: string;
 }
 
+interface ShopPage {
+  content: ShopItem[];
+  totalPages: number;
+  last: boolean;
+}
+
+const EMPTY_PAGE: ShopPage = { content: [], totalPages: 0, last: true };
+
 export default function ShopDirectoryPage() {
-  const { user, isAuthenticated } = useAuth();
+  const user = useAuthStore((state) => state.user);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
-  const [shops, setShops] = useState<ShopItem[]>([]);
   const [keyword, setKeyword] = useState("");
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchShops();
-  }, []);
-
-  const fetchShops = async (searchKeyword = "") => {
-    setLoading(true);
-    try {
-      const res = await sellerApi.getShops<{ content: ShopItem[] }>(
-        searchKeyword,
-      );
-      if (res.success && res.data?.content) {
-        setShops(res.data.content);
-      }
-    } catch {
-      // Ignore shop load failure
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [appliedKeyword, setAppliedKeyword] = useState("");
+  const [page, setPage] = useState(0);
+  const shopsQuery = useQuery({
+    queryKey: sellerQueryKeys.shops(appliedKeyword, page),
+    queryFn: async () => {
+      const res = await sellerApi.getShops<ShopPage>(appliedKeyword, page);
+      return res.success && res.data ? res.data : EMPTY_PAGE;
+    },
+    placeholderData: keepPreviousData,
+  });
+  const shops = shopsQuery.data?.content ?? [];
+  const totalPages = Math.max(shopsQuery.data?.totalPages ?? 0, 1);
+  const loading = shopsQuery.isPending;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchShops(keyword);
+    setAppliedKeyword(keyword);
+    setPage(0);
   };
-
-  const isSeller = user?.role === "SELLER" || user?.role === "ADMIN";
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6">
       <div className="mx-auto max-w-[1200px] space-y-6">
-        {isAuthenticated && user && (
-          <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                <Store className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div>
-                <h2 className="font-semibold text-slate-900">
-                  {isSeller ? "Gian hàng của bạn" : "Bắt đầu bán hàng"}
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {isSeller
-                    ? "Quản lý sản phẩm và xem trang gian hàng."
-                    : "Đăng ký tài khoản người bán để tạo gian hàng."}
-                </p>
-              </div>
-            </div>
-
-            <Link
-              href={isSeller ? `/shops/${user.id}` : "/seller/register"}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700"
-            >
-              {isSeller ? "Xem gian hàng" : "Đăng ký bán hàng"}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </section>
-        )}
-
         <section className="space-y-5" aria-labelledby="shop-directory-title">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
@@ -122,28 +97,42 @@ export default function ShopDirectoryPage() {
                 <input
                   id="shop-search"
                   type="search"
-                  placeholder="Tên gian hàng, chủ shop, khu vực"
+                  placeholder="Tìm theo tên gian hàng"
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
-                className="h-10 shrink-0 rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white transition hover:bg-indigo-700"
+                className="h-10 shrink-0 rounded-xl bg-cyan-600 px-4 text-sm font-medium text-white transition hover:bg-cyan-700"
               >
                 Tìm kiếm
               </button>
             </form>
           </div>
 
-          {loading ? (
+          {shopsQuery.isError ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center gap-3 rounded-2xl border border-status-danger-border bg-status-danger-soft px-5 py-10 text-center text-sm text-status-danger-strong"
+            >
+              Không tải được danh sách cửa hàng.
+              <button
+                type="button"
+                onClick={() => void shopsQuery.refetch()}
+                className="h-9 rounded-xl border border-slate-200 bg-white px-4 text-slate-700 transition hover:bg-slate-50"
+              >
+                Thử lại
+              </button>
+            </div>
+          ) : loading ? (
             <div
               className="flex min-h-48 items-center justify-center gap-2 text-sm text-slate-500"
               role="status"
             >
               <Loader2
-                className="h-5 w-5 animate-spin text-indigo-600"
+                className="h-5 w-5 animate-spin text-cyan-600"
                 aria-hidden="true"
               />
               Đang tải danh sách cửa hàng...
@@ -160,7 +149,7 @@ export default function ShopDirectoryPage() {
                   className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-indigo-50 font-semibold text-indigo-700">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-cyan-50 font-semibold text-cyan-700">
                       {shop.avatarUrl ? (
                         <img
                           src={shop.avatarUrl}
@@ -183,7 +172,7 @@ export default function ShopDirectoryPage() {
                         </h2>
                         {shop.isVerified && (
                           <ShieldCheck
-                            className="h-4 w-4 shrink-0 text-emerald-600"
+                            className="h-4 w-4 shrink-0 text-status-success"
                             aria-label="Đã xác minh"
                           />
                         )}
@@ -191,6 +180,11 @@ export default function ShopDirectoryPage() {
                       <p className="truncate text-sm text-slate-500">
                         {shop.ownerFullName}
                       </p>
+                      {isAuthenticated && user?.id === shop.id && (
+                        <span className="mt-1 inline-flex rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-medium text-cyan-700">
+                          Cửa hàng của bạn
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -203,7 +197,7 @@ export default function ShopDirectoryPage() {
                   <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-4 text-sm">
                     <div className="flex items-center gap-1.5 text-slate-600">
                       <Star
-                        className="h-4 w-4 fill-amber-400 text-amber-400"
+                        className="h-4 w-4 fill-status-rating-fill text-status-rating"
                         aria-hidden="true"
                       />
                       <dt className="sr-only">Đánh giá</dt>
@@ -235,23 +229,56 @@ export default function ShopDirectoryPage() {
                   <div className="mt-auto flex gap-2 pt-5">
                     <Link
                       href={`/shops/${shop.id}`}
-                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700"
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-cyan-700"
                     >
                       Xem gian hàng
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
-                    <Link
-                      href={`/chat?sellerId=${shop.id}`}
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
-                      title="Nhắn tin với gian hàng"
-                      aria-label={`Nhắn tin với ${shop.shopName}`}
-                    >
-                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                    </Link>
+                    {(!isAuthenticated || user?.id !== shop.id) && (
+                      <Link
+                        href={`/chat?sellerId=${shop.id}&scope=SHOP`}
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-cyan-200 hover:bg-cyan-50 hover:text-cyan-700"
+                        title="Nhắn tin với gian hàng"
+                        aria-label={`Nhắn tin với ${shop.shopName}`}
+                      >
+                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    )}
                   </div>
                 </article>
               ))}
             </div>
+          )}
+
+          {totalPages > 1 && (
+            <nav
+              className="flex items-center justify-between text-sm text-slate-500"
+              aria-label="Phân trang cửa hàng"
+            >
+              <span>
+                Trang {page + 1} / {totalPages}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 0}
+                  onClick={() => setPage(page - 1)}
+                  className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  Trước
+                </button>
+                <button
+                  type="button"
+                  disabled={shopsQuery.data?.last ?? true}
+                  onClick={() => setPage(page + 1)}
+                  className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
+                >
+                  Sau
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </nav>
           )}
         </section>
       </div>
