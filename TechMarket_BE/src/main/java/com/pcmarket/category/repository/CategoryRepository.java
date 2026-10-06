@@ -15,7 +15,11 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     boolean existsBySlug(String slug);
 
-    @Query("SELECT c FROM Category c WHERE c.parent IS NULL ORDER BY c.sortOrder ASC")
+    boolean existsBySlugAndIdNot(String slug, Long id);
+
+    boolean existsByParentId(Long parentId);
+
+    @Query("SELECT c FROM Category c WHERE c.parent IS NULL ORDER BY c.sortOrder ASC, c.id ASC")
     List<Category> findRootCategories();
 
     List<Category> findByParentIdOrderBySortOrderAsc(Long parentId);
