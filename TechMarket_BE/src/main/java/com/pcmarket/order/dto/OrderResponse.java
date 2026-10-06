@@ -38,6 +38,8 @@ public class OrderResponse {
     private PaymentMethod paymentMethod;
     private String buyerNote;
     private OrderStatus status;
+    private String reviewId;
+    private boolean canReview;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -69,6 +71,7 @@ public class OrderResponse {
         private BigDecimal price;
         private String primaryImageUrl;
         private String itemCondition;
+        private String listingScope;
     }
 
     public static OrderResponse fromEntity(Order order) {
@@ -104,6 +107,7 @@ public class OrderResponse {
                         .primaryImageUrl(primaryImage)
                         .itemCondition(order.getListing().getItemCondition() != null
                                 ? order.getListing().getItemCondition().name() : null)
+                        .listingScope(order.getListing().getListingScope().name())
                         .build())
                 .quantity(order.getQuantity())
                 .price(order.getPrice())

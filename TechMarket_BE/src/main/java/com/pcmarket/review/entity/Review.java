@@ -2,6 +2,7 @@ package com.pcmarket.review.entity;
 
 import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.user.entity.User;
+import com.pcmarket.order.entity.Order;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -31,9 +32,18 @@ public class Review {
     @JoinColumn(name = "seller_id", nullable = false)
     private User seller;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "target_scope", nullable = false)
+    @Builder.Default
+    private ReviewTargetScope targetScope = ReviewTargetScope.PERSONAL;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "listing_id")
     private Listing listing;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_id", unique = true)
+    private Order purchaseOrder;
 
     @Column(nullable = false)
     private Integer rating;

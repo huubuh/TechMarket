@@ -25,7 +25,7 @@ public class Order {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "order_code", nullable = false, unique = true, length = 32)
+    @Column(name = "order_code", nullable = false, unique = true)
     private String orderCode;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -78,7 +78,7 @@ public class Order {
     @Column(name = "payment_method", nullable = false)
     private PaymentMethod paymentMethod;
 
-    @Column(name = "buyer_note", length = 1000)
+    @Column(name = "buyer_note")
     private String buyerNote;
 
     @Enumerated(EnumType.STRING)
