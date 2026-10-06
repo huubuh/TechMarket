@@ -1,5 +1,20 @@
 import { apiRequest } from '@/services/axiosClient';
 
+export type OrderScope = 'PERSONAL' | 'SHOP';
+export type OrderMode = 'bought' | 'sold';
+export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'SHIPPING' | 'COMPLETED' | 'CANCELLED';
+export type ShippingMethod = 'COD' | 'IN_PERSON';
+export type PaymentMethod = 'COD' | 'BANK_TRANSFER';
+
+export interface OrderPageData {
+  content: OrderItemData[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  last: boolean;
+}
+
 export interface CreateOrderPayload {
   listingId: string;
   quantity: number;
@@ -36,6 +51,7 @@ export interface OrderItemData {
     price: number;
     primaryImageUrl?: string;
     itemCondition?: string;
+    listingScope: OrderScope;
   };
   quantity: number;
   price: number;
@@ -47,43 +63,47 @@ export interface OrderItemData {
   shippingCity?: string;
   shippingDistrict?: string;
   shippingWard?: string;
-  shippingMethod: 'COD' | 'IN_PERSON';
-  paymentMethod: 'COD' | 'BANK_TRANSFER';
+  shippingMethod: ShippingMethod;
+  paymentMethod: PaymentMethod;
   buyerNote?: string;
-  status: 'PENDING' | 'CONFIRMED' | 'SHIPPING' | 'COMPLETED' | 'CANCELLED';
+  status: OrderStatus;
+  reviewId?: string | null;
+  canReview: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 export const orderApi = {
-  createOrder: <T = OrderItemData>(payload: CreateOrderPayload) =>
-    apiRequest<T>({
+  createOrder: (payload: CreateOrderPayload) =>
+    apiRequest<OrderItemData>({
       url: '/orders',
       method: 'POST',
       data: payload,
+      actorScope: 'PERSONAL',
     }),
 
-  getBoughtOrders: <T>(params?: Record<string, string>) =>
-    apiRequest<T>({
+  getBoughtOrders: (params?: Record<string, string>) =>
+    apiRequest<OrderPageData>({
       url: '/orders/bought',
       params,
+      actorScope: 'PERSONAL',
     }),
 
-  getSoldOrders: <T>(params?: Record<string, string>) =>
-    apiRequest<T>({
+  getSoldOrders: (params?: Record<string, string>) =>
+    apiRequest<OrderPageData>({
       url: '/orders/sold',
       params,
+      actorScope: params?.listingScope === 'SHOP' ? 'SHOP' : 'PERSONAL',
     }),
 
-  getOrder: <T>(id: number | string) =>
-    apiRequest<T>({
-      url: `/orders/${id}`,
-    }),
+  getOrder: (id: number | string, actorScope: OrderScope = 'PERSONAL') =>
+    apiRequest<OrderItemData>({ url: '/orders/' + id, actorScope }),
 
-  updateOrderStatus: <T>(id: number | string, status: string) =>
-    apiRequest<T>({
+  updateOrderStatus: (id: number | string, status: OrderStatus, actorScope: OrderScope) =>
+    apiRequest<OrderItemData>({
       url: `/orders/${id}/status`,
       method: 'PATCH',
       data: { status },
+      actorScope,
     }),
 };
