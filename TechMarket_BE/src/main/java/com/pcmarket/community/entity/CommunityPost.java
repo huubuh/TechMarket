@@ -39,7 +39,7 @@ public class CommunityPost {
     @Column(name = "image_url")
     private String imageUrl;
 
-    @Column(name = "prefix", length = 50)
+    @Column(name = "prefix")
     @Builder.Default
     private String prefix = "[Tư vấn]";
 
