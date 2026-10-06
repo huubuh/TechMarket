@@ -1,28 +1,59 @@
 package com.pcmarket.listing.repository;
 
+import com.pcmarket.common.projection.DailyCount;
 import com.pcmarket.listing.entity.Listing;
+import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpecificationExecutor<Listing> {
 
-    Page<Listing> findBySellerId(UUID sellerId, Pageable pageable);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Listing l where l.id = :id")
+    Optional<Listing> findByIdForUpdate(@Param("id") UUID id);
 
-    long countBySellerId(UUID sellerId);
+    long countBySellerIdAndListingScopeAndStatus(UUID sellerId, ListingScope listingScope, ListingStatus status);
 
-    Page<Listing> findByCategoryIdAndStatus(Long categoryId, ListingStatus status, Pageable pageable);
+    boolean existsByCategoryId(Long categoryId);
 
+    // Tăng trực tiếp trong DB để không mất lượt khi nhiều người xem cùng lúc.
     @Modifying
     @Query("UPDATE Listing l SET l.viewCount = l.viewCount + 1 WHERE l.id = :id")
     void incrementViewCount(@Param("id") UUID id);
+
+    @Query(value = """
+            SELECT COUNT(*) AS "totalListings",
+                   COUNT(*) FILTER (WHERE status = 'ACTIVE') AS "activeListings",
+                   COUNT(*) FILTER (WHERE status <> 'DRAFT') AS "nonDraftListings"
+            FROM listings
+            """, nativeQuery = true)
+    OverviewCounts getOverviewCounts();
+
+    @Query(value = """
+            SELECT CAST(created_at AS DATE) AS date, COUNT(*) AS count
+            FROM listings
+            WHERE status <> 'DRAFT' AND created_at >= :start AND created_at < :end
+            GROUP BY CAST(created_at AS DATE)
+            ORDER BY date
+            """, nativeQuery = true)
+    List<DailyCount> countNewListingsByDay(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    interface OverviewCounts {
+        long getTotalListings();
+        long getActiveListings();
+        long getNonDraftListings();
+    }
 }

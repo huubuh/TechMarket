@@ -22,7 +22,7 @@ public class ListingImage {
     @JoinColumn(name = "listing_id", nullable = false)
     private Listing listing;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 500)
     private String url;
 
     @Column(name = "public_id")
