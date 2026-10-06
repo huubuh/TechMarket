@@ -1,5 +1,8 @@
 import {
+  type MouseEvent,
   type PointerEvent,
+  useCallback,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -7,9 +10,12 @@ import {
 } from "react";
 import {
   Box,
+  ChevronLeft,
+  ChevronRight,
   Cpu,
   Disc3,
   HardDrive,
+  Grid2X2,
   Headphones,
   Keyboard,
   Laptop,
@@ -26,35 +32,74 @@ import {
   Webcam,
 } from "lucide-react";
 import Link from "@/components/ui/Link";
+import CategoryIcon from "@/features/listing/components/CategoryIcon";
 import {
   flattenCategories,
   type CategoryOption,
 } from "@/features/listing/types";
 
-// Icons and colors are presentation concerns; category names/slugs come from
-// the API so newly-added categories do not require a frontend release.
+// Chỉ gán icon dự phòng và màu nền ở frontend; danh mục và ảnh lấy từ API.
 const CATEGORY_PRESENTATION: Record<
   string,
   { icon: LucideIcon; tone: string }
 > = {
-  cpu: { icon: Cpu, tone: "bg-indigo-50 text-indigo-600" },
-  mainboard: { icon: HardDrive, tone: "bg-sky-50 text-sky-600" },
-  vga: { icon: Zap, tone: "bg-rose-50 text-rose-600" },
-  ram: { icon: MemoryStick, tone: "bg-emerald-50 text-emerald-600" },
-  storage: { icon: Disc3, tone: "bg-amber-50 text-amber-600" },
-  psu: { icon: Box, tone: "bg-orange-50 text-orange-600" },
-  "case-vo-may-tinh": { icon: Monitor, tone: "bg-violet-50 text-violet-600" },
+  cpu: {
+    icon: Cpu,
+    tone: "bg-category-indigo/10 text-category-indigo",
+  },
+  mainboard: {
+    icon: HardDrive,
+    tone: "bg-category-sky/10 text-category-sky",
+  },
+  vga: {
+    icon: Zap,
+    tone: "bg-category-rose/10 text-category-rose",
+  },
+  ram: {
+    icon: MemoryStick,
+    tone: "bg-category-emerald/10 text-category-emerald",
+  },
+  storage: {
+    icon: Disc3,
+    tone: "bg-category-amber/10 text-category-amber",
+  },
+  psu: {
+    icon: Box,
+    tone: "bg-category-orange/10 text-category-orange",
+  },
+  "case-vo-may-tinh": {
+    icon: Monitor,
+    tone: "bg-category-violet/10 text-category-violet",
+  },
   "tan-nhiet-cpu": { icon: Snowflake, tone: "bg-cyan-50 text-cyan-700" },
-  laptop: { icon: Laptop, tone: "bg-blue-50 text-blue-600" },
-  "man-hinh": { icon: Monitor, tone: "bg-violet-50 text-violet-600" },
+  laptop: { icon: Laptop, tone: "bg-category-blue/10 text-category-blue" },
+  "man-hinh": { icon: Monitor, tone: "bg-category-violet/10 text-category-violet" },
   "ban-phim": { icon: Keyboard, tone: "bg-slate-100 text-slate-600" },
   chuot: { icon: Mouse, tone: "bg-slate-100 text-slate-600" },
-  "tai-nghe": { icon: Headphones, tone: "bg-pink-50 text-pink-600" },
-  loa: { icon: Speaker, tone: "bg-orange-50 text-orange-600" },
-  webcam: { icon: Webcam, tone: "bg-rose-50 text-rose-600" },
-  "thiet-bi-mang": { icon: Router, tone: "bg-teal-50 text-teal-600" },
-  "pc-nguyen-bo": { icon: PcCase, tone: "bg-indigo-50 text-indigo-600" },
-  network: { icon: Network, tone: "bg-teal-50 text-teal-600" },
+  "tai-nghe": {
+    icon: Headphones,
+    tone: "bg-category-pink/10 text-category-pink",
+  },
+  loa: {
+    icon: Speaker,
+    tone: "bg-category-orange/10 text-category-orange",
+  },
+  webcam: {
+    icon: Webcam,
+    tone: "bg-category-rose/10 text-category-rose",
+  },
+  "thiet-bi-mang": {
+    icon: Router,
+    tone: "bg-category-teal/10 text-category-teal",
+  },
+  "pc-nguyen-bo": {
+    icon: PcCase,
+    tone: "bg-category-indigo/10 text-category-indigo",
+  },
+  network: {
+    icon: Network,
+    tone: "bg-category-teal/10 text-category-teal",
+  },
 };
 
 const DEFAULT_CATEGORY_PRESENTATION = {
@@ -74,6 +119,8 @@ export default function CategoryCarousel({
   error = false,
 }: CategoryCarouselProps) {
   const categoryScrollRef = useRef<HTMLDivElement>(null);
+  const categoryContentRef = useRef<HTMLDivElement>(null);
+  const scrollId = useId();
   const categoryDragRef = useRef({
     active: false,
     dragging: false,
@@ -82,19 +129,60 @@ export default function CategoryCarousel({
     lastX: 0,
     moved: false,
   });
-  const categoryLoopRef = useRef({ groupWidth: 0 });
   const suppressCategoryClickRef = useRef(false);
   const [isCategoryDragging, setIsCategoryDragging] = useState(false);
+  const [scrollState, setScrollState] = useState({ previous: false, next: false });
 
   const leafCategories = useMemo(
     () => flattenCategories(categories),
     [categories],
   );
 
+  const updateScrollState = useCallback(() => {
+    const container = categoryScrollRef.current;
+    if (!container) return;
+
+    const maximum = container.scrollWidth - container.clientWidth;
+    const previous = maximum > 1 && container.scrollLeft > 1;
+    const next = maximum > 1 && container.scrollLeft < maximum - 1;
+    setScrollState((current) =>
+      current.previous === previous && current.next === next
+        ? current
+        : { previous, next },
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    const container = categoryScrollRef.current;
+    const content = categoryContentRef.current;
+    if (!container || !content) return;
+
+    // Theo dõi cả vùng nhìn thấy và nội dung để nút/fade đúng sau resize hoặc đổi dữ liệu.
+    const observer = new ResizeObserver(updateScrollState);
+    observer.observe(container);
+    observer.observe(content);
+    updateScrollState();
+    return () => observer.disconnect();
+  }, [leafCategories, loading, updateScrollState]);
+
+  const scrollCategories = (direction: number) => {
+    const container = categoryScrollRef.current;
+    if (!container) return;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    container.scrollBy({
+      left: direction * container.clientWidth,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  };
+
   const handleCategoryPointerDown = (
     event: PointerEvent<HTMLDivElement>,
   ) => {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
+    suppressCategoryClickRef.current = false;
+    // Thiết bị cảm ứng dùng cuộn tự nhiên, giữ cả swipe ngang và cuộn dọc trang.
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
 
     const container = categoryScrollRef.current;
     if (!container) return;
@@ -120,7 +208,7 @@ export default function CategoryCarousel({
     const verticalDistance = event.clientY - drag.startY;
 
     if (!drag.dragging) {
-      // Let normal page scrolling win when the gesture is primarily vertical.
+      // Không bắt đầu kéo ngang khi thao tác chủ yếu theo chiều dọc.
       if (
         Math.abs(verticalDistance) > 8 &&
         Math.abs(verticalDistance) > Math.abs(distance)
@@ -128,12 +216,11 @@ export default function CategoryCarousel({
         drag.active = false;
         return;
       }
-      // A small tolerance keeps a normal click from becoming a drag.
+      // Ngưỡng nhỏ giúp phân biệt click thông thường với thao tác kéo.
       if (Math.abs(distance) <= 8) return;
 
       drag.dragging = true;
       drag.moved = true;
-      drag.lastX = event.clientX;
       setIsCategoryDragging(true);
       container.setPointerCapture(event.pointerId);
     }
@@ -155,111 +242,152 @@ export default function CategoryCarousel({
     }
 
     if (drag.moved) {
-      // A drag also generates a click on an anchor in some browsers. Ignore
-      // that synthetic click so dragging never opens a category accidentally.
+      // Chặn click phát sinh sau kéo; lần nhấn tiếp theo hoặc bàn phím vẫn điều hướng.
       suppressCategoryClickRef.current = true;
-      window.setTimeout(() => {
-        suppressCategoryClickRef.current = false;
-      }, 300);
     }
   };
-
-  const handleCategoryScroll = () => {
-    const container = categoryScrollRef.current;
-    const groupWidth = categoryLoopRef.current.groupWidth;
-    if (!container || groupWidth <= 0) return;
-
-    // The middle copy is the visible starting point. Re-centering by one
-    // copy makes the list appear infinite in either direction.
-    if (container.scrollLeft < groupWidth) {
-      container.scrollLeft += groupWidth;
-    } else if (container.scrollLeft >= groupWidth * 2) {
-      container.scrollLeft -= groupWidth;
-    }
-  };
-
-  useLayoutEffect(() => {
-    const container = categoryScrollRef.current;
-    if (!container || leafCategories.length === 0) return;
-
-    const firstGroup = container.querySelector<HTMLElement>(
-      '[data-category-group="0"]',
-    );
-    const middleGroup = container.querySelector<HTMLElement>(
-      '[data-category-group="1"]',
-    );
-    if (!firstGroup || !middleGroup) return;
-
-    const groupWidth = middleGroup.offsetLeft - firstGroup.offsetLeft;
-    if (groupWidth <= 0) return;
-
-    categoryLoopRef.current.groupWidth = groupWidth;
-    container.scrollLeft = groupWidth;
-  }, [leafCategories.length]);
 
   const handleCategoryClickCapture = (
-    event: React.MouseEvent<HTMLDivElement>,
+    event: MouseEvent<HTMLDivElement>,
   ) => {
-    if (!suppressCategoryClickRef.current) return;
+    if (!suppressCategoryClickRef.current || event.detail === 0) return;
     event.preventDefault();
     event.stopPropagation();
     suppressCategoryClickRef.current = false;
   };
 
   return (
-    <div
-      ref={categoryScrollRef}
-      aria-label="Danh mục linh kiện, kéo ngang để xem thêm"
-      onPointerDown={handleCategoryPointerDown}
-      onPointerMove={handleCategoryPointerMove}
-      onPointerUp={finishCategoryDrag}
-      onPointerCancel={finishCategoryDrag}
-      onClickCapture={handleCategoryClickCapture}
-      onScroll={handleCategoryScroll}
-      className={`tm-horizontal-scroll overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-200 bg-white shadow-sm touch-pan-y ${isCategoryDragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
-    >
-      <div className="flex w-max flex-nowrap">
-        {leafCategories.length > 0 ? (
-          Array.from({ length: 3 }, (_, groupIndex) => (
-            <div
-              key={groupIndex}
-              data-category-group={groupIndex}
-              className="flex shrink-0 flex-nowrap gap-1 p-3 sm:gap-2 sm:p-4"
+    <div>
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <h2 id="category-title" className="text-xl font-semibold text-slate-900">
+          Khám phá linh kiện
+        </h2>
+        <div className="flex shrink-0 items-center gap-2">
+          {[-1, 1].map((direction) => {
+            const canScroll = direction < 0
+              ? scrollState.previous
+              : scrollState.next;
+            const Arrow = direction < 0 ? ChevronLeft : ChevronRight;
+            return (
+              <button
+                key={direction}
+                type="button"
+                aria-label={direction < 0
+                  ? "Cuộn danh mục sang trái"
+                  : "Cuộn danh mục sang phải"}
+                aria-controls={scrollId}
+                disabled={!canScroll}
+                onClick={() => scrollCategories(direction)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors enabled:hover:border-slate-300 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600/30"
+              >
+                <Arrow className="h-4 w-4" aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="relative">
+        <div
+          id={scrollId}
+          ref={categoryScrollRef}
+          role="group"
+          aria-label="Danh mục linh kiện, kéo ngang để xem thêm"
+          aria-busy={loading}
+          onPointerDown={handleCategoryPointerDown}
+          onPointerMove={handleCategoryPointerMove}
+          onPointerUp={finishCategoryDrag}
+          onPointerCancel={finishCategoryDrag}
+          onLostPointerCapture={finishCategoryDrag}
+          onPointerLeave={() => {
+            if (!categoryDragRef.current.dragging) {
+              categoryDragRef.current.active = false;
+            }
+          }}
+          onDragStart={(event) => event.preventDefault()}
+          onClickCapture={handleCategoryClickCapture}
+          onScroll={updateScrollState}
+          className={`tm-horizontal-scroll overflow-x-auto overscroll-x-contain touch-auto ${isCategoryDragging ? "cursor-grabbing select-none" : "cursor-grab"}`}
+        >
+          <div
+            ref={categoryContentRef}
+            className="flex w-max items-start gap-4 py-1 lg:gap-6"
+          >
+            <Link
+              href="/listings"
+              title="Tất cả linh kiện"
+              className="group flex w-[132px] shrink-0 flex-col items-center gap-3 rounded-[12px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-600/30 lg:w-[140px]"
             >
-              {leafCategories.map((category) => {
-                const presentation =
-                  CATEGORY_PRESENTATION[category.slug] ??
-                  DEFAULT_CATEGORY_PRESENTATION;
-                const Icon = presentation.icon;
+              <span className="flex h-[120px] w-full items-center justify-center rounded-[12px] bg-category-indigo/10 text-category-indigo transition-transform duration-[180ms] ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none lg:h-[128px]">
+                <Grid2X2 className="h-9 w-9" aria-hidden="true" />
+              </span>
+              <span className="line-clamp-2 min-h-10 w-full text-sm font-semibold leading-5 text-slate-700">
+                Tất cả linh kiện
+              </span>
+            </Link>
+
+            {loading && leafCategories.length === 0 ? (
+              Array.from({ length: 6 }, (_, index) => (
+                <div
+                  key={index}
+                  aria-hidden="true"
+                  className="flex w-[132px] shrink-0 animate-pulse flex-col items-center gap-3 motion-reduce:animate-none lg:w-[140px]"
+                >
+                  <span className="h-[120px] w-full rounded-[12px] bg-slate-200 lg:h-[128px]" />
+                  <span className="min-h-10 w-3/4 rounded-md bg-slate-200" />
+                </div>
+              ))
+            ) : (
+              leafCategories.map((category) => {
+                const presentation = CATEGORY_PRESENTATION[category.slug]
+                  ?? DEFAULT_CATEGORY_PRESENTATION;
                 return (
                   <Link
-                    key={`${groupIndex}-${category.id}`}
+                    key={category.id}
                     href={`/listings?categorySlug=${encodeURIComponent(category.slug)}`}
-                    className="flex w-[120px] shrink-0 flex-col items-center gap-2 rounded-xl px-1 py-3 text-center transition hover:bg-slate-50 sm:w-[140px]"
+                    title={category.name}
+                    className="group flex w-[132px] shrink-0 flex-col items-center gap-3 rounded-[12px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-600/30 lg:w-[140px]"
                   >
                     <span
-                      className={`flex h-11 w-11 items-center justify-center rounded-xl ${presentation.tone}`}
+                      className={`flex h-[120px] w-full items-center justify-center rounded-[12px] transition-transform duration-[180ms] ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none lg:h-[128px] ${presentation.tone}`}
                     >
-                      <Icon className="h-5 w-5" />
+                      <CategoryIcon
+                        iconUrl={category.imageUrl?.trim() || category.iconUrl}
+                        fallbackIcon={presentation.icon}
+                        className="pointer-events-none h-[96px] w-[96px] select-none object-contain lg:h-[104px] lg:w-[104px]"
+                        fallbackClassName="pointer-events-none h-9 w-9"
+                      />
                     </span>
-                    <span className="w-full truncate text-[11px] font-medium text-slate-700 sm:text-xs">
+                    <span className="line-clamp-2 min-h-10 w-full text-sm font-semibold leading-5 text-slate-700">
                       {category.name}
                     </span>
                   </Link>
                 );
-              })}
-            </div>
-          ))
-        ) : (
-          <p className="w-full py-4 text-center text-xs text-slate-500">
-            {error
-              ? "Không thể tải danh mục. Vui lòng thử lại sau."
-              : loading
-                ? "Đang tải danh mục..."
-                : "Chưa có danh mục nào."}
-          </p>
-        )}
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Fade chỉ gợi ý phần còn khuất; không bắt sự kiện click/hover trên item. */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 left-0 w-[32px] bg-gradient-to-r from-[var(--tm-page)] to-transparent transition-opacity duration-200 motion-reduce:transition-none ${scrollState.previous ? "opacity-100" : "opacity-0"}`}
+        />
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 right-0 w-[32px] bg-gradient-to-l from-[var(--tm-page)] to-transparent transition-opacity duration-200 motion-reduce:transition-none ${scrollState.next ? "opacity-100" : "opacity-0"}`}
+        />
       </div>
+
+      {error ? (
+        <p role="status" className="mt-3 text-sm text-slate-500">
+          Không thể tải danh mục. Vui lòng thử lại sau.
+        </p>
+      ) : !loading && leafCategories.length === 0 ? (
+        <p className="mt-3 text-sm text-slate-500">
+          Chưa có danh mục nào.
+        </p>
+      ) : null}
     </div>
   );
 }

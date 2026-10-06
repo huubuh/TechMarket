@@ -50,7 +50,7 @@ export default function MapView({ center, radiusKm, listings }: MapViewProps) {
         }}
       />
 
-      <Circle center={center} radius={radiusKm * 1000} pathOptions={{ color: '#5b6ee6', fillColor: '#5b6ee6', fillOpacity: 0.14 }} />
+      <Circle center={center} radius={radiusKm * 1000} pathOptions={{ color: 'var(--tm-primary-light)', fillColor: 'var(--tm-primary-light)', fillOpacity: 0.14 }} />
 
       <Marker position={center}>
         <Popup>
@@ -68,10 +68,10 @@ export default function MapView({ center, radiusKm, listings }: MapViewProps) {
               <div className="w-48 space-y-2 p-1 text-slate-900">
                 {item.primaryImageUrl && <img src={item.primaryImageUrl} alt="" className="h-24 w-full rounded-lg object-cover" />}
                 <h4 className="line-clamp-2 text-xs font-semibold">{item.title}</h4>
-                <div className="text-xs font-semibold text-rose-600">{formatPrice(item.price)}</div>
+                <div className="tm-price text-xs font-semibold">{formatPrice(item.price)}</div>
                 <Link
                   href={`/listings/${item.id}`}
-                  className="block w-full rounded-lg bg-cyan-600 py-1.5 text-center text-[11px] font-medium text-white hover:bg-cyan-700"
+                  className="block w-full rounded-lg bg-cyan-600 py-1.5 text-center text-xs font-medium text-white hover:bg-cyan-700"
                 >
                   Xem chi tiết
                 </Link>

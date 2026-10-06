@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Compass, ImageIcon, Loader2, Navigation } from 'lucide-react';
 import dynamic from '@/components/ui/Dynamic';
 import Link from '@/components/ui/Link';
 import PageHeader from '@/components/ui/PageHeader';
-import { listingApi } from '@/features/listing/listingApi';
+import { listingApi } from '@/features/listing/services/listingApi';
+import { listingQueryKeys } from '@/features/listing/queryKeys';
 import type { NearbyListing } from '@/features/listing/types';
 
 const MapView = dynamic(() => import('@/features/listing/components/MapView'), {
@@ -21,39 +23,32 @@ function formatPrice(price: number) {
 export default function MapPage() {
   const [center, setCenter] = useState<[number, number]>([21.0285, 105.8542]);
   const [radiusKm, setRadiusKm] = useState(10);
-  const [listings, setListings] = useState<NearbyListing[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   const locateUser = useCallback(() => {
     if (!navigator.geolocation) {
-      setError('Trình duyệt không hỗ trợ định vị. Bản đồ đang hiển thị tại Hà Nội.');
+      setLocationError('Trình duyệt không hỗ trợ định vị. Bản đồ đang hiển thị tại Hà Nội.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setCenter([position.coords.latitude, position.coords.longitude]);
-        setError(null);
+        setLocationError(null);
       },
-      () => setError('Không thể lấy vị trí hiện tại. Bạn có thể cấp quyền vị trí rồi thử lại.'),
+      () => setLocationError('Không thể lấy vị trí hiện tại. Bạn có thể cấp quyền vị trí rồi thử lại.'),
     );
   }, []);
 
-  useEffect(() => {
-    locateUser();
-  }, [locateUser]);
-
-  const fetchNearby = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
+  const listingsQuery = useQuery({
+    queryKey: listingQueryKeys.nearby(center[0], center[1], radiusKm),
+    queryFn: async () => {
       const response = await listingApi.getNearbyListings<NearbyListing[]>({
         latitude: center[0],
         longitude: center[1],
         radiusKm,
       });
       const nearbyListings = response.data ?? [];
-      const listingsWithCoordinates = await Promise.all(
+      return Promise.all(
         nearbyListings.map(async (item) => {
           if (typeof item.latitude === 'number' && typeof item.longitude === 'number') return item;
 
@@ -69,18 +64,22 @@ export default function MapPage() {
           }
         }),
       );
-      setListings(listingsWithCoordinates);
-    } catch (requestError) {
-      setListings([]);
-      setError(requestError instanceof Error ? requestError.message : 'Không thể tải tin đăng quanh đây.');
-    } finally {
-      setLoading(false);
-    }
-  }, [center, radiusKm]);
+    },
+  });
 
   useEffect(() => {
-    void fetchNearby();
-  }, [fetchNearby]);
+    locateUser();
+  }, [locateUser]);
+
+  const listings = listingsQuery.data ?? [];
+  const loading = listingsQuery.isPending;
+  const error = locationError ?? (
+    listingsQuery.error instanceof Error
+      ? listingsQuery.error.message
+      : listingsQuery.isError
+        ? 'Không thể tải tin đăng quanh đây.'
+        : null
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -94,7 +93,7 @@ export default function MapPage() {
         )}
       />
 
-      {error && <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{error}</p>}
+      {error && <p role="alert" className="mt-4 rounded-xl border border-status-warning-border bg-status-warning-soft p-3 text-sm text-status-warning-strong">{error}</p>}
 
       <div className="mt-6 grid min-h-[620px] gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="flex min-h-0 flex-col gap-4">
@@ -124,7 +123,7 @@ export default function MapPage() {
                   </div>
                   <div className="min-w-0">
                     <h3 className="line-clamp-2 text-sm font-medium text-slate-900">{item.title}</h3>
-                    <p className="mt-1 text-sm font-semibold text-rose-600">{formatPrice(item.price)}</p>
+                    <p className="tm-price mt-1 text-sm font-semibold">{formatPrice(item.price)}</p>
                     <p className="mt-1 truncate text-xs text-slate-500">{item.city || 'Chưa cập nhật khu vực'}</p>
                   </div>
                 </Link>
