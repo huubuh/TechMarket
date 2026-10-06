@@ -32,7 +32,8 @@ public class Category {
     @JoinColumn(name = "parent_id")
     private Category parent;
 
-    @OneToMany(mappedBy = "parent", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "parent")
+    @OrderBy("sortOrder ASC, id ASC")
     @Builder.Default
     private List<Category> children = new ArrayList<>();
 

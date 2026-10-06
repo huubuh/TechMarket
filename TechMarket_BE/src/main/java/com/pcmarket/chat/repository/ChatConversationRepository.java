@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 import java.util.UUID;
+import com.pcmarket.chat.enums.ActorScope;
 
 @Repository
 public interface ChatConversationRepository extends JpaRepository<ChatConversation, UUID> {
@@ -23,16 +24,21 @@ public interface ChatConversationRepository extends JpaRepository<ChatConversati
         JOIN c.participants mine
         LEFT JOIN c.participants other
         LEFT JOIN c.listing listing
+        LEFT JOIN Shop shop ON shop.id = other.user.id
         WHERE mine.user.id = :userId
+          AND mine.identityScope = :identityScope
           AND (other.user.id IS NULL OR other.user.id <> :userId)
           AND (COALESCE(:keyword, '') = ''
                OR LOWER(other.user.fullName) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               OR (other.identityScope = com.pcmarket.chat.enums.ActorScope.SHOP
+                   AND LOWER(shop.shopName) LIKE LOWER(CONCAT('%', :keyword, '%')))
                OR LOWER(listing.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
                OR LOWER(c.lastMessagePreview) LIKE LOWER(CONCAT('%', :keyword, '%')))
         ORDER BY c.lastMessageAt DESC NULLS LAST, c.createdAt DESC
         """)
     Page<ChatConversation> searchForUser(
             @Param("userId") UUID userId,
+            @Param("identityScope") ActorScope identityScope,
             @Param("keyword") String keyword,
             Pageable pageable);
 

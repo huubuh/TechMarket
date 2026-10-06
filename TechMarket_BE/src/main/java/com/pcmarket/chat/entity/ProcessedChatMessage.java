@@ -23,7 +23,7 @@ import java.util.UUID;
 public class ProcessedChatMessage {
 
     @Id
-    @Column(name = "message_id", length = 100)
+    @Column(name = "message_id")
     private String messageId;
 
     @Column(name = "conversation_id", nullable = false)

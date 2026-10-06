@@ -1,69 +1,131 @@
 package com.pcmarket.shop.service;
 
-import com.pcmarket.common.exception.ResourceNotFoundException;
+import com.pcmarket.common.exception.AppException;
+import com.pcmarket.common.exception.ErrorCode;
 import com.pcmarket.listing.repository.ListingRepository;
+import com.pcmarket.listing.entity.ListingScope;
+import com.pcmarket.listing.entity.ListingStatus;
 import com.pcmarket.review.repository.ReviewRepository;
-import com.pcmarket.seller.entity.SellerRequest;
+import com.pcmarket.review.entity.ReviewTargetScope;
+import com.pcmarket.shop.dto.response.ShopResponse;
 import com.pcmarket.seller.repository.SellerRequestRepository;
-import com.pcmarket.shop.dto.ShopDto;
-import com.pcmarket.user.entity.User;
-import com.pcmarket.user.repository.UserRepository;
+import com.pcmarket.shop.dto.request.ShopProfileRequest;
+import com.pcmarket.shop.entity.Shop;
+import com.pcmarket.shop.mapper.ShopMapper;
+import com.pcmarket.shop.entity.ShopStatus;
+import com.pcmarket.shop.repository.ShopRepository;
+import com.pcmarket.upload.service.CloudinaryService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Optional;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ShopService {
 
-    private final UserRepository userRepository;
+    private static final Set<String> AVATAR_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
+    private static final long MAX_AVATAR_SIZE = 5 * 1024 * 1024;
+
+    private final ShopRepository shopRepository;
     private final SellerRequestRepository sellerRequestRepository;
     private final ListingRepository listingRepository;
     private final ReviewRepository reviewRepository;
+    private final CloudinaryService cloudinaryService;
+    private final ShopMapper shopMapper;
 
     @Transactional(readOnly = true)
-    public Page<ShopDto> getShops(String keyword, Pageable pageable) {
-        Page<User> sellers = userRepository.findByRoleIn(
-                java.util.List.of(User.Role.SELLER, User.Role.ADMIN), pageable);
+    public ShopResponse getMyShop(UUID ownerId) {
+        Shop shop = shopRepository.findById(ownerId)
+                .orElseThrow(() -> new AppException(ErrorCode.SHOP_NOT_FOUND));
+        return toShopDto(shop);
+    }
 
-        return sellers.map(this::toShopDto);
+    @Transactional
+    public ShopResponse updateMyShop(UUID ownerId, ShopProfileRequest request, MultipartFile avatar) {
+        Shop shop = shopRepository.findByIdForUpdate(ownerId)
+                .orElseThrow(() -> new AppException(ErrorCode.SHOP_NOT_FOUND));
+        if (shop.getStatus() != ShopStatus.ACTIVE) {
+            throw new AppException(ErrorCode.SHOP_SUSPENDED);
+        }
+        String replacedAvatarPublicId = null;
+        if (avatar != null && !avatar.isEmpty()) {
+            var upload = uploadAvatar(avatar);
+            replacedAvatarPublicId = shop.getAvatarPublicId();
+            shop.setAvatarUrl(upload.get("url"));
+            shop.setAvatarPublicId(upload.get("publicId"));
+        }
+        shop.setShopName(request.shopName());
+        shop.setDescription(request.description());
+        shop.setProvinceCode(request.provinceCode());
+        shop.setDistrictCode(request.districtCode());
+        shop.setWardCode(request.wardCode());
+        shop.setAddressDetail(request.addressDetail());
+        shop.setBusinessAddress(request.addressDetail());
+        shop.setContactPhone(request.contactPhone());
+        ShopResponse updated = toShopDto(shopRepository.save(shop));
+        deleteUnusedAvatar(replacedAvatarPublicId);
+        return updated;
+    }
+
+    public Map<String, String> uploadAvatar(MultipartFile avatar) {
+        if (avatar.getContentType() == null || !AVATAR_TYPES.contains(avatar.getContentType())) {
+            throw new AppException(ErrorCode.SHOP_AVATAR_TYPE_INVALID);
+        }
+        if (avatar.getSize() > MAX_AVATAR_SIZE) {
+            throw new AppException(ErrorCode.SHOP_AVATAR_TOO_LARGE);
+        }
+        try {
+            return cloudinaryService.uploadImageStrict(avatar, "shops");
+        } catch (Exception exception) {
+            log.warn("Shop avatar upload failed", exception);
+            throw new AppException(ErrorCode.SHOP_AVATAR_UPLOAD_FAILED, exception);
+        }
+    }
+
+    // Ảnh còn được hồ sơ đăng ký tham chiếu (ảnh lúc duyệt) thì giữ lại để hồ sơ vẫn hiển thị đúng.
+    private void deleteUnusedAvatar(String publicId) {
+        if (publicId != null && !sellerRequestRepository.existsByAvatarPublicId(publicId)) {
+            cloudinaryService.deleteImage(publicId);
+        }
     }
 
     @Transactional(readOnly = true)
-    public ShopDto getShopById(UUID sellerId) {
-        User user = userRepository.findById(sellerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Shop", "id", sellerId));
+    public Page<ShopResponse> getShops(String keyword, Pageable pageable) {
+        Page<Shop> shops = keyword == null || keyword.isBlank()
+                ? shopRepository.findByStatus(ShopStatus.ACTIVE, pageable)
+                : shopRepository.findByStatusAndShopNameContainingIgnoreCase(
+                        ShopStatus.ACTIVE,
+                        keyword.trim(),
+                        pageable
+                );
 
-        return toShopDto(user);
+        return shops.map(this::toShopDto);
     }
 
-    private ShopDto toShopDto(User user) {
-        Optional<SellerRequest> reqOpt = sellerRequestRepository.findByUserId(user.getId());
-        String shopName = reqOpt.map(SellerRequest::getShopName).orElse(user.getFullName() + " Store");
+    @Transactional(readOnly = true)
+    public ShopResponse getShopById(UUID shopId) {
+        Shop shop = shopRepository.findByIdAndStatus(shopId, ShopStatus.ACTIVE)
+                .orElseThrow(() -> new AppException(ErrorCode.SHOP_NOT_FOUND));
 
-        Double avgRating = reviewRepository.getAverageRatingForSeller(user.getId());
-        long totalReviews = reviewRepository.countBySellerId(user.getId());
-        long totalProducts = listingRepository.countBySellerId(user.getId());
+        return toShopDto(shop);
+    }
 
-        return ShopDto.builder()
-                .id(user.getId().toString())
-                .shopName(shopName)
-                .ownerFullName(user.getFullName())
-                .avatarUrl(user.getAvatarUrl())
-                .phone(user.getPhone())
-                .city(user.getCity())
-                .district(user.getDistrict())
-                .bio(user.getBio())
-                .averageRating(avgRating != null ? Math.round(avgRating * 10.0) / 10.0 : 5.0)
-                .totalReviews(totalReviews)
-                .totalProducts(totalProducts)
-                .isVerified(user.getIsVerified())
-                .createdAt(user.getCreatedAt())
-                .build();
+    private ShopResponse toShopDto(Shop shop) {
+        UUID ownerId = shop.getOwner().getId();
+        return shopMapper.toDto(
+                shop,
+                reviewRepository.getAverageRatingForSellerAndScope(ownerId, ReviewTargetScope.SHOP),
+                reviewRepository.countBySellerIdAndTargetScope(ownerId, ReviewTargetScope.SHOP),
+                listingRepository.countBySellerIdAndListingScopeAndStatus(
+                        ownerId, ListingScope.SHOP, ListingStatus.ACTIVE));
     }
 }

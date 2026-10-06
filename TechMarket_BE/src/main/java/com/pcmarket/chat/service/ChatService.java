@@ -6,45 +6,57 @@ import com.pcmarket.chat.dto.request.SendMessageRequest;
 import com.pcmarket.chat.dto.response.ChatEventResponse;
 import com.pcmarket.chat.dto.response.ConversationResponse;
 import com.pcmarket.chat.dto.response.MessageResponse;
-import com.pcmarket.chat.dto.response.ReactionResponse;
 import com.pcmarket.chat.entity.ChatConversation;
 import com.pcmarket.chat.entity.ChatParticipant;
 import com.pcmarket.chat.entity.redis.ChatAttachmentDraft;
-import com.pcmarket.chat.enums.ChatEventType;
+import com.pcmarket.chat.enums.ActorScope;
 import com.pcmarket.chat.enums.ConversationType;
 import com.pcmarket.chat.enums.MessageType;
-import com.pcmarket.chat.mapper.ChatMapper;
-import com.pcmarket.chat.repository.ChatMessageRepository;
 import com.pcmarket.chat.repository.ChatConversationRepository;
+import com.pcmarket.chat.repository.ChatMessageRepository;
 import com.pcmarket.chat.repository.ChatParticipantRepository;
 import com.pcmarket.common.dto.PagedResponse;
 import com.pcmarket.common.exception.AppException;
 import com.pcmarket.common.exception.ErrorCode;
 import com.pcmarket.listing.entity.Listing;
+import com.pcmarket.listing.entity.ListingScope;
+import com.pcmarket.listing.entity.ListingStatus;
+import com.pcmarket.listing.entity.ListingType;
 import com.pcmarket.listing.repository.ListingRepository;
+import com.pcmarket.shop.entity.ShopStatus;
+import com.pcmarket.shop.repository.ShopRepository;
 import com.pcmarket.user.entity.User;
 import com.pcmarket.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.bson.Document;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Hội thoại lưu ở PostgreSQL (thành viên, số tin chưa đọc), nội dung tin nhắn lưu ở MongoDB.
+ * Mọi thao tác đều kiểm tra người dùng là thành viên và đang dùng đúng danh tính (cá nhân hoặc cửa hàng).
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -59,135 +71,177 @@ public class ChatService {
     private final ChatParticipantRepository participantRepository;
     private final ChatMessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final ShopRepository shopRepository;
     private final ListingRepository listingRepository;
     private final ChatAttachmentService attachmentService;
     private final ChatMetadataSyncService metadataSyncService;
-    private final PresenceService presenceService;
     private final ChatEventPublisher eventPublisher;
-    private final ChatMapper chatMapper;
+    private final ChatResponseAssembler assembler;
+    private final ChatMessageFactory messageFactory;
+    private final MongoTemplate mongoTemplate;
+    private final PlatformTransactionManager transactionManager;
 
-    @Transactional
-    public ConversationResponse getOrCreateConversation(UUID currentUserId, CreateConversationRequest request) {
-        User currentUser = findUser(currentUserId);
-        User partner;
-        Listing listing = null;
-        ConversationType type;
+    /** Đối phương của một hội thoại sắp tạo: người dùng, danh tính họ dùng và tin đăng (nếu có). */
+    private record ChatTarget(User partner, ActorScope partnerScope, ConversationType type, Listing listing) {}
 
-        if (request.listingId() != null) {
-            listing = listingRepository.findById(request.listingId())
-                    .orElseThrow(() -> new AppException(ErrorCode.LISTING_NOT_FOUND));
-            partner = listing.getSeller();
-            type = ConversationType.LISTING;
-        } else {
-            partner = findUser(request.partnerId());
-            type = ConversationType.DIRECT;
+    // ===== Hội thoại =====
+
+    public ConversationResponse getOrCreateConversation(
+            UUID currentUserId, ActorScope currentScope, CreateConversationRequest request) {
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        try {
+            return transaction.execute(status -> findOrCreateConversation(currentUserId, currentScope, request));
+        } catch (DataIntegrityViolationException ex) {
+            // Hai bên cùng mở hội thoại một lúc: bên thua vi phạm khóa duy nhất, thử lại để lấy hội thoại đã có.
+            return transaction.execute(status -> findOrCreateConversation(currentUserId, currentScope, request));
         }
+    }
 
-        if (currentUserId.equals(partner.getId())) {
+    private ConversationResponse findOrCreateConversation(
+            UUID currentUserId, ActorScope currentScope, CreateConversationRequest request) {
+        User currentUser = findUser(currentUserId);
+        ensureIdentityAvailable(currentUserId, currentScope);
+        ChatTarget target = resolveTarget(request);
+        UUID partnerId = target.partner().getId();
+        if (currentUserId.equals(partnerId)) {
             throw new AppException(ErrorCode.CHAT_SELF_CONVERSATION);
         }
 
-        String conversationKey = buildConversationKey(type, listing == null ? null : listing.getId(), currentUserId, partner.getId());
-        var existing = conversationRepository.findByConversationKey(conversationKey);
+        UUID listingId = target.listing() == null ? null : target.listing().getId();
+        String key = buildConversationKey(
+                target.type(), listingId, currentUserId, currentScope, partnerId, target.partnerScope());
+        Optional<ChatConversation> existing = conversationRepository.findByConversationKey(key);
         if (existing.isPresent()) {
-            assertMemberOrThrow(existing.get(), currentUserId);
-            return toConversationResponse(existing.get(), currentUserId);
+            assertScopedMember(existing.get(), currentUserId, currentScope);
+            assertScopedMember(existing.get(), partnerId, target.partnerScope());
+            return assembler.toConversationResponse(existing.get(), currentUserId);
         }
 
+        // Hội thoại tạo trước khi tách danh tính cá nhân/cửa hàng dùng khóa không có phần danh tính.
+        Optional<ChatConversation> legacy = conversationRepository.findByConversationKey(
+                buildLegacyConversationKey(target.type(), listingId, currentUserId, partnerId));
+        if (legacy.isPresent()
+                && hasScopedParticipant(legacy.get(), currentUserId, currentScope)
+                && hasScopedParticipant(legacy.get(), partnerId, target.partnerScope())) {
+            return assembler.toConversationResponse(legacy.get(), currentUserId);
+        }
+
+        ChatConversation created = conversationRepository.saveAndFlush(
+                newConversation(key, target, currentUser, currentScope));
+        return assembler.toConversationResponse(created, currentUserId);
+    }
+
+    // Chat từ tin đăng thì đối phương là người bán (đúng danh tính của tin); chat trực tiếp thì theo request.
+    private ChatTarget resolveTarget(CreateConversationRequest request) {
+        if (request.listingId() != null) {
+            Listing listing = listingRepository.findById(request.listingId())
+                    .orElseThrow(() -> new AppException(ErrorCode.LISTING_NOT_FOUND));
+            if (!isChattable(listing)) {
+                throw new AppException(ErrorCode.LISTING_NOT_FOUND);
+            }
+            ActorScope sellerScope = listing.getListingScope() == ListingScope.SHOP
+                    ? ActorScope.SHOP : ActorScope.PERSONAL;
+            return new ChatTarget(listing.getSeller(), sellerScope, ConversationType.LISTING, listing);
+        }
+
+        User partner = findUser(request.partnerId());
+        ActorScope partnerScope = request.partnerScope() == null ? ActorScope.PERSONAL : request.partnerScope();
+        if (partnerScope == ActorScope.SHOP && !shopRepository.existsByIdAndStatus(partner.getId(), ShopStatus.ACTIVE)) {
+            throw new AppException(ErrorCode.USER_NOT_FOUND);
+        }
+        return new ChatTarget(partner, partnerScope, ConversationType.DIRECT, null);
+    }
+
+    // Chỉ chat được với tin đang bán công khai: đã duyệt, không bị hạn chế, cửa hàng còn hoạt động.
+    private boolean isChattable(Listing listing) {
+        boolean shopInactive = listing.getListingScope() == ListingScope.SHOP
+                && !shopRepository.existsByIdAndStatus(listing.getSeller().getId(), ShopStatus.ACTIVE);
+        return listing.getListingType() == ListingType.SELL
+                && listing.getStatus() == ListingStatus.ACTIVE
+                && !listing.isAdminRestricted()
+                && !shopInactive;
+    }
+
+    private ChatConversation newConversation(String key, ChatTarget target, User currentUser, ActorScope currentScope) {
         ChatConversation conversation = ChatConversation.builder()
-                .conversationKey(conversationKey)
-                .type(type)
-                .listing(listing)
-                .lastMessageAt(null)
+                .conversationKey(key)
+                .type(target.type())
+                .listing(target.listing())
                 .build();
         LocalDateTime now = LocalDateTime.now();
-        conversation.addParticipant(ChatParticipant.builder()
-                .conversation(conversation)
-                .user(currentUser)
-                .joinedAt(now)
-                .lastReadAt(now)
-                .build());
-        conversation.addParticipant(ChatParticipant.builder()
-                .conversation(conversation)
-                .user(partner)
-                .joinedAt(now)
-                .lastReadAt(now)
-                .build());
+        conversation.addParticipant(newParticipant(conversation, currentUser, currentScope, now));
+        conversation.addParticipant(newParticipant(conversation, target.partner(), target.partnerScope(), now));
+        return conversation;
+    }
 
-        conversation = conversationRepository.saveAndFlush(conversation);
-        return toConversationResponse(conversation, currentUserId);
+    private ChatParticipant newParticipant(ChatConversation conversation, User user, ActorScope scope, LocalDateTime now) {
+        return ChatParticipant.builder()
+                .conversation(conversation)
+                .user(user)
+                .identityScope(scope)
+                .joinedAt(now)
+                .lastReadAt(now)
+                .build();
     }
 
     @Transactional(readOnly = true)
     public PagedResponse<ConversationResponse> getConversations(
-            UUID currentUserId,
-            String keyword,
-            int page,
-            int size
-    ) {
-        String normalizedKeyword = keyword == null ? "" : keyword.trim();
+            UUID currentUserId, ActorScope identityScope, String keyword, int page, int size) {
+        ensureIdentityAvailable(currentUserId, identityScope);
         Pageable pageable = PageRequest.of(
                 Math.max(page, 0),
                 Math.min(Math.max(size, 1), 50),
-                Sort.by(Sort.Direction.DESC, "lastMessageAt")
-                        .and(Sort.by(Sort.Direction.DESC, "createdAt"))
-        );
-        Page<ConversationResponse> conversationPage = conversationRepository
-                .searchForUser(currentUserId, normalizedKeyword, pageable)
-                .map(conversation -> toConversationResponse(conversation, currentUserId));
-        return toPagedResponse(conversationPage);
+                Sort.by(Sort.Direction.DESC, "lastMessageAt").and(Sort.by(Sort.Direction.DESC, "createdAt")));
+        String normalizedKeyword = keyword == null ? "" : keyword.trim();
+        return PagedResponse.from(conversationRepository
+                .searchForUser(currentUserId, identityScope, normalizedKeyword, pageable)
+                .map(conversation -> assembler.toConversationResponse(conversation, currentUserId)));
     }
 
     @Transactional(readOnly = true)
-    public ConversationResponse getConversation(UUID currentUserId, UUID conversationId) {
-        return toConversationResponse(findMemberConversation(currentUserId, conversationId), currentUserId);
+    public ConversationResponse getConversation(UUID currentUserId, ActorScope identityScope, UUID conversationId) {
+        return assembler.toConversationResponse(
+                findScopedMemberConversation(currentUserId, identityScope, conversationId), currentUserId);
     }
 
+    // ===== Tin nhắn =====
+
     @Transactional(readOnly = true)
-    public PagedResponse<MessageResponse> getMessages(UUID currentUserId, UUID conversationId,
+    public PagedResponse<MessageResponse> getMessages(UUID currentUserId, ActorScope identityScope, UUID conversationId,
                                                        LocalDateTime before, int page, int size) {
-        findMemberConversation(currentUserId, conversationId);
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
-                Sort.by(Sort.Direction.DESC, "createdAt"));
+        findScopedMemberConversation(currentUserId, identityScope, conversationId);
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.DESC, "createdAt"));
         String conversationKey = conversationId.toString();
-        Page<ChatMessageDocument> messagePage = before == null
+        var messages = before == null
                 ? messageRepository.findByConversationIdOrderByCreatedAtDesc(conversationKey, pageable)
-                : messageRepository.findByConversationIdAndCreatedAtBeforeOrderByCreatedAtDesc(conversationKey, before, pageable);
+                : messageRepository.findByConversationIdAndCreatedAtBeforeOrderByCreatedAtDesc(
+                        conversationKey, before, pageable);
         List<ChatParticipant> participants = participantRepository.findByConversation_Id(conversationId);
-        List<MessageResponse> content = messagePage.getContent().stream()
-                .map(message -> toMessageResponse(message, participants))
-                .toList();
-
-        return PagedResponse.<MessageResponse>builder()
-                .content(content)
-                .page(messagePage.getNumber())
-                .size(messagePage.getSize())
-                .totalElements(messagePage.getTotalElements())
-                .totalPages(messagePage.getTotalPages())
-                .last(messagePage.isLast())
-                .build();
+        return PagedResponse.from(messages.map(message -> assembler.toMessageResponse(message, participants)));
     }
 
-    public MessageResponse sendMessage(UUID senderId, UUID conversationId, SendMessageRequest request) {
-        ChatParticipant senderParticipant = participantRepository.findByConversation_IdAndUser_Id(conversationId, senderId)
-                .orElseThrow(() -> new AppException(ErrorCode.CHAT_NOT_PARTICIPANT));
+    // Không đánh dấu @Transactional: tin lưu ở MongoDB trước, phần PostgreSQL do ChatMetadataSyncService xử lý riêng
+    // (lỗi thì job đồng bộ nền xử lý lại).
+    public MessageResponse sendMessage(UUID senderId, ActorScope senderScope, UUID conversationId, SendMessageRequest request) {
+        ChatParticipant sender = findScopedParticipant(senderId, senderScope, conversationId);
 
         String replyToMessageId = blankToNull(request.replyToMessageId());
-        ChatMessageDocument repliedMessage = replyToMessageId == null ? null
+        ChatMessageDocument replied = replyToMessageId == null ? null
                 : findMessageInConversation(conversationId, replyToMessageId);
+        String forwardedMessageId = blankToNull(request.forwardedFromMessageId());
+        ChatMessageDocument forwarded = forwardedMessageId == null ? null
+                : findForwardableMessage(senderId, senderScope, forwardedMessageId);
 
-        String forwardedFromMessageId = blankToNull(request.forwardedFromMessageId());
-        ChatMessageDocument forwardedMessage = forwardedFromMessageId == null ? null
-                : findForwardableMessage(senderId, forwardedFromMessageId);
-
-        String content = forwardedMessage == null
+        String content = forwarded == null
                 ? request.content() == null ? null : request.content().trim()
-                : forwardedMessage.getContent();
-        List<String> tokens = forwardedMessage == null && request.attachmentTokens() != null
+                : forwarded.getContent();
+        List<String> tokens = forwarded == null && request.attachmentTokens() != null
                 ? request.attachmentTokens().stream().filter(Objects::nonNull).distinct().toList()
                 : List.of();
-        validateMessagePayload(content, tokens, forwardedMessage != null);
+        validateMessagePayload(content, tokens, forwarded != null);
 
+        // Gửi lại cùng clientMessageId (mất mạng, bấm lại) thì trả tin đã lưu, không tạo tin trùng.
         String clientMessageId = blankToNull(request.clientMessageId());
         if (clientMessageId != null) {
             var existing = messageRepository.findBySenderIdAndClientMessageId(senderId.toString(), clientMessageId);
@@ -197,33 +251,12 @@ public class ChatService {
         }
 
         List<ChatAttachmentDraft> drafts = attachmentService.consumeAll(senderId, tokens);
-
-        List<ChatMessageDocument.Attachment> attachments = forwardedMessage == null
-                ? toDocumentAttachments(drafts)
-                : copyAttachments(forwardedMessage.getAttachments());
-        MessageType type = forwardedMessage == null
-                ? resolveMessageType(content, drafts)
-                : forwardedMessage.getType();
-        User sender = senderParticipant.getUser();
-        LocalDateTime now = LocalDateTime.now();
-        ChatMessageDocument message = ChatMessageDocument.builder()
-                .conversationId(conversationId.toString())
-                .senderId(senderId.toString())
-                .senderName(sender.getFullName())
-                .senderAvatarUrl(sender.getAvatarUrl())
-                .clientMessageId(clientMessageId)
-                .type(type)
-                .content(blankToNull(content))
-                .replyTo(toMessageReference(repliedMessage))
-                .forwardedFrom(toMessageReference(forwardedMessage))
-                .attachments(attachments)
-                .metadataSynced(false)
-                .createdAt(now)
-                .build();
-
+        ChatMessageDocument message = buildMessage(
+                conversationId, sender, clientMessageId, content, drafts, replied, forwarded);
         try {
             message = messageRepository.save(message);
         } catch (DuplicateKeyException ex) {
+            // Hai request cùng clientMessageId đến đồng thời: request thua trả về tin của request thắng.
             if (clientMessageId == null) throw ex;
             ChatMessageDocument existing = messageRepository
                     .findBySenderIdAndClientMessageId(senderId.toString(), clientMessageId)
@@ -233,22 +266,50 @@ public class ChatService {
 
         var syncResult = metadataSyncService.applyCreatedMessage(message);
         markMetadataSyncedAfterCommit(message.getId());
-
-        List<ChatParticipant> participants = participantRepository.findByConversation_Id(conversationId);
-        MessageResponse response = toMessageResponse(message, participants);
+        MessageResponse response = assembler.toMessageResponse(
+                message, participantRepository.findByConversation_Id(conversationId));
         publishMessageAfterCommit(syncResult, response);
         return response;
     }
 
-    @Transactional
-    public MessageResponse recallMessage(UUID userId, UUID conversationId, String messageId) {
-        ChatConversation conversation = conversationRepository.findByIdForUpdate(conversationId)
-                .orElseThrow(() -> new AppException(ErrorCode.CHAT_CONVERSATION_NOT_FOUND));
-        participantRepository.findByConversation_IdAndUser_Id(conversationId, userId)
-                .orElseThrow(() -> new AppException(ErrorCode.CHAT_NOT_PARTICIPANT));
+    private ChatMessageDocument buildMessage(
+            UUID conversationId, ChatParticipant sender, String clientMessageId, String content,
+            List<ChatAttachmentDraft> drafts, ChatMessageDocument replied, ChatMessageDocument forwarded) {
+        boolean forwarding = forwarded != null;
+        // Gửi bằng danh tính cửa hàng thì hiển thị tên và ảnh của cửa hàng.
+        String senderName = sender.getUser().getFullName();
+        String senderAvatarUrl = sender.getUser().getAvatarUrl();
+        if (sender.getIdentityScope() == ActorScope.SHOP) {
+            var shop = shopRepository.findByIdAndStatus(sender.getUser().getId(), ShopStatus.ACTIVE)
+                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+            senderName = shop.getShopName();
+            senderAvatarUrl = shop.getAvatarUrl();
+        }
+        return ChatMessageDocument.builder()
+                .conversationId(conversationId.toString())
+                .senderId(sender.getUser().getId().toString())
+                .senderName(senderName)
+                .senderAvatarUrl(senderAvatarUrl)
+                .clientMessageId(clientMessageId)
+                .type(forwarding ? forwarded.getType() : messageFactory.resolveType(content, drafts))
+                .content(blankToNull(content))
+                .replyTo(messageFactory.reference(replied))
+                .forwardedFrom(messageFactory.reference(forwarded))
+                .attachments(forwarding
+                        ? messageFactory.copyAttachments(forwarded.getAttachments())
+                        : messageFactory.attachmentsFrom(drafts))
+                .metadataSynced(false)
+                .createdAt(LocalDateTime.now())
+                .build();
+    }
 
-        ChatMessageDocument message = messageRepository.findByConversationIdAndId(
-                        conversationId.toString(), messageId)
+    // Chỉ người gửi được thu hồi, trong thời hạn cho phép; tin giữ lại dạng SYSTEM để không lệch thứ tự hội thoại.
+    @Transactional
+    public MessageResponse recallMessage(UUID userId, ActorScope identityScope, UUID conversationId, String messageId) {
+        ChatConversation conversation = findConversationForUpdate(conversationId);
+        findScopedParticipant(userId, identityScope, conversationId);
+
+        ChatMessageDocument message = messageRepository.findByConversationIdAndId(conversationId.toString(), messageId)
                 .orElseThrow(() -> new AppException(ErrorCode.CHAT_MESSAGE_NOT_FOUND));
         if (message.getDeletedAt() != null) {
             throw new AppException(ErrorCode.CHAT_MESSAGE_ALREADY_RECALLED);
@@ -256,10 +317,8 @@ public class ChatService {
         if (!userId.toString().equals(message.getSenderId())) {
             throw new AppException(ErrorCode.CHAT_MESSAGE_RECALL_FORBIDDEN);
         }
-
         LocalDateTime now = LocalDateTime.now();
-        if (message.getCreatedAt() == null
-                || message.getCreatedAt().isBefore(now.minusMinutes(RECALL_WINDOW_MINUTES))) {
+        if (message.getCreatedAt() == null || message.getCreatedAt().isBefore(now.minusMinutes(RECALL_WINDOW_MINUTES))) {
             throw new AppException(ErrorCode.CHAT_MESSAGE_RECALL_EXPIRED);
         }
 
@@ -278,32 +337,16 @@ public class ChatService {
         }
 
         List<ChatParticipant> participants = participantRepository.findByConversation_Id(conversationId);
-        MessageResponse response = toMessageResponse(message, participants);
-        eventPublisher.publishToUsers(
-                participants.stream().map(participant -> participant.getUser().getId()).toList(),
-                new ChatEventResponse(
-                        ChatEventType.MESSAGE_UPDATED,
-                        conversationId,
-                        response,
-                        null,
-                        userId,
-                        false,
-                        null,
-                        false,
-                        null
-                )
-        );
+        MessageResponse response = assembler.toMessageResponse(message, participants);
+        publishMessageUpdated(conversationId, response, userId, participants);
         return response;
     }
 
+    // Đánh dấu đã đọc tới tin cuối của hội thoại.
     @Transactional
-    public ConversationResponse markRead(UUID userId, UUID conversationId, String messageId) {
-        ChatConversation conversation = conversationRepository.findByIdForUpdate(conversationId)
-                .orElseThrow(() -> new AppException(ErrorCode.CHAT_CONVERSATION_NOT_FOUND));
-        messageRepository.findByConversationIdAndId(conversationId.toString(), messageId)
-                .orElseThrow(() -> new AppException(ErrorCode.CHAT_MESSAGE_NOT_FOUND));
-        ChatParticipant participant = participantRepository.findByConversation_IdAndUser_Id(conversationId, userId)
-                .orElseThrow(() -> new AppException(ErrorCode.CHAT_NOT_PARTICIPANT));
+    public ConversationResponse markRead(UUID userId, ActorScope identityScope, UUID conversationId) {
+        ChatConversation conversation = findConversationForUpdate(conversationId);
+        ChatParticipant participant = findScopedParticipant(userId, identityScope, conversationId);
         LocalDateTime latestMessageAt = conversation.getLastMessageAt();
         if (latestMessageAt != null
                 && (participant.getLastReadAt() == null || participant.getLastReadAt().isBefore(latestMessageAt))) {
@@ -312,102 +355,87 @@ public class ChatService {
             participant.setUnreadCount(0);
             participantRepository.save(participant);
         }
-        ConversationResponse response = toConversationResponse(conversation, userId);
-        eventPublisher.publishToConversation(conversation, new ChatEventResponse(
-                ChatEventType.MESSAGE_READ,
-                conversationId,
-                null,
-                response,
-                userId,
-                false,
-                null,
-                false,
-                participant.getLastReadMessageId()
-        ));
+        ConversationResponse response = assembler.toConversationResponse(conversation, userId);
+        eventPublisher.publishToConversation(conversation, ChatEventResponse.messageRead(
+                conversationId, response, userId, participant.getLastReadMessageId()));
         return response;
     }
 
     @Transactional(readOnly = true)
-    public long getUnreadCount(UUID userId) {
-        return participantRepository.sumUnreadCountByUserId(userId);
+    public long getUnreadCount(UUID userId, ActorScope identityScope) {
+        ensureIdentityAvailable(userId, identityScope);
+        return participantRepository.sumUnreadCountByUserIdAndScope(userId, identityScope);
     }
 
-    public MessageResponse toggleReaction(UUID userId, UUID conversationId, String messageId, String emoji) {
-        findMemberConversation(userId, conversationId);
+    // ===== Tương tác =====
+
+    // Mỗi người một reaction trên mỗi tin: bấm lại cùng emoji là bỏ, bấm emoji khác là đổi.
+    public MessageResponse toggleReaction(UUID userId, ActorScope identityScope, UUID conversationId, String messageId, String emoji) {
+        findScopedMemberConversation(userId, identityScope, conversationId);
         if (!SUPPORTED_REACTIONS.contains(emoji)) {
             throw new AppException(ErrorCode.CHAT_REACTION_UNSUPPORTED);
         }
 
         ChatMessageDocument message = findMessageInConversation(conversationId, messageId);
-        List<ChatMessageDocument.Reaction> reactions = message.getReactions() == null
-                ? new ArrayList<>()
-                : new ArrayList<>(message.getReactions());
-        ChatMessageDocument.Reaction currentReaction = reactions.stream()
-                .filter(reaction -> userId.toString().equals(reaction.getUserId()))
+        String reactorId = userId.toString();
+        var current = message.getReactions() == null ? null : message.getReactions().stream()
+                .filter(reaction -> reactorId.equals(reaction.getUserId()))
                 .findFirst()
                 .orElse(null);
-        if (currentReaction != null && emoji.equals(currentReaction.getEmoji())) {
-            reactions.remove(currentReaction);
-        } else if (currentReaction != null) {
-            currentReaction.setEmoji(emoji);
-            currentReaction.setReactedAt(LocalDateTime.now());
-        } else {
-            reactions.add(ChatMessageDocument.Reaction.builder()
-                    .userId(userId.toString())
+        // Cập nhật nguyên tử từng phần tử để hai người react cùng lúc không ghi đè nhau.
+        if (current != null) {
+            removeReaction(message.getId(), reactorId);
+        }
+        if (current == null || !emoji.equals(current.getEmoji())) {
+            addReaction(message.getId(), ChatMessageDocument.Reaction.builder()
+                    .userId(reactorId)
                     .emoji(emoji)
                     .reactedAt(LocalDateTime.now())
                     .build());
         }
-        message.setReactions(reactions);
-        message = messageRepository.save(message);
 
         List<ChatParticipant> participants = participantRepository.findByConversation_Id(conversationId);
-        MessageResponse response = toMessageResponse(message, participants);
-        eventPublisher.publishToUsers(
-                participants.stream().map(participant -> participant.getUser().getId()).toList(),
-                new ChatEventResponse(
-                        ChatEventType.MESSAGE_UPDATED,
-                        conversationId,
-                        response,
-                        null,
-                        userId,
-                        false,
-                        null,
-                        false,
-                        null
-                )
-        );
+        MessageResponse response = assembler.toMessageResponse(
+                findMessageInConversation(conversationId, messageId), participants);
+        publishMessageUpdated(conversationId, response, userId, participants);
         return response;
     }
 
-    public void publishTyping(UUID userId, UUID conversationId, boolean typing) {
-        participantRepository.findByConversation_IdAndUser_Id(conversationId, userId)
-                .orElseThrow(() -> new AppException(ErrorCode.CHAT_NOT_PARTICIPANT));
+    private void removeReaction(String messageId, String userId) {
+        mongoTemplate.updateFirst(
+                Query.query(Criteria.where("_id").is(messageId)),
+                new Update().pull("reactions", new Document("userId", userId)),
+                ChatMessageDocument.class);
+    }
+
+    private void addReaction(String messageId, ChatMessageDocument.Reaction reaction) {
+        mongoTemplate.updateFirst(
+                Query.query(Criteria.where("_id").is(messageId)),
+                new Update().push("reactions", reaction),
+                ChatMessageDocument.class);
+    }
+
+    public void publishTyping(UUID userId, ActorScope identityScope, UUID conversationId, boolean typing) {
+        findScopedParticipant(userId, identityScope, conversationId);
         List<UUID> recipients = participantRepository.findByConversation_Id(conversationId).stream()
                 .map(participant -> participant.getUser().getId())
                 .filter(participantId -> !participantId.equals(userId))
                 .toList();
-        eventPublisher.publishEphemeralToUsers(recipients, new ChatEventResponse(
-                ChatEventType.TYPING_CHANGED,
-                conversationId,
-                null,
-                null,
-                userId,
-                false,
-                null,
-                typing,
-                null
-        ));
+        eventPublisher.publishEphemeralToUsers(
+                recipients, ChatEventResponse.typingChanged(conversationId, userId, typing));
     }
 
+    // ===== Đồng bộ và sự kiện realtime =====
+
+    // Tin đã lưu từ lần gửi trước: đồng bộ metadata nếu lần trước chưa kịp, rồi trả lại tin đó.
     private MessageResponse syncExistingMessage(UUID conversationId, ChatMessageDocument message) {
         if (!conversationId.toString().equals(message.getConversationId())) {
             throw new AppException(ErrorCode.CHAT_CLIENT_MESSAGE_CONFLICT);
         }
         var syncResult = metadataSyncService.applyCreatedMessage(message);
         markMetadataSyncedAfterCommit(message.getId());
-        List<ChatParticipant> participants = participantRepository.findByConversation_Id(conversationId);
-        MessageResponse response = toMessageResponse(message, participants);
+        MessageResponse response = assembler.toMessageResponse(
+                message, participantRepository.findByConversation_Id(conversationId));
         if (!message.isMetadataSynced() && syncResult.applied()) {
             publishMessageAfterCommit(syncResult, response);
         }
@@ -416,17 +444,15 @@ public class ChatService {
 
     private void publishMessageAfterCommit(ChatMetadataSyncService.SyncResult syncResult, MessageResponse message) {
         if (!syncResult.applied()) return;
-        eventPublisher.publishToUsers(syncResult.participantIds(), new ChatEventResponse(
-                ChatEventType.MESSAGE_CREATED,
-                syncResult.conversationId(),
-                message,
-                null,
-                null,
-                false,
-                null,
-                false,
-                null
-        ));
+        eventPublisher.publishToUsers(
+                syncResult.participantIds(), ChatEventResponse.messageCreated(syncResult.conversationId(), message));
+    }
+
+    private void publishMessageUpdated(
+            UUID conversationId, MessageResponse message, UUID actorId, List<ChatParticipant> participants) {
+        eventPublisher.publishToUsers(
+                participants.stream().map(participant -> participant.getUser().getId()).toList(),
+                ChatEventResponse.messageUpdated(conversationId, message, actorId));
     }
 
     private void markMetadataSyncedAfterCommit(String messageId) {
@@ -452,6 +478,8 @@ public class ChatService {
         }
     }
 
+    // ===== Kiểm tra và truy vấn dùng chung =====
+
     private void validateMessagePayload(String content, List<String> tokens, boolean forwarding) {
         if (!forwarding && (content == null || content.isBlank()) && tokens.isEmpty()) {
             throw new AppException(ErrorCode.CHAT_MESSAGE_EMPTY);
@@ -464,93 +492,50 @@ public class ChatService {
         }
     }
 
-    private ChatConversation findMemberConversation(UUID userId, UUID conversationId) {
-        return conversationRepository.findMemberConversation(conversationId, userId)
+    // Đang dùng danh tính cửa hàng thì cửa hàng phải còn hoạt động.
+    private void ensureIdentityAvailable(UUID userId, ActorScope identityScope) {
+        if (identityScope == ActorScope.SHOP && !shopRepository.existsByIdAndStatus(userId, ShopStatus.ACTIVE)) {
+            throw new AppException(ErrorCode.CHAT_SHOP_INACTIVE);
+        }
+    }
+
+    // Thành viên và đúng danh tính đang dùng (một người có thể tham gia hội thoại với tư cách cá nhân hoặc cửa hàng).
+    private ChatParticipant findScopedParticipant(UUID userId, ActorScope identityScope, UUID conversationId) {
+        ensureIdentityAvailable(userId, identityScope);
+        ChatParticipant participant = participantRepository.findByConversation_IdAndUser_Id(conversationId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.CHAT_NOT_PARTICIPANT));
+        if (participant.getIdentityScope() != identityScope) {
+            throw new AppException(ErrorCode.CHAT_NOT_PARTICIPANT);
+        }
+        return participant;
+    }
+
+    private ChatConversation findScopedMemberConversation(UUID userId, ActorScope identityScope, UUID conversationId) {
+        ChatConversation conversation = conversationRepository.findMemberConversation(conversationId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.CHAT_CONVERSATION_NOT_FOUND));
+        findScopedParticipant(userId, identityScope, conversationId);
+        return conversation;
+    }
+
+    private ChatConversation findConversationForUpdate(UUID conversationId) {
+        return conversationRepository.findByIdForUpdate(conversationId)
                 .orElseThrow(() -> new AppException(ErrorCode.CHAT_CONVERSATION_NOT_FOUND));
     }
 
-    private void assertMemberOrThrow(ChatConversation conversation, UUID userId) {
-        if (conversation.getParticipants().stream().noneMatch(p -> p.getUser().getId().equals(userId))) {
+    private void assertScopedMember(ChatConversation conversation, UUID userId, ActorScope identityScope) {
+        if (!hasScopedParticipant(conversation, userId, identityScope)) {
             throw new AppException(ErrorCode.CHAT_NOT_PARTICIPANT);
         }
+    }
+
+    private boolean hasScopedParticipant(ChatConversation conversation, UUID userId, ActorScope identityScope) {
+        return conversation.getParticipants().stream()
+                .anyMatch(item -> item.getUser().getId().equals(userId) && item.getIdentityScope() == identityScope);
     }
 
     private User findUser(UUID userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-    }
-
-    private ConversationResponse toConversationResponse(ChatConversation conversation, UUID currentUserId) {
-        ChatParticipant partnerParticipant = conversation.getParticipants().stream()
-                .filter(participant -> !participant.getUser().getId().equals(currentUserId))
-                .findFirst().orElse(null);
-        User partner = partnerParticipant == null ? null : partnerParticipant.getUser();
-        ChatParticipant currentParticipant = conversation.getParticipants().stream()
-                .filter(participant -> participant.getUser().getId().equals(currentUserId))
-                .findFirst().orElse(null);
-
-        ConversationResponse.ListingSummary listingSummary = null;
-        if (conversation.getListing() != null) {
-            Listing listing = conversation.getListing();
-            String image = listing.getImages().stream()
-                    .filter(item -> Boolean.TRUE.equals(item.getIsPrimary()))
-                    .map(item -> item.getUrl())
-                    .findFirst()
-                    .orElse(listing.getImages().isEmpty() ? null : listing.getImages().get(0).getUrl());
-            listingSummary = chatMapper.toListingSummary(listing, image);
-        }
-
-        ConversationResponse.ParticipantSummary partnerSummary = null;
-        if (partner != null) {
-            String profileUrl = partner.getRole() == User.Role.SELLER || partner.getRole() == User.Role.ADMIN
-                    ? "/shops/" + partner.getId()
-                    : "/users/" + partner.getId();
-            partnerSummary = chatMapper.toParticipantSummary(
-                    partner,
-                    presenceService.isOnline(partner.getId()),
-                    profileUrl
-            );
-        }
-
-        ConversationResponse.LastMessageSummary lastMessage = conversation.getLastMessageId() == null
-                ? null
-                : chatMapper.toLastMessageSummary(conversation);
-
-        return chatMapper.toConversationResponse(
-                conversation,
-                listingSummary,
-                partnerSummary,
-                lastMessage,
-                currentParticipant == null ? 0 : currentParticipant.getUnreadCount()
-        );
-    }
-
-    private MessageResponse toMessageResponse(ChatMessageDocument message, List<ChatParticipant> participants) {
-        UUID senderId = UUID.fromString(message.getSenderId());
-        LocalDateTime createdAt = message.getCreatedAt();
-        boolean readByRecipient = participants.stream()
-                .filter(participant -> !participant.getUser().getId().equals(senderId))
-                .anyMatch(participant -> participant.getLastReadAt() != null
-                        && createdAt != null
-                        && !participant.getLastReadAt().isBefore(createdAt));
-        return chatMapper.toMessageResponse(message, readByRecipient, toReactionResponses(message.getReactions()));
-    }
-
-    private List<ReactionResponse> toReactionResponses(List<ChatMessageDocument.Reaction> reactions) {
-        if (reactions == null || reactions.isEmpty()) return List.of();
-        Map<String, List<UUID>> grouped = new LinkedHashMap<>();
-        for (ChatMessageDocument.Reaction reaction : reactions) {
-            if (reaction.getEmoji() == null || reaction.getUserId() == null) continue;
-            try {
-                grouped.computeIfAbsent(reaction.getEmoji(), ignored -> new ArrayList<>())
-                        .add(UUID.fromString(reaction.getUserId()));
-            } catch (IllegalArgumentException ignored) {
-                log.warn("Ignoring invalid user id in reaction for message {}", reaction.getUserId());
-            }
-        }
-        return grouped.entrySet().stream()
-                .map(entry -> new ReactionResponse(entry.getKey(), List.copyOf(entry.getValue())))
-                .toList();
     }
 
     private ChatMessageDocument findMessageInConversation(UUID conversationId, String messageId) {
@@ -559,92 +544,32 @@ public class ChatService {
                 .orElseThrow(() -> new AppException(ErrorCode.CHAT_MESSAGE_NOT_FOUND));
     }
 
-    private ChatMessageDocument findForwardableMessage(UUID userId, String messageId) {
+    // Chỉ chuyển tiếp được tin trong hội thoại mà người dùng là thành viên.
+    private ChatMessageDocument findForwardableMessage(UUID userId, ActorScope identityScope, String messageId) {
         ChatMessageDocument message = messageRepository.findByIdAndDeletedAtIsNull(messageId)
                 .orElseThrow(() -> new AppException(ErrorCode.CHAT_MESSAGE_NOT_FOUND));
         try {
-            findMemberConversation(userId, UUID.fromString(message.getConversationId()));
+            findScopedMemberConversation(userId, identityScope, UUID.fromString(message.getConversationId()));
         } catch (IllegalArgumentException ex) {
             throw new AppException(ErrorCode.CHAT_MESSAGE_NOT_FOUND);
         }
         return message;
     }
 
-    private ChatMessageDocument.MessageReference toMessageReference(ChatMessageDocument message) {
-        if (message == null) return null;
-        String preview = blankToNull(message.getContent());
-        if (preview == null) {
-            int attachmentCount = message.getAttachments() == null ? 0 : message.getAttachments().size();
-            preview = attachmentCount == 1 ? "[Tệp đính kèm]" : "[" + attachmentCount + " tệp đính kèm]";
-        } else if (preview.length() > 160) {
-            preview = preview.substring(0, 160) + "…";
-        }
-        return ChatMessageDocument.MessageReference.builder()
-                .messageId(message.getId())
-                .senderId(message.getSenderId())
-                .senderName(message.getSenderName())
-                .contentPreview(preview)
-                .type(message.getType())
-                .build();
+    // Khóa độc lập thứ tự hai bên để cùng một cặp (và cùng tin đăng) luôn ra một hội thoại.
+    private String buildConversationKey(ConversationType type, UUID listingId, UUID first, ActorScope firstScope,
+                                        UUID second, ActorScope secondScope) {
+        List<String> ids = List.of(first + "@" + firstScope.name(), second + "@" + secondScope.name())
+                .stream().sorted().toList();
+        return type.name() + ":" + (listingId == null ? "-" : listingId) + ":" + ids.get(0) + ":" + ids.get(1);
     }
 
-    private List<ChatMessageDocument.Attachment> copyAttachments(
-            List<ChatMessageDocument.Attachment> sourceAttachments
-    ) {
-        if (sourceAttachments == null || sourceAttachments.isEmpty()) return List.of();
-        List<ChatMessageDocument.Attachment> copies = new ArrayList<>();
-        for (int index = 0; index < sourceAttachments.size(); index++) {
-            ChatMessageDocument.Attachment source = sourceAttachments.get(index);
-            copies.add(ChatMessageDocument.Attachment.builder()
-                    .id(UUID.randomUUID().toString())
-                    .url(source.getUrl())
-                    .publicId(source.getPublicId())
-                    .originalName(source.getOriginalName())
-                    .mimeType(source.getMimeType())
-                    .sizeBytes(source.getSizeBytes())
-                    .sortOrder(index)
-                    .build());
-        }
-        return copies;
-    }
-
-    private List<ChatMessageDocument.Attachment> toDocumentAttachments(List<ChatAttachmentDraft> drafts) {
-        List<ChatMessageDocument.Attachment> attachments = new ArrayList<>();
-        for (int index = 0; index < drafts.size(); index++) {
-            var draft = drafts.get(index);
-            attachments.add(chatMapper.toDocumentAttachment(
-                    draft,
-                    UUID.randomUUID().toString(),
-                    index
-            ));
-        }
-        return attachments;
-    }
-
-    private MessageType resolveMessageType(String content, List<ChatAttachmentDraft> drafts) {
-        if (drafts.isEmpty()) return MessageType.TEXT;
-        if (content != null && !content.isBlank()) return MessageType.MIXED;
-        return drafts.stream().allMatch(draft -> draft.getMimeType().startsWith("image/"))
-                ? MessageType.IMAGE : MessageType.FILE;
-    }
-
-    private String buildConversationKey(ConversationType type, UUID listingId, UUID first, UUID second) {
+    private String buildLegacyConversationKey(ConversationType type, UUID listingId, UUID first, UUID second) {
         List<String> ids = List.of(first.toString(), second.toString()).stream().sorted().toList();
         return type.name() + ":" + (listingId == null ? "-" : listingId) + ":" + ids.get(0) + ":" + ids.get(1);
     }
 
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
-    }
-
-    private <T> PagedResponse<T> toPagedResponse(Page<T> page) {
-        return PagedResponse.<T>builder()
-                .content(page.getContent())
-                .page(page.getNumber())
-                .size(page.getSize())
-                .totalElements(page.getTotalElements())
-                .totalPages(page.getTotalPages())
-                .last(page.isLast())
-                .build();
     }
 }

@@ -1,28 +1,28 @@
-package com.pcmarket.listing.dto;
+package com.pcmarket.listing.dto.request;
 
 import com.pcmarket.listing.entity.ItemCondition;
+import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
-import com.pcmarket.listing.entity.ListingType;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.UUID;
+
 
 @Data
-public class ListingFilterDto {
+public class ListingFilterRequest {
 
     private String search;
     private Long categoryId;
     private String categorySlug;
-    private ListingType listingType;
     private ItemCondition itemCondition;
-    private ListingStatus status = ListingStatus.ACTIVE;
+    private ListingStatus status;
+    private boolean allStatuses;
+    private ListingScope listingScope;
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
     private String city;
-    private java.util.UUID sellerId;
-    private Double latitude;
-    private Double longitude;
-    private Double radiusKm;
+    private UUID sellerId;
 
     private Integer page = 0;
     private Integer size = 12;

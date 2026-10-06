@@ -1,7 +1,6 @@
 package com.pcmarket.chat.service;
 
 import com.pcmarket.chat.dto.response.ChatEventResponse;
-import com.pcmarket.chat.enums.ChatEventType;
 import com.pcmarket.chat.repository.ChatParticipantRepository;
 import com.pcmarket.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -105,16 +104,6 @@ public class PresenceService {
     private void notifyContacts(UUID userId, boolean online, LocalDateTime lastSeenAt) {
         List<UUID> contacts = participantRepository.findContactIds(userId);
         if (contacts.isEmpty()) return;
-        eventPublisher.publishToUsers(contacts, new ChatEventResponse(
-                ChatEventType.PRESENCE_CHANGED,
-                null,
-                null,
-                null,
-                userId,
-                online,
-                lastSeenAt,
-                false,
-                null
-        ));
+        eventPublisher.publishToUsers(contacts, ChatEventResponse.presenceChanged(userId, online, lastSeenAt));
     }
 }

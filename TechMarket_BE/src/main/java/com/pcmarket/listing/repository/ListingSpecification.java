@@ -1,74 +1,112 @@
 package com.pcmarket.listing.repository;
 
-import com.pcmarket.listing.dto.ListingFilterDto;
 import com.pcmarket.listing.entity.Listing;
+import com.pcmarket.listing.entity.ListingScope;
+import com.pcmarket.listing.entity.ListingStatus;
+import com.pcmarket.listing.entity.ListingType;
+import com.pcmarket.shop.entity.Shop;
+import com.pcmarket.shop.entity.ShopStatus;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
-public class ListingSpecification {
+public final class ListingSpecification {
+    private static final char LIKE_ESCAPE = '\\';
 
-    public static Specification<Listing> filter(ListingFilterDto filter) {
+    private ListingSpecification() {}
+
+    public static Specification<Listing> filter(ListingSearchCriteria filter) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // Status filter
-            if (filter.getStatus() != null) {
-                predicates.add(cb.equal(root.get("status"), filter.getStatus()));
+            // Loại BUY không còn hỗ trợ.
+            predicates.add(cb.equal(root.get("listingType"), ListingType.SELL));
+            if (filter.excludeArchived()) {
+                predicates.add(cb.notEqual(root.get("status"), ListingStatus.ARCHIVED));
             }
 
-            // Search filter (in title or description)
-            if (StringUtils.hasText(filter.getSearch())) {
-                String searchLike = "%" + filter.getSearch().toLowerCase() + "%";
-                Predicate titleLike = cb.like(cb.lower(root.get("title")), searchLike);
-                Predicate descLike = cb.like(cb.lower(root.get("description")), searchLike);
-                predicates.add(cb.or(titleLike, descLike));
+            if (filter.status() != null) {
+                var status = cb.equal(root.get("status"), filter.status());
+                predicates.add(filter.includePendingRevisions()
+                        ? cb.or(status, cb.equal(root.get("pendingStatus"), filter.status())) : status);
             }
 
-            // Category ID filter
-            if (filter.getCategoryId() != null) {
-                predicates.add(cb.equal(root.get("category").get("id"), filter.getCategoryId()));
+            if (filter.listingScope() != null) {
+                predicates.add(cb.equal(root.get("listingScope"), filter.listingScope()));
             }
 
-            // Category Slug filter
-            if (StringUtils.hasText(filter.getCategorySlug())) {
-                predicates.add(cb.equal(root.get("category").get("slug"), filter.getCategorySlug()));
+            // Tin công khai: loại tin bị hạn chế và tin của shop không còn hoạt động.
+            if (filter.status() == ListingStatus.ACTIVE && !filter.includeSuspendedShops()) {
+                predicates.add(cb.isFalse(root.get("adminRestricted")));
+                Subquery<UUID> activeShops = query.subquery(UUID.class);
+                var shop = activeShops.from(Shop.class);
+                activeShops.select(shop.get("id"))
+                        .where(cb.equal(shop.get("status"), ShopStatus.ACTIVE));
+                predicates.add(cb.or(
+                        cb.equal(root.get("listingScope"), ListingScope.PERSONAL),
+                        cb.and(
+                                cb.equal(root.get("listingScope"), ListingScope.SHOP),
+                                root.get("seller").get("id").in(activeShops)
+                        )
+                ));
             }
 
-            // Listing Type filter (SELL, BUY)
-            if (filter.getListingType() != null) {
-                predicates.add(cb.equal(root.get("listingType"), filter.getListingType()));
+            if (StringUtils.hasText(filter.search())) {
+                String pattern = "%" + escapeLike(filter.search().toLowerCase(Locale.ROOT)) + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("title")), pattern, LIKE_ESCAPE),
+                        cb.like(cb.lower(root.get("description")), pattern, LIKE_ESCAPE)));
             }
 
-            // Item Condition filter (NEW, LIKE_NEW, GOOD, FAIR)
-            if (filter.getItemCondition() != null) {
-                predicates.add(cb.equal(root.get("itemCondition"), filter.getItemCondition()));
+            if (filter.categoryId() != null) {
+                predicates.add(cb.equal(root.get("category").get("id"), filter.categoryId()));
             }
 
-            // Min Price
-            if (filter.getMinPrice() != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("price"), filter.getMinPrice()));
+            // categoryIds đã gồm danh mục con; rỗng nghĩa là slug không tồn tại.
+            if (StringUtils.hasText(filter.categorySlug())) {
+                if (filter.categoryIds() == null) {
+                    predicates.add(cb.equal(root.get("category").get("slug"), filter.categorySlug()));
+                } else if (filter.categoryIds().isEmpty()) {
+                    predicates.add(cb.disjunction());
+                } else {
+                    predicates.add(root.get("category").get("id").in(filter.categoryIds()));
+                }
             }
 
-            // Max Price
-            if (filter.getMaxPrice() != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("price"), filter.getMaxPrice()));
+            if (filter.itemCondition() != null) {
+                predicates.add(cb.equal(root.get("itemCondition"), filter.itemCondition()));
             }
 
-            // City filter
-            if (StringUtils.hasText(filter.getCity())) {
-                predicates.add(cb.equal(cb.lower(root.get("city")), filter.getCity().toLowerCase()));
+            if (filter.minPrice() != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("price"), filter.minPrice()));
             }
 
-            // Seller ID filter
-            if (filter.getSellerId() != null) {
-                predicates.add(cb.equal(root.get("seller").get("id"), filter.getSellerId()));
+            if (filter.maxPrice() != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("price"), filter.maxPrice()));
+            }
+
+            // city là địa chỉ đầy đủ, tỉnh/thành nằm ở cuối chuỗi.
+            if (StringUtils.hasText(filter.city())) {
+                String suffix = "%" + escapeLike(filter.city().trim().toLowerCase(Locale.ROOT));
+                predicates.add(cb.like(cb.lower(root.get("city")), suffix, LIKE_ESCAPE));
+            }
+
+            if (filter.sellerId() != null) {
+                predicates.add(cb.equal(root.get("seller").get("id"), filter.sellerId()));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    // Vô hiệu hóa ký tự đại diện của LIKE trong dữ liệu người dùng nhập.
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

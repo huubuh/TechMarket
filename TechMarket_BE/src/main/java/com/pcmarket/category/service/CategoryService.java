@@ -1,56 +1,28 @@
 package com.pcmarket.category.service;
 
-import com.pcmarket.category.dto.CategoryDto;
+import com.pcmarket.category.dto.response.CategoryResponse;
+import com.pcmarket.category.dto.request.CategoryReorderRequest;
+import com.pcmarket.category.dto.request.CategoryUpsertRequest;
 import com.pcmarket.category.entity.Category;
-import com.pcmarket.category.repository.CategoryRepository;
-import com.pcmarket.common.exception.ResourceNotFoundException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Set;
 
-@Service
-@RequiredArgsConstructor
-public class CategoryService {
+public interface CategoryService {
 
-    private final CategoryRepository categoryRepository;
+    List<CategoryResponse> getCategoryTree();
 
-    @Transactional(readOnly = true)
-    public List<CategoryDto> getCategoryTree() {
-        List<Category> rootCategories = categoryRepository.findRootCategories();
-        return rootCategories.stream()
-                .map(this::toTreeDto)
-                .collect(Collectors.toList());
-    }
+    CategoryResponse getCategoryBySlug(String slug);
 
-    @Transactional(readOnly = true)
-    public CategoryDto getCategoryBySlug(String slug) {
-        Category category = categoryRepository.findBySlug(slug)
-                .orElseThrow(() -> new ResourceNotFoundException("Category", "slug", slug));
-        return toDto(category);
-    }
+    Set<Long> getCategoryIdsIncludingDescendants(String slug);
 
-    private CategoryDto toTreeDto(Category category) {
-        CategoryDto dto = toDto(category);
-        if (category.getChildren() != null && !category.getChildren().isEmpty()) {
-            dto.setChildren(category.getChildren().stream()
-                    .map(this::toTreeDto)
-                    .collect(Collectors.toList()));
-        }
-        return dto;
-    }
+    CategoryResponse createCategory(CategoryUpsertRequest request);
 
-    private CategoryDto toDto(Category category) {
-        return CategoryDto.builder()
-                .id(category.getId())
-                .name(category.getName())
-                .slug(category.getSlug())
-                .parentId(category.getParent() != null ? category.getParent().getId() : null)
-                .iconUrl(category.getIconUrl())
-                .sortOrder(category.getSortOrder())
-                .specTemplate(category.getSpecTemplate())
-                .build();
-    }
+    CategoryResponse updateCategory(Long id, CategoryUpsertRequest request);
+
+    void reorderCategories(CategoryReorderRequest request);
+
+    void deleteCategory(Long id);
+
+    Category getLeafCategory(Long id);
 }

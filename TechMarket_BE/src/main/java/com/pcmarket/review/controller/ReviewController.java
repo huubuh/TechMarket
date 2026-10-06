@@ -6,6 +6,7 @@ import com.pcmarket.common.dto.PagedResponse;
 import com.pcmarket.review.dto.CreateReviewDto;
 import com.pcmarket.review.dto.ReviewDto;
 import com.pcmarket.review.service.ReviewService;
+import com.pcmarket.review.entity.ReviewTargetScope;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -37,9 +38,10 @@ public class ReviewController {
     public ResponseEntity<ApiResponse<PagedResponse<ReviewDto>>> getSellerReviews(
             @PathVariable UUID sellerId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "PERSONAL") ReviewTargetScope targetScope) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Page<ReviewDto> reviewPage = reviewService.getSellerReviews(sellerId, pageable);
+        Page<ReviewDto> reviewPage = reviewService.getSellerReviews(sellerId, targetScope, pageable);
 
         PagedResponse<ReviewDto> response = PagedResponse.<ReviewDto>builder()
                 .content(reviewPage.getContent())

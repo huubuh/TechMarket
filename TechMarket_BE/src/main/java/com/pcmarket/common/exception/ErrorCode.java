@@ -7,22 +7,65 @@ import org.springframework.http.HttpStatus;
 @Getter
 @RequiredArgsConstructor
 public enum ErrorCode {
+    // ===== USER =====
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy người dùng"),
+    USER_HAS_HISTORY(HttpStatus.CONFLICT, "Không thể xóa tài khoản có đơn hàng hoặc đánh giá."),
+
+    // ===== LISTING =====
     LISTING_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tin đăng"),
+    LISTING_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền thao tác tin đăng này"),
+    LISTING_SCOPE_IMMUTABLE(HttpStatus.CONFLICT, "Không thể chuyển tin giữa cá nhân và cửa hàng"),
+    LISTING_TRANSITION_INVALID(HttpStatus.CONFLICT, "Trạng thái tin đăng không cho phép thao tác này"),
+    LISTING_REVIEW_CHANGED(HttpStatus.CONFLICT, "Bản gửi duyệt đã thay đổi. Hãy tải lại tin đăng."),
+    LISTING_CONTENT_INVALID(HttpStatus.BAD_REQUEST, "Hãy điền đầy đủ thông tin hợp lệ trước khi gửi đăng"),
+    LISTING_PAGINATION_INVALID(HttpStatus.BAD_REQUEST,
+            "Trang hoặc kích thước trang không hợp lệ (tối đa 100 mỗi trang)"),
+    LISTING_SORT_INVALID(HttpStatus.BAD_REQUEST, "Trường sắp xếp không được hỗ trợ"),
+    LISTING_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Lý do phải có từ 1 đến 500 ký tự"),
+    LISTING_EXPECTED_STOCK_REQUIRED(HttpStatus.BAD_REQUEST, "Số lượng gốc là bắt buộc khi thay đổi tồn kho"),
+    LISTING_STOCK_CHANGED(HttpStatus.CONFLICT, "Tồn kho đã thay đổi. Hãy tải lại dữ liệu trước khi lưu."),
+    LISTING_NOT_AVAILABLE(HttpStatus.CONFLICT, "Tin đăng hiện không đủ điều kiện mua"),
+    LISTING_ARCHIVED(HttpStatus.CONFLICT, "Tin đã được ẩn và không thể chỉnh sửa."),
+
+    // ===== SHOP =====
+    SHOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy cửa hàng"),
+    SHOP_SUSPENDED(HttpStatus.CONFLICT, "Cửa hàng đang bị đình chỉ."),
+    SHOP_AVATAR_TYPE_INVALID(HttpStatus.BAD_REQUEST, "Ảnh cửa hàng phải là JPG, PNG hoặc WebP."),
+    SHOP_AVATAR_TOO_LARGE(HttpStatus.BAD_REQUEST, "Ảnh cửa hàng không được vượt quá 5 MB."),
+    SHOP_AVATAR_UPLOAD_FAILED(HttpStatus.BAD_GATEWAY, "Không thể tải ảnh cửa hàng lên."),
+
+    // ===== SELLER REQUEST =====
+    SELLER_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu đăng ký bán hàng"),
+    SELLER_REQUEST_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền thao tác trên hồ sơ này."),
+    SELLER_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "Chỉ có thể xử lý đơn đang chờ xử lý."),
+    SELLER_REQUEST_NOT_LATEST(HttpStatus.CONFLICT, "Chỉ có thể gửi lại từ hồ sơ mới nhất."),
+    SELLER_REQUEST_PENDING_EXISTS(HttpStatus.CONFLICT, "Bạn đã có hồ sơ đang chờ duyệt."),
+    SELLER_NOT_ELIGIBLE(HttpStatus.CONFLICT, "Tài khoản đã có cửa hàng hoặc không đủ điều kiện đăng ký."),
+    SELLER_AVATAR_REQUIRED(HttpStatus.BAD_REQUEST, "Ảnh đại diện cửa hàng là bắt buộc."),
+
+    // ===== ORDER =====
+    ORDER_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền thao tác đơn hàng này"),
+    ORDER_SCOPE_MISMATCH(HttpStatus.FORBIDDEN, "Đơn hàng không thuộc chế độ quản lý hiện tại"),
+    ORDER_TRANSITION_INVALID(HttpStatus.CONFLICT, "Trạng thái đơn hàng không cho phép thao tác này"),
+
+    // ===== REVIEW =====
+    REVIEW_ORDER_INVALID(HttpStatus.CONFLICT, "Chỉ có thể đánh giá đơn đã hoàn tất."),
+    REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "Đơn hàng này đã được đánh giá."),
+
+    // ===== CHAT =====
     CHAT_CONVERSATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện"),
-    CHAT_MESSAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tin nhắn"),
-    CHAT_MESSAGE_ALREADY_RECALLED(HttpStatus.CONFLICT, "Tin nhắn đã được thu hồi"),
     CHAT_NOT_PARTICIPANT(HttpStatus.FORBIDDEN, "Bạn không thuộc cuộc trò chuyện này"),
-    CHAT_MESSAGE_RECALL_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn chỉ có thể thu hồi tin nhắn của mình"),
-    CHAT_MESSAGE_RECALL_EXPIRED(HttpStatus.BAD_REQUEST,
-            "Chỉ có thể thu hồi tin nhắn trong vòng 15 phút"),
     CHAT_SELF_CONVERSATION(HttpStatus.BAD_REQUEST, "Không thể tạo cuộc trò chuyện với chính mình"),
+    CHAT_SHOP_INACTIVE(HttpStatus.FORBIDDEN, "Tài khoản chưa có cửa hàng hoạt động."),
+    CHAT_MESSAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tin nhắn"),
     CHAT_MESSAGE_EMPTY(HttpStatus.BAD_REQUEST, "Tin nhắn phải có nội dung hoặc tệp đính kèm"),
     CHAT_MESSAGE_TOO_LONG(HttpStatus.BAD_REQUEST, "Nội dung tin nhắn không được vượt quá 4000 ký tự"),
-    CHAT_TOO_MANY_ATTACHMENTS(HttpStatus.BAD_REQUEST, "Mỗi tin nhắn tối đa 5 tệp đính kèm"),
-    CHAT_CLIENT_MESSAGE_CONFLICT(HttpStatus.CONFLICT,
-            "clientMessageId đã được sử dụng cho cuộc trò chuyện khác"),
+    CHAT_MESSAGE_ALREADY_RECALLED(HttpStatus.CONFLICT, "Tin nhắn đã được thu hồi"),
+    CHAT_MESSAGE_RECALL_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn chỉ có thể thu hồi tin nhắn của mình"),
+    CHAT_MESSAGE_RECALL_EXPIRED(HttpStatus.BAD_REQUEST, "Chỉ có thể thu hồi tin nhắn trong vòng 15 phút"),
+    CHAT_CLIENT_MESSAGE_CONFLICT(HttpStatus.CONFLICT, "clientMessageId đã được sử dụng cho cuộc trò chuyện khác"),
     CHAT_REACTION_UNSUPPORTED(HttpStatus.BAD_REQUEST, "Biểu cảm không được hỗ trợ"),
+    CHAT_TOO_MANY_ATTACHMENTS(HttpStatus.BAD_REQUEST, "Mỗi tin nhắn tối đa 5 tệp đính kèm"),
     CHAT_ATTACHMENT_EMPTY(HttpStatus.BAD_REQUEST, "Tệp đính kèm không được để trống"),
     CHAT_ATTACHMENT_TOO_LARGE(HttpStatus.BAD_REQUEST, "Mỗi tệp đính kèm tối đa 50MB"),
     CHAT_ATTACHMENT_TYPE_UNSUPPORTED(HttpStatus.BAD_REQUEST, "Định dạng tệp chưa được hỗ trợ"),
@@ -31,8 +74,22 @@ public enum ErrorCode {
     CHAT_ATTACHMENT_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền sử dụng tệp đính kèm này"),
     CHAT_ATTACHMENT_DATA_INVALID(HttpStatus.BAD_REQUEST, "Thông tin tệp đính kèm không hợp lệ"),
     CHAT_ATTACHMENT_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể tải tệp đính kèm"),
-    CHAT_ATTACHMENT_STORAGE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,
-            "Không thể lưu thông tin tệp đính kèm");
+    CHAT_ATTACHMENT_STORAGE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể lưu thông tin tệp đính kèm"),
+
+    // ===== CATEGORY =====
+    CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy danh mục"),
+    CATEGORY_SLUG_EXISTS(HttpStatus.CONFLICT, "Slug danh mục đã tồn tại"),
+    CATEGORY_PARENT_INVALID(HttpStatus.BAD_REQUEST, "Danh mục cha không hợp lệ"),
+    CATEGORY_PARENT_HAS_LISTINGS(HttpStatus.CONFLICT, "Không thể đặt danh mục con dưới danh mục đang có tin đăng"),
+    CATEGORY_PARENT_HAS_SPEC(HttpStatus.CONFLICT,
+            "Hãy xóa cấu hình thông số trước khi dùng danh mục này làm nhóm cha"),
+    CATEGORY_PARENT_CANNOT_HAVE_SPEC(HttpStatus.BAD_REQUEST,
+            "Danh mục cha chỉ dùng để nhóm và không được có cấu hình thông số"),
+    CATEGORY_REORDER_INVALID(HttpStatus.BAD_REQUEST, "Chỉ có thể sắp xếp các danh mục cùng cấp"),
+    CATEGORY_SPEC_INVALID(HttpStatus.BAD_REQUEST, "Cấu hình thông số danh mục không hợp lệ"),
+    CATEGORY_HAS_CHILDREN(HttpStatus.CONFLICT, "Không thể xóa danh mục đang có danh mục con"),
+    CATEGORY_HAS_LISTINGS(HttpStatus.CONFLICT, "Không thể xóa danh mục đang được tin đăng sử dụng"),
+    CATEGORY_NOT_LEAF(HttpStatus.BAD_REQUEST, "Tin đăng chỉ được gán cho danh mục lá");
 
     private final HttpStatus status;
     private final String message;

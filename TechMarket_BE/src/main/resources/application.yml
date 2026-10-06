@@ -24,6 +24,7 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
+        default_batch_fetch_size: 32
     open-in-view: false
 
   # ===== Flyway =====
@@ -33,6 +34,7 @@ spring:
     baseline-on-migrate: true
     validate-on-migrate: false
     repair-on-migrate: true
+    out-of-order: true
 
   # ===== MongoDB =====
   data:
@@ -90,8 +92,8 @@ server:
 app:
   jwt:
     secret: ${JWT_SECRET:pcmarket-super-secret-key-that-is-at-least-256-bits-long-for-hs256}
-    access-token-expiration: 86400000    # 24 hours
-    refresh-token-expiration: 604800000  # 7 days
+    access-token-expiration: 86400000 # 24 hours
+    refresh-token-expiration: 604800000 # 7 days
 
   # ===== Cloudinary =====
   cloudinary:

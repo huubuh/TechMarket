@@ -59,8 +59,12 @@ public class SecurityConfig {
                 .requestMatchers("/auth/**").permitAll()
                 .requestMatchers("/ai/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                .requestMatchers(HttpMethod.GET, "/listings/mine").authenticated()
+                .requestMatchers(HttpMethod.GET, "/listings/*/history").authenticated()
                 .requestMatchers(HttpMethod.GET, "/listings/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/categories/**").permitAll()
+                .requestMatchers("/shops/me").authenticated()
+                .requestMatchers(HttpMethod.GET, "/shops", "/shops/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/users/{id}").permitAll()
                 .requestMatchers("/ws-chat/**").permitAll()
                 // Admin endpoints
