@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useAuth, useRouter } from '@/app/hooks';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@/app/hooks';
+import { useAuthStore } from '@/features/auth/authStore';
 import {
   CheckCircle2,
   Eye,
@@ -8,10 +10,11 @@ import {
   Pin,
   PlusCircle,
   Search,
-  X,
 } from 'lucide-react';
 import ImageUpload from '@/components/ui/ImageUpload';
-import { communityApi } from '@/features/community/communityApi';
+import { communityApi } from '@/features/community/services/communityApi';
+import { communityQueryKeys } from '@/features/community/queryKeys';
+import { Button, Input, Modal, Select } from '@/components/ui/antd';
 
 interface ChannelItem {
   id: string;
@@ -43,21 +46,38 @@ interface ThreadItem {
 }
 
 const PREFIX_OPTIONS = ['[Tư vấn]', '[Review]', '[Hỏi ngu]', '[Tin tức]', '[Thanh lý]', '[Thắc mắc]'];
+const EMPTY_CHANNELS: ChannelItem[] = [];
 
 export default function VozCommunityPage() {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const queryClient = useQueryClient();
 
-  const [channels, setChannels] = useState<ChannelItem[]>([]);
+  const channelsQuery = useQuery({
+    queryKey: communityQueryKeys.channels(),
+    queryFn: async () => {
+      const response = await communityApi.getChannels<ChannelItem[]>();
+      return response.success ? response.data ?? [] : [];
+    },
+  });
+  const channels = channelsQuery.data ?? EMPTY_CHANNELS;
   const [selectedChannelId, setSelectedChannelId] = useState('');
-  const [threads, setThreads] = useState<ThreadItem[]>([]);
+  const effectiveChannelId = selectedChannelId || channels[0]?.id || '';
+  const threadsQuery = useQuery({
+    queryKey: communityQueryKeys.threads(effectiveChannelId),
+    enabled: Boolean(effectiveChannelId),
+    queryFn: async () => {
+      const response = await communityApi.getThreads<{ content: ThreadItem[] }>(effectiveChannelId);
+      return response.success ? response.data?.content ?? [] : [];
+    },
+  });
+  const threads = threadsQuery.data ?? [];
   const [selectedPrefix, setSelectedPrefix] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [loadingChannels, setLoadingChannels] = useState(true);
-  const [loadingThreads, setLoadingThreads] = useState(false);
+  const loadingChannels = channelsQuery.isPending;
+  const loadingThreads = threadsQuery.isPending;
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [submittingThread, setSubmittingThread] = useState(false);
 
   const [newPrefix, setNewPrefix] = useState('[Tư vấn]');
   const [newTitle, setNewTitle] = useState('');
@@ -66,45 +86,19 @@ export default function VozCommunityPage() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    loadChannels();
-  }, []);
+    if (!selectedChannelId && channels[0]?.id) setSelectedChannelId(channels[0].id);
+  }, [channels, selectedChannelId]);
 
-  useEffect(() => {
-    if (selectedChannelId) {
-      loadThreads(selectedChannelId);
-    }
-  }, [selectedChannelId]);
-
-  const loadChannels = async () => {
-    setLoadingChannels(true);
-    try {
-      const res = await communityApi.getChannels<ChannelItem[]>();
-      if (res.success && res.data) {
-        setChannels(res.data);
-        if (res.data.length > 0) {
-          setSelectedChannelId(res.data[0].id);
-        }
-      }
-    } catch {
-      // Ignore channel load error
-    } finally {
-      setLoadingChannels(false);
-    }
-  };
-
-  const loadThreads = async (channelId: string) => {
-    setLoadingThreads(true);
-    try {
-      const res = await communityApi.getThreads<{ content: ThreadItem[] }>(channelId);
-      if (res.success && res.data?.content) {
-        setThreads(res.data.content);
-      }
-    } catch {
-      // Ignore thread load error
-    } finally {
-      setLoadingThreads(false);
-    }
-  };
+  const createThreadMutation = useMutation({
+    mutationFn: (payload: {
+      channelId: string;
+      prefix: string;
+      title: string;
+      content: string;
+      imageUrl: string | null;
+    }) => communityApi.createThread<ThreadItem>(payload),
+  });
+  const submittingThread = createThreadMutation.isPending;
 
   const handleOpenCreateModal = () => {
     if (!isAuthenticated) {
@@ -126,12 +120,11 @@ export default function VozCommunityPage() {
       return;
     }
 
-    setSubmittingThread(true);
     setActionSuccess(null);
 
     try {
-      const res = await communityApi.createThread<ThreadItem>({
-        channelId: selectedChannelId,
+      const res = await createThreadMutation.mutateAsync({
+        channelId: effectiveChannelId,
         prefix: newPrefix,
         title: newTitle,
         content: newContent,
@@ -144,16 +137,14 @@ export default function VozCommunityPage() {
         setNewTitle('');
         setNewContent('');
         setNewImages([]);
-        loadThreads(selectedChannelId);
+        await queryClient.invalidateQueries({ queryKey: communityQueryKeys.threads(effectiveChannelId) });
       }
     } catch {
       alert('Lập thớt thất bại.');
-    } finally {
-      setSubmittingThread(false);
     }
   };
 
-  const selectedChannel = channels.find((channel) => channel.id === selectedChannelId);
+  const selectedChannel = channels.find((channel) => channel.id === effectiveChannelId);
   const filteredThreads = threads
     .filter((thread) => selectedPrefix === 'ALL' || thread.prefix === selectedPrefix)
     .filter((thread) => {
@@ -163,7 +154,7 @@ export default function VozCommunityPage() {
     });
 
   return (
-    <div className="min-h-screen bg-[#f8f9fc] px-4 py-6 text-slate-900 sm:px-6 lg:py-8">
+    <div className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6 lg:py-8">
       <div className="mx-auto max-w-5xl space-y-5">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
@@ -185,7 +176,7 @@ export default function VozCommunityPage() {
         {actionSuccess && (
           <div
             role="status"
-            className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+            className="flex items-center gap-2 rounded-xl border border-status-success-border bg-status-success-soft px-4 py-3 text-sm text-status-success"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{actionSuccess}</span>
@@ -309,7 +300,7 @@ export default function VozCommunityPage() {
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       {thread.isPinned && (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-status-warning">
                           <Pin className="h-3.5 w-3.5" aria-hidden="true" />
                           Đã ghim
                         </span>
@@ -323,7 +314,7 @@ export default function VozCommunityPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-full bg-cyan-100 text-[10px] font-semibold text-cyan-700">
+                      <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-full bg-cyan-100 text-xs font-semibold text-cyan-700">
                         {thread.authorAvatarUrl ? (
                           <img src={thread.authorAvatarUrl} alt="" className="h-full w-full object-cover" />
                         ) : (
@@ -363,65 +354,57 @@ export default function VozCommunityPage() {
       </div>
 
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="create-thread-title"
-            className="relative max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl sm:p-6"
-          >
-            <div className="mb-5 pr-10">
+        <Modal
+          open
+          onCancel={() => setShowCreateModal(false)}
+          title={
+            <div>
               <h2 id="create-thread-title" className="text-lg font-semibold">
                 Tạo bài viết mới
               </h2>
-              <p className="mt-1 text-sm text-slate-500">Chia sẻ câu hỏi hoặc kinh nghiệm với cộng đồng.</p>
+              <p className="text-sm font-normal text-slate-500">
+                Chia sẻ câu hỏi hoặc kinh nghiệm với cộng đồng.
+              </p>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setShowCreateModal(false)}
-              aria-label="Đóng hộp thoại"
-              className="absolute right-4 top-4 rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-
+          }
+          footer={null}
+          width={512}
+          centered
+          styles={{ body: { maxHeight: '75vh', overflowY: 'auto' } }}
+        >
             <form onSubmit={handleCreateThread} className="space-y-4">
+              <p className="text-xs text-slate-500">Bài viết sẽ hiển thị bằng tên và ảnh tài khoản cá nhân của bạn.</p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <label htmlFor="thread-channel" className="text-sm font-medium text-slate-700">
                     Chuyên mục <span aria-hidden="true">*</span>
                   </label>
-                  <select
+                  <Select
+                    className="w-full"
                     id="thread-channel"
                     value={selectedChannelId}
-                    onChange={(event) => setSelectedChannelId(event.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                  >
-                    {channels.map((channel) => (
-                      <option key={channel.id} value={channel.id}>
-                        {channel.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(channelId: string) => setSelectedChannelId(channelId)}
+                    options={channels.map((channel) => ({
+                      value: channel.id,
+                      label: channel.name,
+                    }))}
+                  />
                 </div>
 
                 <div className="space-y-1.5">
                   <label htmlFor="thread-prefix" className="text-sm font-medium text-slate-700">
                     Nhãn <span aria-hidden="true">*</span>
                   </label>
-                  <select
+                  <Select
+                    className="w-full"
                     id="thread-prefix"
                     value={newPrefix}
-                    onChange={(event) => setNewPrefix(event.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                  >
-                    {PREFIX_OPTIONS.map((prefix) => (
-                      <option key={prefix} value={prefix}>
-                        {prefix}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(prefix: string) => setNewPrefix(prefix)}
+                    options={PREFIX_OPTIONS.map((prefix) => ({
+                      value: prefix,
+                      label: prefix,
+                    }))}
+                  />
                 </div>
               </div>
 
@@ -429,14 +412,12 @@ export default function VozCommunityPage() {
                 <label htmlFor="thread-title" className="text-sm font-medium text-slate-700">
                   Tiêu đề <span aria-hidden="true">*</span>
                 </label>
-                <input
+                <Input
                   id="thread-title"
-                  type="text"
                   required
                   placeholder="Ví dụ: Nguồn 500W có phù hợp với RTX 3060 Ti?"
                   value={newTitle}
                   onChange={(event) => setNewTitle(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
                 />
               </div>
 
@@ -444,14 +425,13 @@ export default function VozCommunityPage() {
                 <label htmlFor="thread-content" className="text-sm font-medium text-slate-700">
                   Nội dung <span aria-hidden="true">*</span>
                 </label>
-                <textarea
+                <Input.TextArea
                   id="thread-content"
                   rows={6}
                   required
                   placeholder="Mô tả chi tiết câu hỏi, cấu hình hoặc tình trạng linh kiện..."
                   value={newContent}
                   onChange={(event) => setNewContent(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm leading-6 outline-none transition placeholder:text-slate-400 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
                 />
               </div>
 
@@ -461,25 +441,18 @@ export default function VozCommunityPage() {
               </div>
 
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-                <button
-                  type="button"
+                <Button
+                  htmlType="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
                 >
                   Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingThread}
-                  className="inline-flex min-w-28 items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
-                >
-                  {submittingThread && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                </Button>
+                <Button type="primary" htmlType="submit" loading={submittingThread}>
                   {submittingThread ? 'Đang đăng...' : 'Đăng bài'}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
