@@ -1,12 +1,18 @@
 package com.pcmarket.report.service;
 
 import com.pcmarket.common.exception.ResourceNotFoundException;
+import com.pcmarket.common.exception.AppException;
+import com.pcmarket.common.exception.ErrorCode;
 import com.pcmarket.listing.entity.Listing;
+import com.pcmarket.listing.entity.ListingScope;
+import com.pcmarket.listing.entity.ListingStatus;
 import com.pcmarket.listing.repository.ListingRepository;
 import com.pcmarket.report.dto.CreateReportDto;
 import com.pcmarket.report.dto.ReportResponseDto;
 import com.pcmarket.report.entity.Report;
 import com.pcmarket.report.repository.ReportRepository;
+import com.pcmarket.shop.entity.ShopStatus;
+import com.pcmarket.shop.repository.ShopRepository;
 import com.pcmarket.user.entity.User;
 import com.pcmarket.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +28,7 @@ public class ReportService {
     private final ReportRepository reportRepository;
     private final UserRepository userRepository;
     private final ListingRepository listingRepository;
+    private final ShopRepository shopRepository;
 
     @Transactional
     public ReportResponseDto createReport(UUID reporterId, CreateReportDto dto) {
@@ -31,7 +38,13 @@ public class ReportService {
         Listing listing = null;
         if (dto.getListingId() != null && !dto.getListingId().isBlank()) {
             listing = listingRepository.findById(UUID.fromString(dto.getListingId()))
-                    .orElse(null);
+                    .orElseThrow(() -> new AppException(ErrorCode.LISTING_NOT_FOUND));
+            // Tin không còn công khai (chưa duyệt, bị hạn chế, cửa hàng bị đình chỉ) thì không báo cáo được.
+            boolean shopInactive = listing.getListingScope() == ListingScope.SHOP
+                    && !shopRepository.existsByIdAndStatus(listing.getSeller().getId(), ShopStatus.ACTIVE);
+            if (listing.getStatus() != ListingStatus.ACTIVE || listing.isAdminRestricted() || shopInactive) {
+                throw new AppException(ErrorCode.LISTING_NOT_FOUND);
+            }
         }
 
         User seller = null;

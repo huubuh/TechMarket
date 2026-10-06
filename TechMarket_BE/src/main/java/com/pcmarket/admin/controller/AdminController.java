@@ -1,6 +1,11 @@
 package com.pcmarket.admin.controller;
 
 import com.pcmarket.admin.dto.AdminStatsDto;
+import com.pcmarket.admin.dto.RejectSellerRequest;
+import com.pcmarket.listing.dto.request.*;
+import com.pcmarket.listing.dto.response.*;
+import com.pcmarket.listing.service.ListingService;
+import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.admin.dto.UpdateUserRoleRequest;
 import com.pcmarket.admin.dto.UserAdminDto;
 import com.pcmarket.admin.service.AdminService;
@@ -8,6 +13,8 @@ import com.pcmarket.common.dto.ApiResponse;
 import com.pcmarket.common.dto.PagedResponse;
 import com.pcmarket.report.dto.ReportResponseDto;
 import com.pcmarket.seller.dto.SellerRequestResponseDto;
+import com.pcmarket.seller.entity.SellerRequest;
+import com.pcmarket.seller.service.SellerRequestService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -16,6 +23,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -28,10 +36,12 @@ import java.util.UUID;
 public class AdminController {
 
     private final AdminService adminService;
+    private final ListingService listingService;
+    private final SellerRequestService sellerRequestService;
 
     @GetMapping("/stats")
-    public ResponseEntity<ApiResponse<AdminStatsDto>> getStats() {
-        AdminStatsDto stats = adminService.getStats();
+    public ResponseEntity<ApiResponse<AdminStatsDto>> getStats(@RequestParam(defaultValue = "7") int days) {
+        AdminStatsDto stats = adminService.getStats(days);
         return ResponseEntity.ok(ApiResponse.success(stats));
     }
 
@@ -75,19 +85,65 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success("Xóa tài khoản người dùng thành công", null));
     }
 
+    @GetMapping("/listings")
+    public ResponseEntity<ApiResponse<PagedResponse<ListingResponse>>> getListings(
+            @ModelAttribute ListingFilterRequest filter) {
+        return ResponseEntity.ok(ApiResponse.success(listingService.getAdminListings(filter)));
+    }
+
+    @GetMapping("/listings/{id}")
+    public ResponseEntity<ApiResponse<ListingDetailResponse>> getListing(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(listingService.getAdminListingDetail(id)));
+    }
+
+    @PutMapping("/listings/{id}/approve")
+    public ResponseEntity<ApiResponse<ListingDetailResponse>> approveListing(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody ReviewListingRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Đã duyệt tin",
+                listingService.approveListing(id, currentUser.getId(), request)));
+    }
+
+    @PutMapping("/listings/{id}/reject")
+    public ResponseEntity<ApiResponse<ListingDetailResponse>> rejectListing(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody RejectListingRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Đã từ chối tin",
+                listingService.rejectListing(id, currentUser.getId(), request)));
+    }
+
+    @PutMapping("/listings/{id}/hide")
+    public ResponseEntity<ApiResponse<ListingDetailResponse>> hideListing(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody HideListingRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Đã ẩn tin vi phạm",
+                listingService.hideListingByAdmin(id, currentUser.getId(), request)));
+    }
+
+    @GetMapping("/listings/{id}/history")
+    public ResponseEntity<ApiResponse<PagedResponse<ListingHistoryResponse>>> getListingHistory(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.success(
+                listingService.getHistory(id, currentUser.getId(), page, size)));
+    }
+
     @DeleteMapping("/listings/{id}")
-    public ResponseEntity<ApiResponse<Void>> deleteListing(@PathVariable UUID id) {
-        adminService.deleteListing(id);
-        return ResponseEntity.ok(ApiResponse.success("Xóa tin đăng thành công", null));
+    public ResponseEntity<ApiResponse<Void>> deleteListing(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody HideListingRequest request) {
+        adminService.deleteListing(id, currentUser.getId(), request.reason());
+        return ResponseEntity.ok(ApiResponse.success("Đã ẩn tin đăng. Lịch sử đơn hàng vẫn được giữ.", null));
     }
 
     // --- SELLER APPLICATION APPROVAL ENDPOINTS ---
     @GetMapping("/seller-requests")
     public ResponseEntity<ApiResponse<PagedResponse<SellerRequestResponseDto>>> getSellerRequests(
+            @RequestParam(required = false) SellerRequest.RequestStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Page<SellerRequestResponseDto> reqPage = adminService.getSellerRequests(pageable);
+        Page<SellerRequestResponseDto> reqPage = sellerRequestService.getRequests(status, pageable);
 
         PagedResponse<SellerRequestResponseDto> response = PagedResponse.<SellerRequestResponseDto>builder()
                 .content(reqPage.getContent())
@@ -101,18 +157,24 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
+    @GetMapping("/seller-requests/{id}")
+    public ResponseEntity<ApiResponse<SellerRequestResponseDto>> getSellerRequest(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(sellerRequestService.getRequestForAdmin(id)));
+    }
+
     @PutMapping("/seller-requests/{id}/approve")
-    public ResponseEntity<ApiResponse<SellerRequestResponseDto>> approveSellerRequest(@PathVariable UUID id) {
-        SellerRequestResponseDto dto = adminService.approveSellerRequest(id);
+    public ResponseEntity<ApiResponse<SellerRequestResponseDto>> approveSellerRequest(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser) {
+        SellerRequestResponseDto dto = sellerRequestService.approve(id, currentUser.getId());
         return ResponseEntity.ok(ApiResponse.success("Phê duyệt nâng cấp Seller thành công!", dto));
     }
 
     @PutMapping("/seller-requests/{id}/reject")
     public ResponseEntity<ApiResponse<SellerRequestResponseDto>> rejectSellerRequest(
             @PathVariable UUID id,
-            @RequestBody(required = false) Map<String, String> body) {
-        String reason = body != null ? body.getOrDefault("reason", "Thông tin đăng ký chưa đạt yêu cầu") : "Chưa đạt yêu cầu";
-        SellerRequestResponseDto dto = adminService.rejectSellerRequest(id, reason);
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody RejectSellerRequest body) {
+        SellerRequestResponseDto dto = sellerRequestService.reject(id, currentUser.getId(), body.reason());
         return ResponseEntity.ok(ApiResponse.success("Từ chối đơn đăng ký Seller", dto));
     }
 

@@ -2,15 +2,23 @@ package com.pcmarket.admin.service;
 
 import com.pcmarket.admin.dto.AdminStatsDto;
 import com.pcmarket.admin.dto.UserAdminDto;
+import com.pcmarket.common.projection.DailyCount;
 import com.pcmarket.common.exception.ResourceNotFoundException;
-import com.pcmarket.listing.entity.ListingStatus;
+import com.pcmarket.common.exception.AppException;
+import com.pcmarket.common.exception.ErrorCode;
+import com.pcmarket.listing.dto.request.HideListingRequest;
 import com.pcmarket.listing.repository.ListingRepository;
+import com.pcmarket.listing.service.ListingService;
+import com.pcmarket.order.repository.OrderRepository;
+import com.pcmarket.review.repository.ReviewRepository;
 import com.pcmarket.report.dto.ReportResponseDto;
 import com.pcmarket.report.entity.Report;
 import com.pcmarket.report.repository.ReportRepository;
-import com.pcmarket.seller.dto.SellerRequestResponseDto;
 import com.pcmarket.seller.entity.SellerRequest;
 import com.pcmarket.seller.repository.SellerRequestRepository;
+import com.pcmarket.shop.entity.Shop;
+import com.pcmarket.shop.entity.ShopStatus;
+import com.pcmarket.shop.repository.ShopRepository;
 import com.pcmarket.user.entity.User;
 import com.pcmarket.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +28,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -28,25 +44,79 @@ public class AdminService {
     private final UserRepository userRepository;
     private final ListingRepository listingRepository;
     private final SellerRequestRepository sellerRequestRepository;
+    private final ShopRepository shopRepository;
     private final ReportRepository reportRepository;
+    private final ListingService listingService;
+    private final OrderRepository orderRepository;
+    private final ReviewRepository reviewRepository;
 
     @Transactional(readOnly = true)
-    public AdminStatsDto getStats() {
-        long totalUsers = userRepository.count();
-        long totalSellers = userRepository.findAll().stream().filter(u -> u.getRole() == User.Role.SELLER).count();
-        long totalAdmins = userRepository.findAll().stream().filter(u -> u.getRole() == User.Role.ADMIN).count();
-        long totalListings = listingRepository.count();
-        long activeListings = listingRepository.findAll().stream().filter(l -> l.getStatus() == ListingStatus.ACTIVE).count();
-        long verifiedUsers = userRepository.findAll().stream().filter(u -> Boolean.TRUE.equals(u.getIsVerified())).count();
-
+    public AdminStatsDto getStats(int days) {
+        if (days != 7 && days != 30) {
+            throw new IllegalArgumentException("Khoảng thời gian chỉ hỗ trợ 7 hoặc 30 ngày.");
+        }
+        // Thống kê 7 hoặc 30 ngày trọn vẹn, kết thúc ở hôm qua.
+        LocalDate today = LocalDate.now();
+        LocalDate from = today.minusDays(days);
+        LocalDateTime start = from.atStartOfDay();
+        LocalDateTime end = today.atStartOfDay();
+        LocalDateTime weekStart = today.minusDays(7).atStartOfDay();
+        // Database tính các số đếm; service chỉ ghép kết quả.
+        var users = userRepository.getOverviewCounts(today.minusDays(14).atStartOfDay(), weekStart, end);
+        var listings = listingRepository.getOverviewCounts();
+        var requests = sellerRequestRepository.getOverviewCounts();
+        var reports = reportRepository.getOverviewCounts();
+        var usersByDay = countsByDay(userRepository.countNewUsersByDay(start, end));
+        var listingsByDay = countsByDay(listingRepository.countNewListingsByDay(start, end));
+        // Cửa hàng được tạo khi duyệt đơn, không phải lúc nộp đăng ký.
+        var shopsByDay = countsByDay(shopRepository.countNewShopsByDay(start, end));
+        // Điền 0 cho ngày không có dữ liệu để biểu đồ đủ số ngày.
+        var daily = IntStream.range(0, days).mapToObj(index -> {
+            LocalDate date = from.plusDays(index);
+            return new AdminStatsDto.DailyActivity(date, usersByDay.getOrDefault(date, 0L),
+                    listingsByDay.getOrDefault(date, 0L), shopsByDay.getOrDefault(date, 0L));
+        }).toList();
         return AdminStatsDto.builder()
-                .totalUsers(totalUsers)
-                .totalSellers(totalSellers)
-                .totalAdmins(totalAdmins)
-                .totalListings(totalListings)
-                .activeListings(activeListings)
-                .verifiedUsers(verifiedUsers)
+                .totalUsers(users.getTotalUsers())
+                .totalSellers(users.getTotalSellers())
+                .totalAdmins(users.getTotalAdmins())
+                .totalListings(listings.getTotalListings())
+                .activeListings(listings.getActiveListings())
+                .verifiedUsers(users.getVerifiedUsers())
+                .activeShops(shopRepository.countByStatus(ShopStatus.ACTIVE))
+                .newUsers7Days(users.getNewUsers7Days())
+                .previousNewUsers7Days(users.getPreviousNewUsers7Days())
+                .pendingSellerRequests(requests.getPendingSellerRequests())
+                .unresolvedReports(reports.getUnresolvedReports())
+                .nonDraftListings(listings.getNonDraftListings())
+                .reportedListings(reports.getReportedListings())
+                .approvedSellerRequests(requests.getApprovedSellerRequests())
+                .reviewedSellerRequests(requests.getReviewedSellerRequests())
+                .days(days).from(from).to(today.minusDays(1)).dailyActivity(daily)
+                .recentActivity(recentActivity())
                 .build();
+    }
+
+    // Chuyển kết quả nhóm theo ngày thành bảng tra cứu.
+    private static Map<LocalDate, Long> countsByDay(List<DailyCount> counts) {
+        return counts.stream().collect(Collectors.toMap(DailyCount::getDate, DailyCount::getCount));
+    }
+
+    // Ghép ba nguồn, chọn tối đa 8 hoạt động mới nhất.
+    private List<AdminStatsDto.RecentActivity> recentActivity() {
+        List<AdminStatsDto.RecentActivity> events = new ArrayList<>();
+        sellerRequestRepository.findRecentRegistrations().forEach(r -> events.add(
+                new AdminStatsDto.RecentActivity("SELLER_REGISTERED", r.getId(),
+                        r.getActorName(), r.getTargetName(), r.getOccurredAt())));
+        sellerRequestRepository.findRecentReviews().forEach(r -> events.add(
+                new AdminStatsDto.RecentActivity("SELLER_" + r.getStatus(), r.getId(),
+                        r.getActorName(), r.getTargetName(), r.getOccurredAt())));
+        reportRepository.findRecentReports().forEach(r -> events.add(
+                new AdminStatsDto.RecentActivity("REPORT_CREATED", r.getId(),
+                        r.getActorName(), r.getTargetName(), r.getOccurredAt())));
+        return events.stream().sorted(Comparator.comparing(AdminStatsDto.RecentActivity::occurredAt).reversed()
+                .thenComparing(AdminStatsDto.RecentActivity::type).thenComparing(AdminStatsDto.RecentActivity::id))
+                .limit(8).toList();
     }
 
     @Transactional(readOnly = true)
@@ -70,14 +140,30 @@ public class AdminService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
 
+        User.Role newRole;
         try {
-            User.Role newRole = User.Role.valueOf(newRoleStr.toUpperCase());
-            user.setRole(newRole);
-            user = userRepository.save(user);
-            return toUserAdminDto(user);
+            newRole = User.Role.valueOf(newRoleStr.toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Vai trò không hợp lệ: " + newRoleStr);
         }
+
+        Shop shop = shopRepository.findByIdForUpdate(userId).orElse(null);
+        if (newRole == User.Role.SELLER) {
+            boolean hasApprovedRequest = sellerRequestRepository.existsByUserIdAndStatus(
+                    userId,
+                    SellerRequest.RequestStatus.APPROVED
+            );
+            if (!hasApprovedRequest || shop == null) {
+                throw new IllegalArgumentException("Cần duyệt đơn đăng ký cửa hàng trước khi cấp quyền SELLER.");
+            }
+            shop.setStatus(ShopStatus.ACTIVE);
+        } else if (shop != null) {
+            shop.setStatus(ShopStatus.SUSPENDED);
+        }
+
+        user.setRole(newRole);
+        user = userRepository.save(user);
+        return toUserAdminDto(user);
     }
 
     @Transactional
@@ -95,51 +181,16 @@ public class AdminService {
         if (!userRepository.existsById(userId)) {
             throw new ResourceNotFoundException("User", "id", userId);
         }
+        if (orderRepository.existsByBuyer_IdOrSeller_Id(userId, userId)
+                || reviewRepository.existsByReviewer_IdOrSeller_Id(userId, userId)) {
+            throw new AppException(ErrorCode.USER_HAS_HISTORY);
+        }
         userRepository.deleteById(userId);
     }
 
     @Transactional
-    public void deleteListing(UUID listingId) {
-        if (!listingRepository.existsById(listingId)) {
-            throw new ResourceNotFoundException("Listing", "id", listingId);
-        }
-        listingRepository.deleteById(listingId);
-    }
-
-    // --- SELLER APPLICATION APPROVAL WORKFLOW ---
-    @Transactional(readOnly = true)
-    public Page<SellerRequestResponseDto> getSellerRequests(Pageable pageable) {
-        return sellerRequestRepository.findAll(pageable).map(this::toSellerRequestDto);
-    }
-
-    @Transactional
-    public SellerRequestResponseDto approveSellerRequest(UUID requestId) {
-        SellerRequest req = sellerRequestRepository.findById(requestId)
-                .orElseThrow(() -> new ResourceNotFoundException("SellerRequest", "id", requestId));
-
-        req.setStatus(SellerRequest.RequestStatus.APPROVED);
-        req = sellerRequestRepository.save(req);
-
-        // Auto-promote User role to SELLER
-        User user = req.getUser();
-        if (user.getRole() == User.Role.USER) {
-            user.setRole(User.Role.SELLER);
-            userRepository.save(user);
-        }
-
-        return toSellerRequestDto(req);
-    }
-
-    @Transactional
-    public SellerRequestResponseDto rejectSellerRequest(UUID requestId, String reason) {
-        SellerRequest req = sellerRequestRepository.findById(requestId)
-                .orElseThrow(() -> new ResourceNotFoundException("SellerRequest", "id", requestId));
-
-        req.setStatus(SellerRequest.RequestStatus.REJECTED);
-        req.setRejectionReason(reason);
-        req = sellerRequestRepository.save(req);
-
-        return toSellerRequestDto(req);
+    public void deleteListing(UUID listingId, UUID adminId, String reason) {
+        listingService.hideListingByAdmin(listingId, adminId, new HideListingRequest(reason));
     }
 
     // --- REPORT MODERATION WORKFLOW ---
@@ -176,23 +227,6 @@ public class AdminService {
                 .isVerified(user.getIsVerified())
                 .provider(user.getProvider() != null ? user.getProvider().name() : "LOCAL")
                 .createdAt(user.getCreatedAt())
-                .build();
-    }
-
-    private SellerRequestResponseDto toSellerRequestDto(SellerRequest req) {
-        return SellerRequestResponseDto.builder()
-                .id(req.getId().toString())
-                .userId(req.getUser().getId().toString())
-                .userFullName(req.getUser().getFullName())
-                .userEmail(req.getUser().getEmail())
-                .userPhone(req.getUser().getPhone())
-                .shopName(req.getShopName())
-                .identityNumber(req.getIdentityNumber())
-                .businessAddress(req.getBusinessAddress())
-                .description(req.getDescription())
-                .status(req.getStatus().name())
-                .rejectionReason(req.getRejectionReason())
-                .createdAt(req.getCreatedAt())
                 .build();
     }
 
