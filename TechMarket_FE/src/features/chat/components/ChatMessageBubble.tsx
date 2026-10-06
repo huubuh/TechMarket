@@ -45,7 +45,7 @@ function ReplyMeta({
 
   return (
     <div
-      className={`mb-1 flex items-center gap-1 text-[11px] font-medium text-slate-500 ${
+      className={`mb-1 flex items-center gap-1 text-xs font-medium text-slate-500 ${
         mine ? "justify-end" : ""
       }`}
     >
@@ -95,7 +95,7 @@ function MessageContent({ message }: { message: Message }) {
   return (
     <>
       {message.forwardedFrom && (
-        <p className="mb-1 flex items-center gap-1 text-[11px] font-medium opacity-75">
+        <p className="mb-1 flex items-center gap-1 text-xs font-medium opacity-75">
           <Forward className="h-3 w-3" /> Đã chuyển tiếp
         </p>
       )}
@@ -128,7 +128,7 @@ function MessageContent({ message }: { message: Message }) {
           return (
             <div
               key={attachment.id ?? attachment.url}
-              className="mt-2 max-w-full overflow-hidden rounded-xl bg-black/10"
+              className="mt-2 max-w-full overflow-hidden rounded-xl bg-slate-950/10"
               >
                 <video
                   src={attachment.url}
@@ -148,7 +148,7 @@ function MessageContent({ message }: { message: Message }) {
             href={attachment.url}
             target="_blank"
             rel="noreferrer"
-            className="mt-2 flex items-center gap-2 rounded-lg bg-black/5 px-2 py-1.5 text-xs underline"
+            className="mt-2 flex items-center gap-2 rounded-lg bg-slate-950/5 px-2 py-1.5 text-xs underline"
           >
             <FileText className="h-4 w-4 shrink-0" />
             {attachment.originalName}
@@ -414,7 +414,7 @@ export default function ChatMessageBubble({
               key={reaction.emoji}
               type="button"
               onClick={() => onReact(message, reaction.emoji)}
-              className={`rounded-full border bg-white px-1.5 py-0.5 text-[11px] shadow-sm ${reaction.userIds.includes(currentUserId) ? "border-cyan-400 text-cyan-700" : "border-slate-200 text-slate-600"}`}
+              className={`rounded-full border bg-white px-1.5 py-0.5 text-xs shadow-sm ${reaction.userIds.includes(currentUserId) ? "border-cyan-400 text-cyan-700" : "border-slate-200 text-slate-600"}`}
               title={`${reaction.userIds.length} người đã bày tỏ cảm xúc`}
             >
               {reaction.emoji} {reaction.userIds.length}
@@ -424,7 +424,7 @@ export default function ChatMessageBubble({
       )}
 
       <div
-        className={`mt-1 flex items-center gap-1 text-[10px] text-slate-400 ${mine ? "justify-end" : ""}`}
+        className={`mt-1 flex items-center gap-1 text-xs text-slate-400 ${mine ? "justify-end" : ""}`}
       >
         {formatTime(message.createdAt)}
         {mine &&

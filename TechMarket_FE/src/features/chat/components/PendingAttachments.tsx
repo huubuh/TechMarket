@@ -44,7 +44,7 @@ export default function PendingAttachments({
                 <div className="flex min-w-0 flex-col items-center px-1 text-slate-500">
                   <FileText className="h-6 w-6" />
                   <span
-                    className="mt-1 w-14 truncate text-center text-[9px]"
+                    className="mt-1 w-14 truncate text-center text-xs"
                     title={file.originalName}
                   >
                     {file.originalName}
@@ -56,7 +56,7 @@ export default function PendingAttachments({
               type="button"
               onClick={() => onRemove(file.token)}
               aria-label={`Bỏ ${file.originalName}`}
-              className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-800 text-white shadow hover:bg-rose-600"
+              className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-800 text-white shadow hover:bg-status-danger"
             >
               <X className="h-3 w-3" />
             </button>

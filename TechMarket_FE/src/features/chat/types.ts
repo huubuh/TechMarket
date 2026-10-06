@@ -49,6 +49,7 @@ export interface LastMessageSummary {
 export interface Conversation {
   id: string;
   type: ConversationType;
+  identityScope?: 'PERSONAL' | 'SHOP';
   listing?: ListingSummary;
   partner?: ChatParticipant;
   lastMessage?: LastMessageSummary;
@@ -98,6 +99,7 @@ export interface PagedResponse<T> {
 export interface CreateConversationPayload {
   partnerId?: string;
   listingId?: string;
+  partnerScope?: 'PERSONAL' | 'SHOP';
 }
 
 export interface SendMessagePayload {

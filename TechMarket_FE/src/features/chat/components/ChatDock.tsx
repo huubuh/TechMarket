@@ -9,8 +9,10 @@ import {
   Send,
   X,
 } from "lucide-react";
-import { useAuth } from "@/app/hooks";
-import { chatApi } from "@/features/chat/chatApi";
+
+import { useAuthStore } from "@/features/auth/authStore";
+import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
+import { chatApi } from "@/features/chat/services/chatApi";
 import {
   formatLastSeen,
   formatPrice,
@@ -28,34 +30,17 @@ import type {
 } from "@/features/chat/types";
 import { useChatComposer } from "@/features/chat/hooks/useChatComposer";
 import { useChatMessageHistory } from "@/features/chat/hooks/useChatMessageHistory";
+import ChatAvatar from "./ChatAvatar";
 import ChatMessageBubble from "./ChatMessageBubble";
 import TypingIndicator from "./TypingIndicator";
 import PendingAttachments from "./PendingAttachments";
-
-function Avatar({
-  name,
-  image,
-  small = false,
-}: {
-  name?: string;
-  image?: string;
-  small?: boolean;
-}) {
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-cyan-50 font-semibold text-cyan-700 ${small ? "h-8 w-8 text-xs" : "h-10 w-10 text-sm"}`}
-    >
-      {image ? (
-        <img src={image} alt="" className="h-full w-full object-cover" />
-      ) : (
-        name?.charAt(0).toUpperCase() || "U"
-      )}
-    </span>
-  );
-}
+import { Button, Modal } from "@/components/ui/antd";
+import Link from "@/components/ui/Link";
+import { errorMessage } from "@/features/chat/utils/errorMessage";
 
 export default function ChatDock() {
-  const { user } = useAuth();
+  const user = useAuthStore((state) => state.user);
+  const actorScope = useActiveIdentityStore((state) => state.scope);
   const {
     dockTarget,
     closeDock,
@@ -77,6 +62,7 @@ export default function ChatDock() {
   const loadedConversationIdRef = useRef<string | null>(null);
   const lastReadRequestIdRef = useRef<string | null>(null);
   const incomingMessageRef = useRef(incomingMessage);
+  const actorScopeRef = useRef(actorScope);
   const incomingConversationId = incomingMessage?.conversationId;
   const conversationId = conversation?.id;
   const {
@@ -103,6 +89,7 @@ export default function ChatDock() {
     recallingMessageId,
   } = useChatComposer({
     conversationId,
+    actorScope,
     sendTyping,
     setMessages,
     setError,
@@ -115,6 +102,7 @@ export default function ChatDock() {
     setInitialPageLast,
   } = useChatMessageHistory({
     conversationId,
+    actorScope,
     currentUserId: user?.id,
     messages,
     setMessages,
@@ -136,6 +124,18 @@ export default function ChatDock() {
   }, []);
 
   useEffect(() => {
+    if (actorScopeRef.current !== actorScope) {
+      actorScopeRef.current = actorScope;
+      setConversation(null);
+      setMessages([]);
+      setReadEngaged(false);
+      loadedConversationIdRef.current = null;
+      lastReadRequestIdRef.current = null;
+      clearDraft();
+      setError(null);
+      return;
+    }
+
     if (!dockTarget && !incomingConversationId) {
       setConversation(null);
       setMessages([]);
@@ -157,10 +157,10 @@ export default function ChatDock() {
         const conversationResponse = dockTarget
           ? await chatApi.createConversation({
               listingId: dockTarget.listingId,
-            })
-          : await chatApi.getConversation(incomingConversationId!);
+            }, actorScope)
+          : await chatApi.getConversation(incomingConversationId!, actorScope);
         const nextConversation = conversationResponse.data;
-        const messageResponse = await chatApi.getMessages(nextConversation.id);
+        const messageResponse = await chatApi.getMessages(nextConversation.id, undefined, 0, 50, actorScope);
         if (cancelled) return;
         setInitialPageLast(
           nextConversation.id,
@@ -190,9 +190,7 @@ export default function ChatDock() {
       } catch (requestError) {
         if (!cancelled)
           setError(
-            requestError instanceof Error
-              ? requestError.message
-              : "Không thể mở cuộc trò chuyện.",
+            errorMessage(requestError, "Không thể mở cuộc trò chuyện."),
           );
       } finally {
         if (!cancelled) setLoading(false);
@@ -201,7 +199,7 @@ export default function ChatDock() {
     return () => {
       cancelled = true;
     };
-  }, [clearDraft, dockTarget, incomingConversationId, setInitialPageLast]);
+  }, [actorScope, clearDraft, dockTarget, incomingConversationId, setInitialPageLast]);
 
   useEffect(() => {
     const onVisibilityChange = () => {
@@ -229,13 +227,14 @@ export default function ChatDock() {
     }
 
     lastReadRequestIdRef.current = latest.id;
-    void chatApi.markRead(conversationId, latest.id).catch(() => {
+    void chatApi.markRead(conversationId, actorScope).catch(() => {
       if (lastReadRequestIdRef.current === latest.id) {
         lastReadRequestIdRef.current = null;
       }
     });
   }, [
     conversationId,
+    actorScope,
     messages,
     minimized,
     readEngaged,
@@ -339,7 +338,7 @@ export default function ChatDock() {
   return (
     <>
       <div
-        className="fixed bottom-4 right-4 z-50 w-[min(390px,calc(100vw-2rem))] overflow-visible rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="fixed bottom-4 right-4 z-50 w-[min(390px,calc(100vw-2rem))] overflow-visible rounded-2xl border border-slate-200 bg-white shadow-xl"
         onPointerDown={(event) => {
           if (
             event.target instanceof Element &&
@@ -354,16 +353,16 @@ export default function ChatDock() {
       >
         <div className="flex items-center gap-3 rounded-t-2xl bg-cyan-700 px-4 py-3 text-white">
           <div className="relative">
-            <Avatar name={partnerName} image={partnerAvatar} small />
+            <ChatAvatar name={partnerName} image={partnerAvatar} small />
             {partner?.online && (
-              <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-cyan-700 bg-emerald-300" />
+              <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-cyan-700 bg-status-success-light" />
             )}
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{partnerName}</p>
-            <p className="flex items-center gap-1 text-[11px] text-cyan-100">
+            <p className="flex items-center gap-1 text-xs text-cyan-100">
               <Circle
-                className={`h-2 w-2 ${partner?.online ? "fill-emerald-300 text-emerald-300" : "text-cyan-200"}`}
+                className={`h-2 w-2 ${partner?.online ? "fill-status-success-light text-status-success" : "text-cyan-200"}`}
               />
               {typing
                 ? "Đang nhập..."
@@ -397,7 +396,7 @@ export default function ChatDock() {
         {!minimized && (
           <>
             {listing && (
-              <a
+              <Link
                 href={`/listings/${listing.id}`}
                 className="flex gap-3 border-b border-slate-100 bg-slate-50 p-3 hover:bg-slate-100"
               >
@@ -416,12 +415,12 @@ export default function ChatDock() {
                   <p className="line-clamp-2 text-xs font-medium text-slate-800">
                     {listing.title}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-rose-600">
+                  <p className="tm-price mt-1 text-xs font-semibold">
                     {formatPrice(listing.price)}
                   </p>
                 </div>
                 <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" />
-              </a>
+              </Link>
             )}
             <div
               ref={messagesContainerRef}
@@ -461,7 +460,7 @@ export default function ChatDock() {
                     >
                       {!mine && (
                         <span className="mt-1">
-                          <Avatar
+                          <ChatAvatar
                             name={message.senderName}
                             image={message.senderAvatarUrl}
                             small
@@ -493,7 +492,7 @@ export default function ChatDock() {
               )}
             </div>
             {error && (
-              <p className="border-t border-amber-100 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              <p className="border-t border-status-warning-border bg-status-warning-soft px-3 py-2 text-xs text-status-warning">
                 {error}
               </p>
             )}
@@ -569,23 +568,25 @@ export default function ChatDock() {
       </div>
 
       {forwarding && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-4">
-          <div className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 p-4">
-              <h3 className="font-semibold text-slate-900">Chuyển tiếp đến</h3>
-              <button type="button" onClick={() => setForwarding(null)}>
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+        <Modal
+          open
+          onCancel={() => setForwarding(null)}
+          title="Chuyển tiếp đến"
+          footer={null}
+          width={384}
+          centered
+          styles={{ body: { padding: 0 } }}
+        >
             <div className="max-h-80 overflow-y-auto">
               {forwardTargets.map((target) => (
-                <button
+                <Button
                   key={target.id}
-                  type="button"
+                  type="text"
+                  block
                   onClick={() => void handleForward(target)}
-                  className="flex w-full items-center gap-3 border-b border-slate-50 p-3 text-left hover:bg-slate-50"
+                  className="!h-auto !justify-start !gap-3 !rounded-none !border-b !border-slate-50 !p-3 !text-left !font-normal hover:!bg-slate-50"
                 >
-                  <Avatar
+                  <ChatAvatar
                     name={target.partner?.fullName}
                     image={target.partner?.avatarUrl}
                     small
@@ -600,11 +601,10 @@ export default function ChatDock() {
                       </p>
                     )}
                   </div>
-                </button>
+                </Button>
               ))}
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   );
