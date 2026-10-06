@@ -5,7 +5,7 @@ import type {
   RegisterPayload,
   ResetPasswordPayload,
   VerifyEmailPayload,
-} from './types';
+} from '../types';
 
 export const authApi = {
   login: (payload: LoginPayload) =>
