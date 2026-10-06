@@ -1,6 +1,7 @@
 package com.pcmarket.chat.dto.response;
 
 import com.pcmarket.chat.enums.ConversationType;
+import com.pcmarket.chat.enums.ActorScope;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -9,6 +10,7 @@ import java.util.UUID;
 public record ConversationResponse(
         UUID id,
         ConversationType type,
+        ActorScope identityScope,
         ListingSummary listing,
         ParticipantSummary partner,
         LastMessageSummary lastMessage,

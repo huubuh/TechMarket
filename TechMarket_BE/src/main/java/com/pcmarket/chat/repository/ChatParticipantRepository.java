@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.pcmarket.chat.enums.ActorScope;
 
 @Repository
 public interface ChatParticipantRepository extends JpaRepository<ChatParticipant, ChatParticipantId> {
@@ -21,8 +22,8 @@ public interface ChatParticipantRepository extends JpaRepository<ChatParticipant
     @EntityGraph(attributePaths = "user")
     List<ChatParticipant> findByConversation_Id(UUID conversationId);
 
-    @Query("SELECT COALESCE(SUM(p.unreadCount), 0) FROM ChatParticipant p WHERE p.user.id = :userId")
-    long sumUnreadCountByUserId(@Param("userId") UUID userId);
+    @Query("SELECT COALESCE(SUM(p.unreadCount), 0) FROM ChatParticipant p WHERE p.user.id = :userId AND p.identityScope = :identityScope")
+    long sumUnreadCountByUserIdAndScope(@Param("userId") UUID userId, @Param("identityScope") ActorScope identityScope);
 
     @Query("""
         SELECT DISTINCT p.user.id FROM ChatParticipant p

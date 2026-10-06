@@ -1,6 +1,7 @@
 package com.pcmarket.chat.entity;
 
 import com.pcmarket.user.entity.User;
+import com.pcmarket.chat.enums.ActorScope;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -29,10 +30,15 @@ public class ChatParticipant {
     @JoinColumn(name = "user_id")
     private User user;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "identity_scope", nullable = false)
+    @Builder.Default
+    private ActorScope identityScope = ActorScope.PERSONAL;
+
     @Column(name = "joined_at", nullable = false)
     private LocalDateTime joinedAt;
 
-    @Column(name = "last_read_message_id", length = 100)
+    @Column(name = "last_read_message_id")
     private String lastReadMessageId;
 
     @Column(name = "last_read_at")

@@ -28,11 +28,11 @@ public class ChatConversation {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "conversation_key", nullable = false, unique = true, length = 300)
+    @Column(name = "conversation_key", nullable = false, unique = true)
     private String conversationKey;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false)
     @Builder.Default
     private ConversationType type = ConversationType.DIRECT;
 
@@ -40,16 +40,16 @@ public class ChatConversation {
     @JoinColumn(name = "listing_id")
     private Listing listing;
 
-    @Column(name = "last_message_id", length = 100)
+    @Column(name = "last_message_id")
     private String lastMessageId;
 
-    @Column(name = "last_message_preview", length = 500)
+    @Column(name = "last_message_preview")
     private String lastMessagePreview;
 
     @Column(name = "last_message_sender_id")
     private UUID lastMessageSenderId;
 
-    @Column(name = "last_message_type", length = 20)
+    @Column(name = "last_message_type")
     private String lastMessageType;
 
     @Column(name = "last_message_at")

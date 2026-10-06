@@ -22,6 +22,7 @@ import java.util.UUID;
 public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
     private static final String USER_CHAT_TOPIC_PREFIX = "/topic/chat/";
+    private static final String HEARTBEAT_DESTINATION = "/app/chat.heartbeat";
 
     private final JwtTokenProvider tokenProvider;
     private final UserDetailsServiceImpl userDetailsService;
@@ -55,18 +56,16 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
         if (StompCommand.SEND.equals(command)) {
             String destination = accessor.getDestination();
-            if (destination != null && (destination.equals("/topic") || destination.startsWith("/topic/"))) {
-                throw new MessagingException("Client không được gửi trực tiếp vào topic của broker");
+            if (!HEARTBEAT_DESTINATION.equals(destination)) {
+                throw new MessagingException("Client chỉ được gửi heartbeat WebSocket");
             }
         }
 
         if (StompCommand.SUBSCRIBE.equals(command)) {
             String destination = accessor.getDestination();
             String ownDestination = USER_CHAT_TOPIC_PREFIX + accessor.getUser().getName();
-            if (destination != null
-                    && destination.startsWith(USER_CHAT_TOPIC_PREFIX)
-                    && !destination.equals(ownDestination)) {
-                throw new MessagingException("Không được subscribe kênh chat của người dùng khác");
+            if (!ownDestination.equals(destination)) {
+                throw new MessagingException("Chỉ được subscribe kênh chat của chính mình");
             }
         }
 
