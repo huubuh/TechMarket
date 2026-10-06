@@ -1,5 +1,5 @@
 import { apiRequest } from '@/services/axiosClient';
-import type { UploadResult } from './types';
+import type { UploadResult } from '../types';
 
 export const uploadApi = {
   uploadImage: (file: File, folder: string) => {
