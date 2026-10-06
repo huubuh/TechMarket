@@ -25,19 +25,7 @@ public class CloudinaryService {
         }
 
         try {
-            Map<String, Object> uploadParams = ObjectUtils.asMap(
-                    "folder", "pcmarket/" + (folder != null ? folder : "misc"),
-                    "resource_type", "image",
-                    "quality", "auto",
-                    "fetch_format", "auto"
-            );
-
-            Map<?, ?> uploadResult = cloudinary.uploader().upload(file.getBytes(), uploadParams);
-
-            Map<String, String> result = new HashMap<>();
-            result.put("url", (String) uploadResult.get("secure_url"));
-            result.put("publicId", (String) uploadResult.get("public_id"));
-            return result;
+            return doUploadImage(file, folder);
         } catch (Exception ex) {
             log.warn("Cloudinary upload failed (dummy key or network issue), providing fallback image. Error: {}", ex.getMessage());
 
@@ -47,6 +35,29 @@ public class CloudinaryService {
             fallback.put("publicId", "fallback_" + UUID.randomUUID().toString().substring(0, 8));
             return fallback;
         }
+    }
+
+    /** Upload an identity image without silently replacing a failed upload with a fallback URL. */
+    public Map<String, String> uploadImageStrict(MultipartFile file, String folder) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("File tải lên không được để trống");
+        }
+        return doUploadImage(file, folder);
+    }
+
+    private Map<String, String> doUploadImage(MultipartFile file, String folder) throws IOException {
+        Map<String, Object> uploadParams = ObjectUtils.asMap(
+                "folder", "pcmarket/" + (folder != null ? folder : "misc"),
+                "resource_type", "image",
+                "quality", "auto",
+                "fetch_format", "auto"
+        );
+
+        Map<?, ?> uploadResult = cloudinary.uploader().upload(file.getBytes(), uploadParams);
+        Map<String, String> result = new HashMap<>();
+        result.put("url", (String) uploadResult.get("secure_url"));
+        result.put("publicId", (String) uploadResult.get("public_id"));
+        return result;
     }
 
     public void deleteImage(String publicId) {

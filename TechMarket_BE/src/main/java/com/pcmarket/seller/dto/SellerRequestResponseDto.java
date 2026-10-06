@@ -1,22 +1,26 @@
 package com.pcmarket.seller.dto;
 
-import lombok.Builder;
-import lombok.Data;
 import java.time.LocalDateTime;
 
-@Data
-@Builder
-public class SellerRequestResponseDto {
-    private String id;
-    private String userId;
-    private String userFullName;
-    private String userEmail;
-    private String userPhone;
-    private String shopName;
-    private String identityNumber;
-    private String businessAddress;
-    private String description;
-    private String status;
-    private String rejectionReason;
-    private LocalDateTime createdAt;
+public record SellerRequestResponseDto(
+        String id,
+        String userId,
+        String userFullName,
+        String userEmail,
+        String userPhone,
+        String shopName,
+        String avatarUrl,
+        String contactPhone,
+        String provinceCode,
+        String districtCode,
+        String wardCode,
+        String addressDetail,
+        String previousRequestId,
+        String reviewedBy,
+        LocalDateTime reviewedAt,
+        String description,
+        String status,
+        String rejectionReason,
+        LocalDateTime createdAt
+) {
 }

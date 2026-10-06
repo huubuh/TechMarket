@@ -29,11 +29,37 @@ public class SellerRequest {
     @Column(name = "shop_name", nullable = false)
     private String shopName;
 
-    @Column(name = "identity_number", nullable = false)
-    private String identityNumber;
+    @Column(name = "avatar_url")
+    private String avatarUrl;
 
-    @Column(name = "business_address")
-    private String businessAddress;
+    @Column(name = "avatar_public_id")
+    private String avatarPublicId;
+
+    @Column(name = "contact_phone")
+    private String contactPhone;
+
+    @Column(name = "province_code")
+    private String provinceCode;
+
+    @Column(name = "district_code")
+    private String districtCode;
+
+    @Column(name = "ward_code")
+    private String wardCode;
+
+    @Column(name = "address_detail")
+    private String addressDetail;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "previous_request_id")
+    private SellerRequest previousRequest;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewed_by")
+    private User reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private LocalDateTime reviewedAt;
 
     @Column(columnDefinition = "TEXT")
     private String description;
