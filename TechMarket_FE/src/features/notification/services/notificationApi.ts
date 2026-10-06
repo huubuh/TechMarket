@@ -4,7 +4,7 @@ export interface NotificationItem {
   id: number;
   title: string;
   message: string;
-  type: 'ORDER_CREATED' | 'ORDER_STATUS_CHANGED' | 'NEW_MESSAGE' | 'SYSTEM';
+  type: 'ORDER_CREATED' | 'ORDER_STATUS_CHANGED' | 'NEW_MESSAGE' | 'SYSTEM' | 'LISTING_APPROVED' | 'LISTING_REJECTED' | 'LISTING_HIDDEN';
   targetUrl?: string;
   isRead: boolean;
   createdAt: string;

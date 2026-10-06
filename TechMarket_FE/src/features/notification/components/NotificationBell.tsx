@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 import {
@@ -11,9 +12,23 @@ import {
   Loader2,
   ExternalLink,
 } from 'lucide-react';
-import { useAuth } from '@/app/hooks';
-import firebaseApp from '@/features/auth/firebase';
-import { notificationApi, type NotificationItem } from '../notificationApi';
+
+import { useAuthStore } from '@/features/auth/authStore';
+import { useActiveIdentity } from '@/features/identity/useActiveIdentity';
+import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
+import { useRouteActionGuard } from '@/features/identity/hooks/useRouteActionGuard';
+import { useShopScopeAction } from '@/features/identity/hooks/useShopScopeAction';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import firebaseApp from '@/features/auth/config/firebase';
+import { notificationApi, type NotificationItem } from '../services/notificationApi';
+import { notificationQueryKeys } from '../queryKeys';
 
 function timeAgo(dateString: string) {
   const date = new Date(dateString);
@@ -30,47 +45,109 @@ function timeAgo(dateString: string) {
 }
 
 export default function NotificationBell() {
-  const { isAuthenticated, user } = useAuth();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const user = useAuthStore((state) => state.user);
+  const identity = useActiveIdentity();
+  const setScope = useActiveIdentityStore((state) => state.setScope);
+  const scope = useActiveIdentityStore((state) => state.scope);
+  const isShop = scope === 'SHOP';
+  const activateShop = useShopScopeAction({
+    ensureShop: identity.ensureShop,
+    setScope,
+  });
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const fetchUnreadCount = useCallback(async () => {
-    if (!isAuthenticated) return;
-    try {
-      const res = await notificationApi.getUnreadCount<{ unreadCount: number }>();
-      if (res.data) {
-        setUnreadCount(res.data.unreadCount || 0);
-      }
-    } catch {
-      // Ignore count fetch errors
-    }
-  }, [isAuthenticated]);
-
-  const fetchNotifications = useCallback(async () => {
-    if (!isAuthenticated) return;
-    setLoading(true);
-    try {
-      const res = await notificationApi.getNotifications<{ content: NotificationItem[] }>({
+  const beginRouteAction = useRouteActionGuard();
+  const userId = user?.id ?? 'anonymous';
+  const unreadCountQuery = useQuery({
+    queryKey: notificationQueryKeys.unreadCount(userId),
+    enabled: isAuthenticated,
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const response = await notificationApi.getUnreadCount<{ unreadCount: number }>();
+      return response.data?.unreadCount ?? 0;
+    },
+  });
+  const notificationsQuery = useQuery({
+    queryKey: notificationQueryKeys.list(userId),
+    enabled: isAuthenticated && isOpen,
+    staleTime: 0,
+    queryFn: async () => {
+      const response = await notificationApi.getNotifications<{ content: NotificationItem[] }>({
         page: 0,
         size: 15,
       });
-      const items = Array.isArray(res.data) ? res.data : res.data?.content || [];
-      setNotifications(items);
-    } catch {
-      setNotifications([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [isAuthenticated]);
+      return Array.isArray(response.data) ? response.data : response.data?.content ?? [];
+    },
+  });
+  const unreadCount = unreadCountQuery.data ?? 0;
+  const notifications = notificationsQuery.data ?? [];
+  const loading = notificationsQuery.isPending;
+
+  const markReadMutation = useMutation({
+    mutationFn: (id: number) => notificationApi.markAsRead(id),
+    onMutate: async (id) => {
+      const listKey = notificationQueryKeys.list(userId);
+      const countKey = notificationQueryKeys.unreadCount(userId);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: listKey }),
+        queryClient.cancelQueries({ queryKey: countKey }),
+      ]);
+      const previousList = queryClient.getQueryData<NotificationItem[]>(listKey);
+      const previousCount = queryClient.getQueryData<number>(countKey);
+      const target = previousList?.find((item) => item.id === id);
+      if (!target || target.isRead) return { previousList, previousCount, alreadyRead: true };
+      queryClient.setQueryData<NotificationItem[]>(listKey, (current) =>
+        current?.map((item) => item.id === id ? { ...item, isRead: true } : item),
+      );
+      queryClient.setQueryData<number>(notificationQueryKeys.unreadCount(userId), (current) =>
+        Math.max(0, (current ?? 0) - 1),
+      );
+      return { previousList, previousCount, alreadyRead: false };
+    },
+    onError: (_error, _id, context) => {
+      if (!context) return;
+      queryClient.setQueryData(notificationQueryKeys.list(userId), context.previousList);
+      queryClient.setQueryData(notificationQueryKeys.unreadCount(userId), context.previousCount);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount(userId) });
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId) });
+    },
+  });
+  const markAllReadMutation = useMutation({
+    mutationFn: () => notificationApi.markAllAsRead(),
+    onMutate: async () => {
+      const listKey = notificationQueryKeys.list(userId);
+      const countKey = notificationQueryKeys.unreadCount(userId);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: listKey }),
+        queryClient.cancelQueries({ queryKey: countKey }),
+      ]);
+      const previousList = queryClient.getQueryData<NotificationItem[]>(listKey);
+      const previousCount = queryClient.getQueryData<number>(countKey);
+      queryClient.setQueryData<NotificationItem[]>(listKey, (current) =>
+        current?.map((item) => ({ ...item, isRead: true })),
+      );
+      queryClient.setQueryData<number>(notificationQueryKeys.unreadCount(userId), 0);
+      return { previousList, previousCount };
+    },
+    onError: (_error, _variables, context) => {
+      if (!context) return;
+      queryClient.setQueryData(notificationQueryKeys.list(userId), context.previousList);
+      queryClient.setQueryData(notificationQueryKeys.unreadCount(userId), context.previousCount);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount(userId) });
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId) });
+    },
+  });
 
   // Handle FCM Web Push setup
   useEffect(() => {
-    if (!isAuthenticated || !user) return;
+    if (!isAuthenticated || userId === 'anonymous') return;
 
     let unsubscribeOnMessage: (() => void) | null = null;
 
@@ -89,74 +166,107 @@ export default function NotificationBell() {
           }
 
           // Foreground message listener
-          unsubscribeOnMessage = onMessage(messaging, (_payload) => {
-            void fetchUnreadCount();
-            if (isOpen) {
-              void fetchNotifications();
-            }
+          unsubscribeOnMessage = onMessage(messaging, () => {
+            void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount(userId) });
+            void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId) });
           });
         }
-      } catch (err) {
+      } catch {
         // FCM setup log suppressed
       }
     };
 
     void setupFcm();
-    void fetchUnreadCount();
-
-    // Interval polling for unread notifications count every 30s
-    const interval = setInterval(() => {
-      void fetchUnreadCount();
-    }, 30000);
-
     return () => {
-      clearInterval(interval);
       if (unsubscribeOnMessage) unsubscribeOnMessage();
     };
-  }, [isAuthenticated, user, fetchUnreadCount, fetchNotifications, isOpen]);
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const handleToggle = () => {
-    const nextState = !isOpen;
-    setIsOpen(nextState);
-    if (nextState) {
-      void fetchNotifications();
-    }
-  };
+  }, [isAuthenticated, queryClient, userId]);
 
   const handleNotificationClick = async (item: NotificationItem) => {
+    const isCurrentAction = beginRouteAction();
     if (!item.isRead) {
       try {
-        await notificationApi.markAsRead(item.id);
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n))
-        );
-        setUnreadCount((count) => Math.max(0, count - 1));
+        await markReadMutation.mutateAsync(item.id);
       } catch {
         // Ignore read mark error
       }
     }
+    if (!isCurrentAction()) return;
     setIsOpen(false);
-    if (item.targetUrl) {
-      navigate(item.targetUrl);
+    if (!item.targetUrl) return;
+
+    const target = new URL(item.targetUrl, window.location.origin);
+    const pathname = target.pathname;
+    const params = new URLSearchParams(target.search);
+    const isOrderNotification = item.type === 'ORDER_CREATED' || item.type === 'ORDER_STATUS_CHANGED';
+    const orderId = params.get('orderId');
+    const appendOrderId = (url: string) => orderId ? `${url}${url.includes('?') ? '&' : '?'}orderId=${encodeURIComponent(orderId)}` : url;
+
+    if (pathname === '/profile' && params.get('tab') === 'orders') {
+      setScope('PERSONAL');
+      navigate(appendOrderId('/my/orders'));
+      return;
     }
+
+    if (pathname === '/my/orders') {
+      setScope('PERSONAL');
+      navigate(target.pathname + target.search);
+      return;
+    }
+
+    if (pathname === '/my/sales') {
+      const requestedScope = params.get('scope') === 'SHOP' ? 'SHOP' : 'PERSONAL';
+      if (requestedScope === 'PERSONAL') setScope('PERSONAL');
+      navigate(target.pathname + target.search);
+      return;
+    }
+
+    if (pathname === '/shop/manage' || pathname === '/seller/dashboard') {
+      const result = await activateShop(isCurrentAction);
+      if (result.status === 'stale') return;
+      if (result.status === 'issue') {
+        navigate(result.issue === 'SHOP_MISSING'
+          ? '/seller/register'
+          : isOrderNotification ? `/my/sales?scope=SHOP${orderId ? `&orderId=${encodeURIComponent(orderId)}` : ''}` : '/profile');
+        return;
+      }
+      if (isOrderNotification) {
+        navigate(appendOrderId(`/my/sales?scope=SHOP`));
+      } else if (pathname === '/seller/dashboard') {
+        navigate(target.search || orderId ? `/my/listings?scope=SHOP${orderId ? `&orderId=${encodeURIComponent(orderId)}` : ''}` : '/my/listings?scope=SHOP');
+      } else navigate(target.pathname + target.search);
+      return;
+    }
+
+    if (pathname === '/my/listings' && isOrderNotification) {
+      const requestedScope = params.get('scope') ?? (isShop ? 'SHOP' : 'PERSONAL');
+      if (requestedScope === 'SHOP') {
+        const result = await activateShop(isCurrentAction);
+        if (result.status === 'stale') return;
+        if (result.status === 'issue') {
+          navigate(result.issue === 'SHOP_MISSING'
+            ? '/seller/register'
+            : `/my/sales?scope=SHOP${orderId ? `&orderId=${encodeURIComponent(orderId)}` : ''}`);
+          return;
+        }
+      } else setScope('PERSONAL');
+      navigate(appendOrderId(`/my/sales?scope=${requestedScope}`));
+      return;
+    }
+
+    if (pathname === '/my/listings') {
+      const requestedScope = params.get('scope') === 'SHOP' ? 'SHOP' : 'PERSONAL';
+      if (requestedScope === 'PERSONAL') setScope('PERSONAL');
+      navigate(target.pathname + target.search);
+      return;
+    }
+
+    navigate(target.pathname + target.search);
   };
 
   const handleMarkAllAsRead = async () => {
     try {
-      await notificationApi.markAllAsRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      setUnreadCount(0);
+      await markAllReadMutation.mutateAsync();
     } catch {
       // Ignore
     }
@@ -165,44 +275,51 @@ export default function NotificationBell() {
   if (!isAuthenticated) return null;
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      {/* Bell Button */}
-      <button
-        type="button"
-        onClick={handleToggle}
-        aria-label="Thông báo"
-        className="relative inline-flex items-center justify-center rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 hover:text-cyan-700 focus:outline-none"
-      >
-        <Bell className="h-5 w-5" />
-        {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-xs">
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        )}
-      </button>
+    <DropdownMenu
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+      }}
+    >
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Thông báo"
+          className="relative rounded-xl p-2 text-slate-600 hover:bg-slate-100 hover:text-cyan-700"
+        >
+          <Bell className="!size-5" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-status-danger px-1 text-xs font-bold text-white shadow-xs">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
 
-      {/* Dropdown Menu */}
-      {isOpen && (
-        <div className="absolute right-0 z-50 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden transition-all">
+      <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-2rem)] p-0 sm:w-96">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-3">
             <div className="flex items-center gap-2">
               <Bell className="h-4 w-4 text-cyan-600" />
               <h3 className="text-sm font-bold text-slate-900">Thông báo</h3>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-[11px] font-semibold text-cyan-700">
+                <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-semibold text-cyan-700">
                   {unreadCount} mới
                 </span>
               )}
             </div>
             {unreadCount > 0 && (
-              <button
+              <Button
                 type="button"
                 onClick={handleMarkAllAsRead}
-                className="flex items-center gap-1 text-xs font-semibold text-cyan-600 hover:text-cyan-800 transition"
+                variant="ghost"
+                size="sm"
+                className="h-auto gap-1 px-1.5 py-1 text-xs font-semibold text-cyan-600 hover:bg-cyan-50 hover:text-cyan-800"
               >
                 <CheckCheck className="h-3.5 w-3.5" /> Đọc tất cả
-              </button>
+              </Button>
             )}
           </div>
 
@@ -223,20 +340,19 @@ export default function NotificationBell() {
                 const isMessage = item.type === 'NEW_MESSAGE';
 
                 return (
-                  <button
+                  <DropdownMenuItem
                     key={item.id}
-                    type="button"
-                    onClick={() => void handleNotificationClick(item)}
-                    className={`w-full flex items-start gap-3 p-3.5 text-left transition hover:bg-slate-50 ${
+                    onSelect={() => void handleNotificationClick(item)}
+                    className={`w-full items-start gap-3 rounded-none border-b border-slate-100 px-3.5 py-3.5 text-left transition focus:bg-slate-50 ${
                       !item.isRead ? 'bg-cyan-50/40 font-medium' : 'bg-white'
                     }`}
                   >
                     <span
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                         isOrderCreated
-                          ? 'bg-amber-100 text-amber-700'
+                          ? 'bg-status-warning-soft text-status-warning'
                           : isStatusChanged
-                          ? 'bg-emerald-100 text-emerald-700'
+                          ? 'bg-status-success-soft text-status-success'
                           : isMessage
                           ? 'bg-cyan-100 text-cyan-700'
                           : 'bg-slate-100 text-slate-600'
@@ -258,7 +374,7 @@ export default function NotificationBell() {
                         <p className={`text-xs font-semibold truncate ${!item.isRead ? 'text-slate-900' : 'text-slate-700'}`}>
                           {item.title}
                         </p>
-                        <span className="text-[10px] text-slate-400 shrink-0">{timeAgo(item.createdAt)}</span>
+                        <span className="text-xs text-slate-400 shrink-0">{timeAgo(item.createdAt)}</span>
                       </div>
                       <p className="mt-0.5 text-xs text-slate-600 line-clamp-2 leading-relaxed">
                         {item.message}
@@ -268,27 +384,26 @@ export default function NotificationBell() {
                     {!item.isRead && (
                       <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-600 mt-1.5" />
                     )}
-                  </button>
+                  </DropdownMenuItem>
                 );
               })
             )}
           </div>
 
           {/* Footer */}
-          <div className="border-t border-slate-100 bg-slate-50/50 p-2 text-center">
-            <button
-              type="button"
-              onClick={() => {
-                setIsOpen(false);
-                navigate('/profile?tab=orders');
+          <>
+            <DropdownMenuSeparator className="my-0" />
+            <DropdownMenuItem
+              onSelect={() => {
+                if (isShop) navigate('/my/sales?scope=SHOP');
+                else navigate('/my/orders');
               }}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-cyan-700"
+              className="justify-center gap-1 rounded-none bg-slate-50/50 py-2 text-xs font-semibold text-slate-600 focus:bg-slate-100 focus:text-cyan-700"
             >
-              Quản lý đơn hàng & Lịch sử <ExternalLink className="h-3 w-3" />
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+              {isShop ? 'Đơn bán cửa hàng' : 'Đơn mua'} <ExternalLink className="h-3 w-3" />
+            </DropdownMenuItem>
+          </>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
