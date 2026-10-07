@@ -48,6 +48,10 @@ public enum ErrorCode {
     ORDER_SCOPE_MISMATCH(HttpStatus.FORBIDDEN, "Đơn hàng không thuộc chế độ quản lý hiện tại"),
     ORDER_TRANSITION_INVALID(HttpStatus.CONFLICT, "Trạng thái đơn hàng không cho phép thao tác này"),
 
+    // ===== FAVORITE =====
+    FAVORITE_OWN_LISTING(HttpStatus.CONFLICT, "Bạn không thể yêu thích tin đăng của chính mình"),
+    FAVORITE_LISTING_UNAVAILABLE(HttpStatus.CONFLICT, "Tin đăng hiện không thể thêm vào yêu thích"),
+
     // ===== REVIEW =====
     REVIEW_ORDER_INVALID(HttpStatus.CONFLICT, "Chỉ có thể đánh giá đơn đã hoàn tất."),
     REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "Đơn hàng này đã được đánh giá."),
