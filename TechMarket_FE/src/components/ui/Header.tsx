@@ -10,6 +10,7 @@ import {
   Search,
   ShieldCheck,
   Store,
+  Heart,
   Package,
   FileText,
   TrendingUp,
@@ -281,6 +282,12 @@ export default function Header() {
                   <Link href={`/my/listings?scope=${isShop ? "SHOP" : "PERSONAL"}`} onClick={closeMenus}>
                     <Package className="h-4 w-4 text-slate-500" aria-hidden="true" />
                     Quản lý tin
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
+                  <Link href="/favorites" onClick={closeMenus}>
+                    <Heart className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    Yêu thích
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={openBoughtOrders} className="gap-2.5 px-3 py-2.5">

@@ -19,6 +19,7 @@ export default function AccountAreaLayout() {
     // Đơn mua luôn là cá nhân; trang hiện tại tự xử lý scope theo luồng có sẵn.
     { label: 'Đơn mua', path: '/my/orders', href: '/my/orders' },
     { label: 'Đơn bán', path: '/my/sales', href: `/my/sales?scope=${scope}` },
+    { label: 'Yêu thích', path: '/favorites', href: '/favorites' },
   ];
 
   return (

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ImageIcon, MapPin, Store } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { getProvinceDisplayName, useProvinceDetails } from '@/features/address';
+import FavoriteButton from '@/features/favorite/components/FavoriteButton';
 
 export interface ListingCardItem {
   id: string;
@@ -24,6 +25,8 @@ export interface ListingCardItem {
 
 interface ListingCardProps {
   item: ListingCardItem;
+  /** Trạng thái yêu thích đã biết từ nguồn dữ liệu của trang chứa card. */
+  knownFavorited?: boolean;
 }
 
 const CONDITION_LABELS: Record<string, string> = {
@@ -37,7 +40,7 @@ function formatPrice(price: number) {
   return new Intl.NumberFormat('vi-VN').format(Number(price) || 0) + ' ₫';
 }
 
-export default function ListingCard({ item }: ListingCardProps) {
+export default function ListingCard({ item, knownFavorited }: ListingCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const condition = item.itemCondition ? CONDITION_LABELS[item.itemCondition] ?? item.itemCondition : '';
   const provinceCode = item.shop?.provinceCode;
@@ -86,6 +89,8 @@ export default function ListingCard({ item }: ListingCardProps) {
             </span>
           )}
         </div>
+
+        <FavoriteButton listingId={item.id} knownFavorited={knownFavorited} className="absolute right-3 top-3" />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3.5 sm:p-4">
