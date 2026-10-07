@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect } from "react";
 
-import { useFavoriteUiStore } from '@/features/favorite/favoriteUiStore';
+import { useFavoriteUiStore } from "@/features/favorite/favoriteUiStore";
 
 /** Thông báo lỗi thêm/bỏ thích. Mount một lần ở gốc router. */
 export default function FavoriteNotice() {

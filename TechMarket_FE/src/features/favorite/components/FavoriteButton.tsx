@@ -1,27 +1,38 @@
-import type { MouseEvent } from 'react';
-import { Heart } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import type { MouseEvent } from "react";
+import { Heart } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 
-import { useAuthStore } from '@/features/auth/authStore';
-import { useFavoriteUiStore } from '@/features/favorite/favoriteUiStore';
-import { useFavoriteIds, useIsFavorite, useToggleFavorite } from '@/features/favorite/hooks/useFavorites';
+import { useAuthStore } from "@/features/auth/authStore";
+import { useFavoriteUiStore } from "@/features/favorite/favoriteUiStore";
+import {
+  useFavoriteIds,
+  useIsFavorite,
+  useToggleFavorite,
+} from "@/features/favorite/hooks/useFavorites";
 
 interface FavoriteButtonProps {
   listingId: string;
   /** `icon`: nút tròn trên card; `labeled`: nút có chữ ở trang chi tiết. */
-  variant?: 'icon' | 'labeled';
+  variant?: "icon" | "labeled";
   className?: string;
   /** Trạng thái đã biết từ dữ liệu khác (vd. trang yêu thích), dùng khi danh sách IDs chưa tải được. */
   knownFavorited?: boolean;
 }
 
-export default function FavoriteButton({ listingId, variant = 'icon', className = '', knownFavorited }: FavoriteButtonProps) {
+export default function FavoriteButton({
+  listingId,
+  variant = "icon",
+  className = "",
+  knownFavorited,
+}: FavoriteButtonProps) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const navigate = useNavigate();
   const location = useLocation();
   const idsQuery = useFavoriteIds();
   const favorited = useIsFavorite(listingId) ?? knownFavorited;
-  const pending = useFavoriteUiStore((state) => Boolean(state.pending[listingId]));
+  const pending = useFavoriteUiStore((state) =>
+    Boolean(state.pending[listingId]),
+  );
   const toggle = useToggleFavorite();
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
@@ -29,7 +40,7 @@ export default function FavoriteButton({ listingId, variant = 'icon', className 
     event.preventDefault();
     event.stopPropagation();
     if (!isAuthenticated) {
-      navigate('/login', { state: { from: location } });
+      navigate("/login", { state: { from: location } });
       return;
     }
     if (pending) return;
@@ -42,15 +53,15 @@ export default function FavoriteButton({ listingId, variant = 'icon', className 
   };
 
   const isFavorited = favorited === true;
-  const label = isFavorited ? 'Bỏ yêu thích' : 'Thêm vào yêu thích';
+  const label = isFavorited ? "Bỏ yêu thích" : "Thêm vào yêu thích";
   const heart = (
     <Heart
-      className={`h-4 w-4 transition-colors ${isFavorited ? 'fill-status-danger text-status-danger' : 'text-slate-600'}`}
+      className={`h-4 w-4 transition-colors ${isFavorited ? "fill-status-danger text-status-danger" : "text-slate-600"}`}
       aria-hidden="true"
     />
   );
 
-  if (variant === 'labeled') {
+  if (variant === "labeled") {
     return (
       <button
         type="button"
@@ -60,7 +71,7 @@ export default function FavoriteButton({ listingId, variant = 'icon', className 
         className={`inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 aria-busy:opacity-60 ${className}`}
       >
         {heart}
-        {isFavorited ? 'Đã yêu thích' : 'Yêu thích'}
+        {isFavorited ? "Đã yêu thích" : "Yêu thích"}
       </button>
     );
   }

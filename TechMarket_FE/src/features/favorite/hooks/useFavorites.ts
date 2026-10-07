@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useAuthStore } from '@/features/auth/authStore';
-import { useFavoriteUiStore } from '@/features/favorite/favoriteUiStore';
-import { favoriteQueryKeys } from '@/features/favorite/queryKeys';
-import { favoriteService } from '@/features/favorite/services/favoriteService';
+import { useAuthStore } from "@/features/auth/authStore";
+import { useFavoriteUiStore } from "@/features/favorite/favoriteUiStore";
+import { favoriteQueryKeys } from "@/features/favorite/queryKeys";
+import { favoriteService } from "@/features/favorite/services/favoriteService";
 
 export const FAVORITE_PAGE_SIZE = 12;
 
@@ -11,7 +11,7 @@ export const FAVORITE_PAGE_SIZE = 12;
 export function useFavoriteIds() {
   const userId = useAuthStore((state) => state.user?.id);
   return useQuery({
-    queryKey: favoriteQueryKeys.ids(userId ?? ''),
+    queryKey: favoriteQueryKeys.ids(userId ?? ""),
     queryFn: async () => (await favoriteService.getIds()).data ?? [],
     enabled: Boolean(userId),
   });
@@ -26,12 +26,20 @@ export function useIsFavorite(listingId: string) {
 /** Thêm/bỏ thích với optimistic update; khóa theo tin để tránh yêu cầu chồng chéo. */
 export function useToggleFavorite() {
   const queryClient = useQueryClient();
-  const userId = useAuthStore((state) => state.user?.id ?? '');
+  const userId = useAuthStore((state) => state.user?.id ?? "");
   const idsKey = favoriteQueryKeys.ids(userId);
 
   return useMutation({
-    mutationFn: ({ listingId, favorited }: { listingId: string; favorited: boolean }) =>
-      favorited ? favoriteService.remove(listingId) : favoriteService.add(listingId),
+    mutationFn: ({
+      listingId,
+      favorited,
+    }: {
+      listingId: string;
+      favorited: boolean;
+    }) =>
+      favorited
+        ? favoriteService.remove(listingId)
+        : favoriteService.add(listingId),
     // Cập nhật tim ngay, hoàn tác nếu server từ chối.
     onMutate: async ({ listingId, favorited }) => {
       useFavoriteUiStore.getState().setPending(listingId, true);
@@ -44,12 +52,18 @@ export function useToggleFavorite() {
     },
     onError: (error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(idsKey, context.previous);
-      useFavoriteUiStore.getState().setNotice(error.message || 'Không thể cập nhật yêu thích. Vui lòng thử lại.');
+      useFavoriteUiStore
+        .getState()
+        .setNotice(
+          error.message || "Không thể cập nhật yêu thích. Vui lòng thử lại.",
+        );
     },
     onSettled: (_data, _error, { listingId }) => {
       useFavoriteUiStore.getState().setPending(listingId, false);
       void queryClient.invalidateQueries({ queryKey: idsKey });
-      void queryClient.invalidateQueries({ queryKey: [...favoriteQueryKeys.all, 'list', userId] });
+      void queryClient.invalidateQueries({
+        queryKey: [...favoriteQueryKeys.all, "list", userId],
+      });
     },
   });
 }
@@ -58,8 +72,9 @@ export function useToggleFavorite() {
 export function useFavoriteListings(page: number) {
   const userId = useAuthStore((state) => state.user?.id);
   return useQuery({
-    queryKey: favoriteQueryKeys.list(userId ?? '', page),
-    queryFn: async () => (await favoriteService.getFavorites(page, FAVORITE_PAGE_SIZE)).data,
+    queryKey: favoriteQueryKeys.list(userId ?? "", page),
+    queryFn: async () =>
+      (await favoriteService.getFavorites(page, FAVORITE_PAGE_SIZE)).data,
     enabled: Boolean(userId),
   });
 }
