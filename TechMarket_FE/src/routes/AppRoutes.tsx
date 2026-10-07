@@ -5,6 +5,7 @@ import PublicLayout from '@/layouts/PublicLayout';
 import AccountAreaLayout from '@/layouts/AccountAreaLayout';
 import NotFoundPage from './NotFoundPage';
 import ProtectedRoute from './ProtectedRoute';
+import FavoriteNotice from '@/features/favorite/components/FavoriteNotice';
 
 const AdminPage = lazy(() => import('@/features/admin/pages/AdminPage'));
 const AdminLayout = lazy(() => import('@/layouts/AdminLayout'));
@@ -37,6 +38,7 @@ const LegacyShopRoute = lazy(() => import('@/features/seller/pages/LegacyShopRou
 const ShopDetailPage = lazy(() => import('@/features/seller/pages/ShopDetailPage'));
 const ShopsPage = lazy(() => import('@/features/seller/pages/ShopsPage'));
 const OrdersPage = lazy(() => import('@/features/order/pages/OrdersPage'));
+const FavoritesPage = lazy(() => import('@/features/favorite/pages/FavoritesPage'));
 
 export default function AppRoutes() {
   return (
@@ -92,12 +94,14 @@ export default function AppRoutes() {
             <Route path="/my/listings" element={<MyListingsPage />} />
             <Route path="/my/orders" element={<OrdersPage mode="bought" />} />
             <Route path="/my/sales" element={<OrdersPage mode="sold" />} />
+            <Route path="/favorites" element={<FavoritesPage />} />
           </Route>
           <Route path="/shop/manage" element={<LegacyShopRoute destination="profile" />} />
           <Route path="/seller/dashboard" element={<LegacyShopRoute destination="listings" />} />
         </Route>
       </Route>
       </Routes>
+      <FavoriteNotice />
     </Suspense>
   );
 }

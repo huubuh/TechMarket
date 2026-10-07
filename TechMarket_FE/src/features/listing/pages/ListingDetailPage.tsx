@@ -22,6 +22,7 @@ import { useParams, useRouter } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
 import Link from "@/components/ui/Link";
 import PageHeader from "@/components/ui/PageHeader";
+import FavoriteButton from "@/features/favorite/components/FavoriteButton";
 import { listingApi } from "@/features/listing/services/listingApi";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
@@ -441,6 +442,7 @@ export default function ListingDetailPage() {
         title="Chi tiết tin đăng"
         actions={
           <>
+            {!isOwnListing && <FavoriteButton listingId={listing.id} variant="labeled" />}
             <button
               type="button"
               onClick={() => void handleShare()}
