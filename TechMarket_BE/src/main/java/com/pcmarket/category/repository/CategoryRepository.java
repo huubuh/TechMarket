@@ -23,4 +23,7 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     List<Category> findRootCategories();
 
     List<Category> findByParentIdOrderBySortOrderAsc(Long parentId);
+
+    @Query("select c from Category c where c.children is empty order by c.sortOrder, c.id")
+    List<Category> findLeafCategories();
 }
