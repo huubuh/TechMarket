@@ -15,11 +15,9 @@ public interface ShopMapper {
     @Mapping(target = "ownerFullName", source = "shop.owner.fullName")
     @Mapping(target = "phone",
             expression = "java(shop.getContactPhone() != null ? shop.getContactPhone() : shop.getOwner().getPhone())")
-    @Mapping(target = "city", source = "shop.owner.city")
-    @Mapping(target = "district", source = "shop.owner.district")
     @Mapping(target = "bio", source = "shop.description")
+    // Chưa có đánh giá thì để trống, giao diện hiện "Chưa có đánh giá" thay vì điểm giả.
     @Mapping(target = "averageRating",
-            expression = "java(averageRating != null ? Math.round(averageRating * 10.0) / 10.0 : 5.0)")
-    @Mapping(target = "isVerified", constant = "true")
+            expression = "java(averageRating != null ? Math.round(averageRating * 10.0) / 10.0 : null)")
     ShopResponse toDto(Shop shop, Double averageRating, long totalReviews, long totalProducts);
 }
