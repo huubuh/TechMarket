@@ -94,6 +94,10 @@ app:
       api-key: ${GEMINI_LISTING_API_KEY:}
       model: ${GEMINI_LISTING_MODEL:}
       daily-quota: 20
+    # Service kiểm duyệt ảnh
+    moderation:
+      url: ${AI_SERVICE_URL:}
+      token: ${AI_SERVICE_TOKEN:}
   # ===== JWT =====
   jwt:
     secret: ${JWT_SECRET:pcmarket-super-secret-key-that-is-at-least-256-bits-long-for-hs256}
