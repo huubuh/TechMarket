@@ -1,4 +1,4 @@
-import type { PdfDocument, SpecRow } from '../config/listingFormConfig';
+import type { SpecRow } from '../config/listingFormConfig';
 
 interface ListingFormExtras {
   warrantyText: string;
@@ -6,10 +6,8 @@ interface ListingFormExtras {
   contactPhone: string;
   distributor: string;
   videoUrl: string;
-  pdfFiles: PdfDocument[];
   specRows: SpecRow[];
   allowInPersonTest: boolean;
-  allowCodShipping: boolean;
 }
 
 export function buildListingSpecifications(specifications: Record<string, unknown>, extras: ListingFormExtras): Record<string, unknown> {
@@ -19,15 +17,11 @@ export function buildListingSpecifications(specifications: Record<string, unknow
     if (value) result[key] = value;
     else delete result[key];
   }
-  if (extras.pdfFiles.length) {
-    result.pdfFiles = extras.pdfFiles;
-    result.pdfUrl = extras.pdfFiles[0].url;
-  } else {
-    delete result.pdfFiles;
-    delete result.pdfUrl;
-  }
+  // Dọn dữ liệu cũ.
+  delete result.pdfFiles;
+  delete result.pdfUrl;
+  delete result.allowCodShipping;
   result.customSpecs = Object.fromEntries(extras.specRows.filter((row) => row.key.trim() && row.value.trim()).map((row) => [row.key.trim(), row.value.trim()]));
   result.allowInPersonTest = extras.allowInPersonTest;
-  result.allowCodShipping = extras.allowCodShipping;
   return result;
 }

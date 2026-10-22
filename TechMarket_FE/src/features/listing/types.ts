@@ -82,7 +82,7 @@ export interface FilterValues {
 }
 
 export type ListingScope = 'PERSONAL' | 'SHOP';
-export type ListingStatus = 'DRAFT' | 'MODERATION' | 'ACTIVE' | 'REJECTED' | 'HIDDEN' | 'ADMIN_HIDDEN' | 'SOLD' | 'EXPIRED' | 'ARCHIVED';
+export type ListingStatus = 'DRAFT' | 'MODERATION' | 'ACTIVE' | 'REJECTED' | 'HIDDEN' | 'ADMIN_HIDDEN' | 'SOLD' | 'ARCHIVED';
 
 export interface ListingImage {
   id?: string;
@@ -144,7 +144,7 @@ export interface ListingPage<T = ManagedListing> {
   last: boolean;
 }
 
-export type ListingAction = 'DRAFT_SAVED' | 'SUBMITTED' | 'PUBLISHED' | 'WITHDRAWN' | 'UPDATED' | 'APPROVED' | 'REJECTED' | 'HIDDEN' | 'RESTORED' | 'ADMIN_HIDDEN' | 'SOLD' | 'ARCHIVED';
+export type ListingAction = 'DRAFT_SAVED' | 'SUBMITTED' | 'PUBLISHED' | 'WITHDRAWN' | 'UPDATED' | 'APPROVED' | 'REJECTED' | 'HIDDEN' | 'RESTORED' | 'ADMIN_HIDDEN' | 'SOLD' | 'ARCHIVED' | 'AUTO_APPROVED' | 'AUTO_FLAGGED';
 
 export interface ListingHistoryItem {
   id: string;

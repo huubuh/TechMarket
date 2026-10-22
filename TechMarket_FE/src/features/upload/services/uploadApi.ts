@@ -13,19 +13,18 @@ export const uploadApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
-  uploadFile: (file: File) => {
+  uploadVideo: (file: File) => {
     const data = new FormData();
     data.append('file', file);
-    return apiRequest<{ url?: string; secure_url?: string; publicId?: string }>({
-      url: '/upload/file',
+    return apiRequest<UploadResult>({
+      url: '/upload/video',
       method: 'POST',
       data,
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
+  deleteVideo: (publicId: string) =>
+    apiRequest<void>({ url: '/upload/video', method: 'DELETE', params: { publicId } }),
   deleteImage: (publicId: string) =>
-    apiRequest<void>({
-      url: `/upload/image/${encodeURIComponent(publicId)}`,
-      method: 'DELETE',
-    }),
+    apiRequest<void>({ url: '/upload/image', method: 'DELETE', params: { publicId } }),
 };

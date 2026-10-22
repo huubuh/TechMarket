@@ -3,8 +3,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { sellerApi } from '@/features/seller/services/sellerApi';
-import { sellerQueryKeys } from '@/features/seller/queryKeys';
+import { reviewService } from '@/features/review/services/reviewService';
+import { reviewQueryKeys } from '@/features/review/queryKeys';
+import { shopQueryKeys } from '@/features/shop/queryKeys';
 import { orderQueryKeys } from '@/features/order/queryKeys';
 import {
   ORDER_STATUS_LABELS,
@@ -24,13 +25,13 @@ export default function OrderDetails({ order, isLoading, error }: OrderDetailsPr
   const [comment, setComment] = useState('');
   const queryClient = useQueryClient();
   const reviewMutation = useMutation({
-    mutationFn: () => sellerApi.createReview({ orderId: order!.id, rating, comment: comment.trim() }),
+    mutationFn: () => reviewService.createReview({ orderId: order!.id, rating, comment: comment.trim() }),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: orderQueryKeys.all }),
-        queryClient.invalidateQueries({ queryKey: sellerQueryKeys.reviews(order!.seller.id, order!.listing.listingScope) }),
+        queryClient.invalidateQueries({ queryKey: reviewQueryKeys.seller(order!.seller.id, order!.listing.listingScope) }),
         ...(order!.listing.listingScope === 'SHOP'
-          ? [queryClient.invalidateQueries({ queryKey: sellerQueryKeys.shop(order!.seller.id) })]
+          ? [queryClient.invalidateQueries({ queryKey: shopQueryKeys.shop(order!.seller.id) })]
           : []),
       ]);
     },

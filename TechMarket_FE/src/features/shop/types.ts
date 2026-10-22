@@ -39,14 +39,11 @@ export interface ShopData {
   districtCode?: string;
   wardCode?: string;
   addressDetail?: string;
-  city?: string;
-  district?: string;
   phone?: string;
-  averageRating?: number;
+  averageRating?: number | null;
   status: 'ACTIVE' | 'SUSPENDED';
   totalReviews?: number;
   totalProducts?: number;
-  isVerified?: boolean;
   createdAt?: string;
 }
 
@@ -58,10 +55,4 @@ export interface ShopUpdatePayload {
   wardCode: string;
   addressDetail: string;
   contactPhone: string;
-}
-
-export interface ReviewPayload {
-  orderId: number;
-  rating: number;
-  comment: string;
 }

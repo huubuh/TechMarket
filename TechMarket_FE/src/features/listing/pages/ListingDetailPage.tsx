@@ -5,7 +5,6 @@ import {
   Check,
   Edit3,
   ExternalLink,
-  FileText,
   Flag,
   ImageIcon,
   MapPin,
@@ -106,13 +105,13 @@ const FALLBACK_SPEC_LABELS: Record<string, string> = {
   distributor: "Nhà phân phối",
   testDaysText: "Bao test",
   allowInPersonTest: "Kiểm tra trực tiếp",
-  allowCodShipping: "Hỗ trợ COD",
 };
 
 const HIDDEN_SPEC_KEYS = new Set([
   "contactPhone",
   "warrantyMonths",
   "testDays",
+  "allowCodShipping",
 ]);
 
 function formatPrice(price: number) {
@@ -252,7 +251,6 @@ export default function ListingDetailPage() {
           !HIDDEN_SPEC_KEYS.has(key) &&
           key !== "customSpecs" &&
           key !== "videoUrl" &&
-          key !== "pdfUrl" &&
           value !== "" &&
           value !== null &&
           value !== undefined &&
@@ -400,22 +398,6 @@ export default function ListingDetailPage() {
     typeof listing.specifications?.videoUrl === "string"
       ? listing.specifications.videoUrl
       : "";
-  const pdfFiles: Array<{ name: string; url: string }> =
-    Array.isArray(listing.specifications?.pdfFiles) &&
-    listing.specifications.pdfFiles.length > 0
-      ? (listing.specifications.pdfFiles as Array<{
-          name: string;
-          url: string;
-        }>)
-      : typeof listing.specifications?.pdfUrl === "string" &&
-          listing.specifications.pdfUrl.trim()
-        ? [
-            {
-              name: "Datasheet / Tài liệu PDF",
-              url: listing.specifications.pdfUrl.trim(),
-            },
-          ]
-        : [];
   const warrantyInfo = String(
     listing.specifications?.warrantyText ||
       listing.specifications?.warrantyMonths ||
@@ -724,7 +706,7 @@ export default function ListingDetailPage() {
         </section>
       </div>
 
-      {(videoUrl || pdfFiles.length > 0 || customSpecs.length > 0) && (
+      {(videoUrl || customSpecs.length > 0) && (
         <div className="grid gap-6 mt-6 lg:grid-cols-2">
           {videoUrl && (
             <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
@@ -748,35 +730,6 @@ export default function ListingDetailPage() {
                     Trình duyệt không hỗ trợ video.
                   </video>
                 )}
-              </div>
-            </section>
-          )}
-          {pdfFiles.length > 0 && (
-            <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                <FileText className="w-5 h-5 text-cyan-600" /> Tài liệu sản phẩm
-                ({pdfFiles.length})
-              </h2>
-              <div className="mt-4 space-y-2">
-                {pdfFiles.map((doc, idx) => (
-                  <a
-                    key={`${doc.url}-${idx}`}
-                    href={doc.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between gap-3 py-3 text-sm font-semibold transition border-t border-slate-100 text-cyan-800 hover:bg-slate-50"
-                  >
-                    <span className="flex items-center gap-2 truncate">
-                      <FileText className="w-4 h-4 shrink-0 text-status-danger" />
-                      <span className="truncate">
-                        {doc.name || `Tài liệu PDF ${idx + 1}`}
-                      </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium shrink-0 text-cyan-700">
-                      Xem / Tải về <ExternalLink className="h-3.5 w-3.5" />
-                    </span>
-                  </a>
-                ))}
               </div>
             </section>
           )}

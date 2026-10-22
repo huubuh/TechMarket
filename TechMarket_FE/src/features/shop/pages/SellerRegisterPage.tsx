@@ -17,12 +17,12 @@ import Link from "@/components/ui/Link";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { Textarea } from "@/components/ui/textarea";
 import { useAddressProvinces, useProvinceDetails } from "@/features/address";
-import { sellerApi } from "@/features/seller/services/sellerApi";
-import { sellerQueryKeys } from "@/features/seller/queryKeys";
+import { shopService } from "@/features/shop/services/shopService";
+import { shopQueryKeys } from "@/features/shop/queryKeys";
 import type {
   SellerRequestData,
   SellerRequestPayload,
-} from "@/features/seller/types";
+} from "@/features/shop/types";
 import { authApi } from "@/features/auth/services/authApi";
 import { normalizeUserRole } from "@/features/auth/types";
 
@@ -52,10 +52,10 @@ export default function SellerRegisterPage() {
   const [resubmitId, setResubmitId] = useState<string | null>(null);
 
   const requestQuery = useQuery({
-    queryKey: sellerQueryKeys.myRequest(user?.id ?? "anonymous"),
+    queryKey: shopQueryKeys.myRequest(user?.id ?? "anonymous"),
     enabled: isAuthenticated && Boolean(user?.id),
     queryFn: async () =>
-      (await sellerApi.getMyRequest<SellerRequestData>()).data ?? null,
+      (await shopService.getMyRequest<SellerRequestData>()).data ?? null,
   });
   const existingRequest = requestQuery.data;
   const provincesQuery = useAddressProvinces();
@@ -111,10 +111,10 @@ export default function SellerRegisterPage() {
     mutationFn: async () => {
       if (!avatar && !resubmitId) throw new Error("Vui lòng chọn ảnh đại diện cửa hàng.");
       return resubmitId
-        ? sellerApi.resubmitRequest<SellerRequestData>(resubmitId, form, {
+        ? shopService.resubmitRequest<SellerRequestData>(resubmitId, form, {
             avatar,
           })
-        : sellerApi.createRequest<SellerRequestData>(form, { avatar });
+        : shopService.createRequest<SellerRequestData>(form, { avatar });
     },
   });
 
@@ -160,7 +160,7 @@ export default function SellerRegisterPage() {
       const response = await submittingMutation.mutateAsync();
       if (response.data) {
         queryClient.setQueryData(
-          sellerQueryKeys.myRequest(user?.id ?? "anonymous"),
+          shopQueryKeys.myRequest(user?.id ?? "anonymous"),
           response.data,
         );
         setAvatar(null);

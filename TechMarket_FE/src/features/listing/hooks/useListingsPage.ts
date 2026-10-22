@@ -6,7 +6,7 @@ import { listingApi } from '../services/listingApi';
 import { findCategoryBySlug, flattenCategories, type FilterValues } from '../types';
 import { listingQueryKeys } from '../queryKeys';
 import { useCategoryTree } from './useCategoryTree';
-import { getProvinceName, useAddressProvinces } from '@/features/address';
+import { getProvinceCodeFromLocation, getProvinceName, useAddressProvinces } from '@/features/address';
 import { CONDITION_LABELS, EMPTY_FILTERS, PRICE_PRESETS } from '../config/listingSearchConfig';
 import { filtersFromParams, formatPriceShort } from '../utils/listingSearchUtils';
 
@@ -44,10 +44,13 @@ export function useListingsPage() {
       if (value) params.set(key, value);
     });
     if (categorySlug) params.set('categorySlug', categorySlug);
+    // Tin cửa hàng lọc theo tỉnh hiện tại của cửa hàng nên gửi kèm mã tỉnh của city.
+    const provinceCode = getProvinceCodeFromLocation(source.get('city'), provinceOptions);
+    if (provinceCode) params.set('provinceCode', provinceCode);
     params.set('page', String(Math.max(0, Number(source.get('page')) || 0)));
     params.set('size', '12');
     return params;
-  }, [paramsKey]);
+  }, [paramsKey, provinceOptions]);
 
   const listingsQuery = useQuery({
     queryKey: listingQueryKeys.list(requestParams.toString()),

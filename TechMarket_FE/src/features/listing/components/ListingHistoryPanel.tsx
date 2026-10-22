@@ -25,7 +25,7 @@ export default function ListingHistoryPanel({ listingId, admin = false }: { list
     {!query.data?.content.length && <p className="text-sm text-slate-500">Chưa có lịch sử xử lý.</p>}
     <ol className="space-y-4">{query.data?.content.map((item) => <li key={item.id} className="border-b border-slate-200 pb-4 text-sm">
       <p className="font-semibold text-slate-900">{LISTING_ACTION_LABELS[item.action]}</p>
-      <p className="mt-1 text-xs text-slate-500">{item.actorName || 'Tài khoản đã xóa'} · {new Date(item.createdAt).toLocaleString('vi-VN')}</p>
+      <p className="mt-1 text-xs text-slate-500">{item.actorName || (item.action.startsWith('AUTO_') ? 'Hệ thống' : 'Tài khoản đã xóa')} · {new Date(item.createdAt).toLocaleString('vi-VN')}</p>
       <div className="mt-2 flex flex-wrap gap-2"><ListingStatusBadge status={item.status} />{item.pendingStatus && <ListingStatusBadge status={item.pendingStatus} revision />}</div>
       {item.reason && <p className="mt-2 whitespace-pre-wrap break-words">Lý do: {item.reason}</p>}
       {item.content && <details className="mt-2"><summary className="cursor-pointer text-cyan-700">Xem nội dung tại thời điểm xử lý</summary><div className="mt-3"><ListingContentPreview content={item.content} /></div></details>}

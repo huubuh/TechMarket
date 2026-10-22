@@ -70,8 +70,10 @@ export default function Header() {
     setScope,
   });
   const userRole = normalizeUserRole(user?.role);
-  const publicPageHref =
-    user?.id != null ? `/users/${user.id}` : null;
+  // Chế độ cửa hàng mở trang cửa hàng.
+  const publicPageHref = isShop
+    ? identity.shop?.id ? `/shops/${identity.shop.id}` : null
+    : user?.id != null ? `/users/${user.id}` : null;
   const createListingHref = "/listings/create";
   const chatHref = "/chat";
 
@@ -137,7 +139,6 @@ export default function Header() {
 
   const openBoughtOrders = () => {
     closeMenus();
-    setScope("PERSONAL");
     navigate("/my/orders");
   };
 
@@ -274,7 +275,7 @@ export default function Header() {
                   <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
                     <Link href={publicPageHref} onClick={closeMenus}>
                       <UserIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                      Trang cá nhân
+                      {isShop ? "Trang cửa hàng" : "Trang cá nhân"}
                     </Link>
                   </DropdownMenuItem>
                 )}
@@ -290,10 +291,13 @@ export default function Header() {
                     Yêu thích
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={openBoughtOrders} className="gap-2.5 px-3 py-2.5">
-                  <FileText className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                  Đơn mua
-                </DropdownMenuItem>
+                {/* Đơn mua thuộc tài khoản cá nhân nên chỉ hiện khi đang ở chế độ cá nhân. */}
+                {!isShop && (
+                  <DropdownMenuItem onSelect={openBoughtOrders} className="gap-2.5 px-3 py-2.5">
+                    <FileText className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    Đơn mua
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onSelect={openSoldOrders} className="gap-2.5 px-3 py-2.5">
                   <TrendingUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
                   Đơn bán

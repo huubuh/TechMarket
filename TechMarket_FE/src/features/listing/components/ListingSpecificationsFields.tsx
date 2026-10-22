@@ -1,6 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -50,15 +49,18 @@ export default function ListingSpecificationsFields({
                 return (
                   <Label
                     key={field.key}
-                    className="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm text-slate-700"
+                    className="block text-sm font-medium text-slate-700"
                   >
-                    <Checkbox
-                      checked={Boolean(value)}
-                      onCheckedChange={(checked) =>
-                        onSpecificationChange(field.key, checked === true)
-                      }
-                    />
                     {field.label}
+                    <Select value={typeof value === "boolean" ? String(value) : "__unknown__"}
+                      onValueChange={next => onSpecificationChange(field.key, next === "__unknown__" ? "" : next === "true")}>
+                      <SelectTrigger aria-label={field.label}><SelectValue placeholder="Chưa xác định" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__unknown__">Chưa xác định</SelectItem>
+                        <SelectItem value="true">Có</SelectItem>
+                        <SelectItem value="false">Không</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </Label>
                 );
               }

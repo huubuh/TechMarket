@@ -1,14 +1,5 @@
-import type { ChangeEvent } from "react";
-import {
-  FileText,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  Upload,
-  Video,
-  Loader2,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useState, type ReactNode } from "react";
+import { ShieldCheck } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import ImageUpload from "@/components/ui/ImageUpload";
 import { Input } from "@/components/ui/input";
@@ -23,20 +14,33 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import ListingSelectField from "@/features/listing/components/ListingSelectField";
 import ListingSpecificationsFields from "@/features/listing/components/ListingSpecificationsFields";
+import ListingAiAssistant from "@/features/listing/components/ListingAiAssistant";
 import {
+  NO_WARRANTY,
   TEST_POLICY_OPTIONS,
   WARRANTY_OPTIONS,
-  type PdfDocument,
   type SpecRow,
   type UploadedImage,
 } from "@/features/listing/config/listingFormConfig";
 import type {
   CategorySpecField,
+  CategoryOption,
   ListingSpecifications,
 } from "@/features/listing/types";
-import { buttonVariants } from "@/components/ui/buttonVariants";
 
 interface ListingEditorFormProps {
+  /** Danh mục, tình trạng: đầu phần thông tin sản phẩm. */
+  details: ReactNode;
+  /** Giá, số lượng, địa chỉ. */
+  pricing: ReactNode;
+  /** Khóa nội dung (trừ giá) khi tin đang chờ duyệt. */
+  locked?: boolean;
+  ai: {
+    categoryId: string;
+    categories: CategoryOption[];
+    onCategoryChange: (id: string) => void;
+    disabled?: boolean;
+  };
   variant: "create" | "edit";
   inputClass: string;
   content: {
@@ -44,8 +48,6 @@ interface ListingEditorFormProps {
     description: string;
     onTitleChange: (value: string) => void;
     onDescriptionChange: (value: string) => void;
-    onGenerateTitle: () => void;
-    onGenerateDescription: () => void;
   };
   specification: {
     categoryName?: string;
@@ -56,6 +58,7 @@ interface ListingEditorFormProps {
     onRowChange: (index: number, field: keyof SpecRow, value: string) => void;
     onAddRow: () => void;
     onRemoveRow: (index: number) => void;
+    onMergeRows: (values: Record<string, string>) => void;
   };
   trade: {
     warrantyOption: string;
@@ -72,62 +75,62 @@ interface ListingEditorFormProps {
     onContactPhoneChange: (value: string) => void;
     allowInPersonTest: boolean;
     onAllowInPersonTestChange: (checked: boolean) => void;
-    allowCodShipping: boolean;
-    onAllowCodShippingChange: (checked: boolean) => void;
   };
   media: {
     images: UploadedImage[];
     onImagesChange: (images: UploadedImage[]) => void;
     videoUrl: string;
     onVideoUrlChange: (value: string) => void;
-    pdfFiles: PdfDocument[];
-    uploadingPdf: boolean;
-    onPdfFileUpload: (event: ChangeEvent<HTMLInputElement>) => void;
-    manualPdfUrl: string;
-    onManualPdfUrlChange: (value: string) => void;
-    onAddManualPdfUrl: () => void;
-    onRemovePdfFile: (index: number) => void;
+    onUploadingChange: (uploading: boolean) => void;
   };
 }
 
 const labelClass = "block text-sm font-medium text-slate-700";
 
 export default function ListingEditorForm({
+  details,
+  pricing,
+  locked = false,
   variant,
   inputClass,
   content,
   specification,
   trade,
   media,
+  ai,
 }: ListingEditorFormProps) {
   const isCreate = variant === "create";
+  const [uploadingImages, setUploadingImages] = useState(false);
 
   return (
     <>
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      <fieldset disabled={locked} inert={locked} className="space-y-5">
+      <section className="rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
+        <h2 className="text-base font-semibold text-slate-900">Hình ảnh / video</h2>
+        <div className="mt-4">
+          <ImageUpload images={media.images} onChange={media.onImagesChange} maxFiles={6}
+            video={{ url: media.videoUrl, onChange: media.onVideoUrlChange }}
+            onUploadingChange={(uploading) => {
+              setUploadingImages(uploading);
+              media.onUploadingChange(uploading);
+            }} />
+        </div>
+        <ListingAiAssistant images={media.images} uploading={uploadingImages}
+          disabled={ai.disabled} categories={ai.categories} categoryId={ai.categoryId}
+          onCategoryChange={ai.onCategoryChange}
+          onTitleChange={content.onTitleChange} onDescriptionChange={content.onDescriptionChange}
+          onSpecificationChange={specification.onChange} onExtraSpecifications={specification.onMergeRows} />
+      </section>
+      <section className="rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
         <h2 className="text-base font-semibold text-slate-900">
-          Nội dung tin đăng
+          Thông tin sản phẩm
         </h2>
-        <div className="mt-5 space-y-4">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">{details}</div>
+        <div className="mt-4 space-y-4">
           <div className={labelClass}>
-            <span className="flex items-center justify-between gap-3">
-              <Label htmlFor="listing-title">
-                Tiêu đề <span className="text-status-danger">*</span>
-              </Label>
-              <Button
-                type="button"
-                variant="ghost"
-                size={isCreate ? "sm" : undefined}
-                onClick={content.onGenerateTitle}
-                className={
-                  isCreate
-                    ? "h-auto px-1 py-1 text-xs text-cyan-700 hover:text-cyan-800"
-                    : "inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 hover:text-cyan-800"
-                }
-              >
-                <Sparkles className="h-3.5 w-3.5" /> Gợi ý tiêu đề chuẩn
-              </Button>
-            </span>
+            <Label htmlFor="listing-title">
+              Tiêu đề <span className="text-status-danger">*</span>
+            </Label>
             <Input
               id="listing-title"
               required
@@ -140,29 +143,14 @@ export default function ListingEditorForm({
             />
           </div>
           <div className={labelClass}>
-            <span className="flex items-center justify-between gap-3">
-              <Label htmlFor="listing-description">
-                Mô tả sản phẩm <span className="text-status-danger">*</span>
-              </Label>
-              <Button
-                type="button"
-                variant="ghost"
-                size={isCreate ? "sm" : undefined}
-                onClick={content.onGenerateDescription}
-                className={
-                  isCreate
-                    ? "h-auto px-1 py-1 text-xs text-cyan-700 hover:text-cyan-800"
-                    : "inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 hover:text-cyan-800"
-                }
-              >
-                <Sparkles className="h-3.5 w-3.5" /> Tạo mẫu mô tả nhanh
-              </Button>
-            </span>
+            <Label htmlFor="listing-description">
+              Mô tả sản phẩm <span className="text-status-danger">*</span>
+            </Label>
             <Textarea
               id="listing-description"
               required
               minLength={10}
-              rows={isCreate ? 5 : 6}
+              rows={8}
               value={content.description}
               onChange={(event) =>
                 content.onDescriptionChange(event.target.value)
@@ -170,7 +158,7 @@ export default function ListingEditorForm({
               placeholder="Mô tả chi tiết tình trạng sản phẩm, phụ kiện kèm theo..."
               className={
                 isCreate
-                  ? "mt-1.5 min-h-32 bg-slate-50 focus:bg-white"
+                  ? "mt-1.5 min-h-48 bg-slate-50 focus:bg-white"
                   : "mt-1.5 w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none transition focus:border-cyan-400 focus:bg-white"
               }
             />
@@ -189,7 +177,15 @@ export default function ListingEditorForm({
         />
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      </fieldset>
+
+      <section className="rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
+        <h2 className="text-base font-semibold text-slate-900">Giá bán & địa chỉ</h2>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">{pricing}</div>
+      </section>
+
+      <fieldset disabled={locked} inert={locked} className="space-y-5">
+      <section className="rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-cyan-600" />
           <h2 className="text-base font-semibold text-slate-900">
@@ -210,7 +206,7 @@ export default function ListingEditorForm({
                 <SelectContent>
                   {WARRANTY_OPTIONS.map((option) => (
                     <SelectItem key={option} value={option}>
-                      {option === "OTHER" ? "Khác (Nhập tùy chỉnh)" : option}
+                      {option === "OTHER" ? "Khác" : option.replace(/\s*\([^)]*\)/g, "")}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -224,7 +220,7 @@ export default function ListingEditorForm({
                 options={WARRANTY_OPTIONS.map((option) => ({
                   value: option,
                   label:
-                    option === "OTHER" ? "Khác (Nhập tùy chỉnh)" : option,
+                    option === "OTHER" ? "Khác" : option.replace(/\s*\([^)]*\)/g, ""),
                 }))}
                 className={inputClass}
               />
@@ -256,7 +252,7 @@ export default function ListingEditorForm({
                 <SelectContent>
                   {TEST_POLICY_OPTIONS.map((option) => (
                     <SelectItem key={option} value={option}>
-                      {option === "OTHER" ? "Khác (Nhập tùy chỉnh)" : option}
+                      {option === "OTHER" ? "Khác" : option}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -270,7 +266,7 @@ export default function ListingEditorForm({
                 options={TEST_POLICY_OPTIONS.map((option) => ({
                   value: option,
                   label:
-                    option === "OTHER" ? "Khác (Nhập tùy chỉnh)" : option,
+                    option === "OTHER" ? "Khác" : option,
                 }))}
                 className={inputClass}
               />
@@ -289,17 +285,19 @@ export default function ListingEditorForm({
             )}
           </label>
 
-          <label className={labelClass}>
-            Hãng / Nhà phân phối (Tùy chọn)
-            <Input
-              value={trade.distributor}
-              onChange={(event) =>
-                trade.onDistributorChange(event.target.value)
-              }
-              placeholder="VD: Mai Hoàng, Viễn Sơn, SPC..."
-              className={inputClass}
-            />
-          </label>
+          {trade.warrantyOption !== NO_WARRANTY && (
+            <label className={labelClass}>
+              Nhà phân phối bảo hành (Tùy chọn)
+              <Input
+                value={trade.distributor}
+                onChange={(event) =>
+                  trade.onDistributorChange(event.target.value)
+                }
+                placeholder="VD: Mai Hoàng, Viễn Sơn, SPC..."
+                className={inputClass}
+              />
+            </label>
+          )}
 
           <label className={labelClass}>
             Số điện thoại / Zalo liên hệ
@@ -328,186 +326,10 @@ export default function ListingEditorForm({
             />
             Cho kiểm tra / cắm test trực tiếp
           </Label>
-          <Label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
-            <Checkbox
-              className={
-                isCreate ? undefined : "h-4 w-4 rounded accent-cyan-600"
-              }
-              checked={trade.allowCodShipping}
-              onCheckedChange={(checked) =>
-                trade.onAllowCodShippingChange(checked === true)
-              }
-            />
-            Hỗ trợ giao hàng COD
-          </Label>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-        <h2 className="text-base font-semibold text-slate-900">
-          Hình ảnh sản phẩm
-        </h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Tối đa 6 ảnh. Ảnh đầu tiên sẽ làm ảnh đại diện cho tin đăng.
-        </p>
-        <div className="mt-4">
-          <ImageUpload
-            images={media.images}
-            onChange={media.onImagesChange}
-            maxFiles={6}
-          />
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-        <div className="flex items-center gap-2">
-          <Video className="h-5 w-5 text-cyan-600" />
-          <h2 className="text-base font-semibold text-slate-900">
-            Video & Tài liệu đính kèm (Tùy chọn)
-          </h2>
-        </div>
-
-        <div className="mt-4 space-y-4">
-          <Label className={labelClass}>
-            Link Video giới thiệu (YouTube / MP4)
-            <Input
-              type="url"
-              value={media.videoUrl}
-              onChange={(event) =>
-                media.onVideoUrlChange(event.target.value)
-              }
-              placeholder="https://youtube.com/watch?v=..."
-              className={inputClass}
-            />
-          </Label>
-
-          <div className="border-t border-slate-100 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-                  <FileText className="h-4 w-4 text-cyan-600" /> Tài liệu & Datasheet PDF
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Tải lên một hoặc nhiều file PDF (Datasheet, sách HDSD, phiếu bảo hành...)
-                </p>
-              </div>
-              <label
-                className={
-                  isCreate
-                    ? buttonVariants({
-                        variant: "secondary",
-                        size: "sm",
-                        className: media.uploadingPdf
-                          ? "cursor-not-allowed opacity-50"
-                          : "cursor-pointer",
-                      })
-                    : "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-3.5 py-2 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-100"
-                }
-              >
-                {media.uploadingPdf ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Đang tải file PDF...
-                  </>
-                ) : (
-                  <>
-                    <Upload className="h-3.5 w-3.5" /> Tải file PDF từ máy
-                  </>
-                )}
-                {isCreate ? (
-                  <input
-                    type="file"
-                    multiple
-                    accept=".pdf,application/pdf"
-                    disabled={media.uploadingPdf}
-                    onChange={media.onPdfFileUpload}
-                    className="hidden"
-                  />
-                ) : (
-                  <Input
-                    type="file"
-                    multiple
-                    accept=".pdf,application/pdf"
-                    disabled={media.uploadingPdf}
-                    onChange={media.onPdfFileUpload}
-                    className="hidden"
-                  />
-                )}
-              </label>
-            </div>
-
-            <div className="mt-3 flex gap-2">
-              <Input
-                type="url"
-                value={media.manualPdfUrl}
-                onChange={(event) =>
-                  media.onManualPdfUrlChange(event.target.value)
-                }
-                placeholder="Hoặc dán đường dẫn link PDF (https://.../datasheet.pdf)"
-                className={
-                  isCreate
-                    ? "h-10 min-w-0 flex-1 bg-slate-50 text-xs"
-                    : "h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-cyan-400"
-                }
-              />
-              <Button
-                type="button"
-                variant={isCreate ? "outline" : "ghost"}
-                size={isCreate ? "sm" : undefined}
-                onClick={media.onAddManualPdfUrl}
-                className={
-                  isCreate
-                    ? undefined
-                    : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                }
-              >
-                Thêm link
-              </Button>
-            </div>
-
-            {media.pdfFiles.length > 0 && (
-              <ul className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                {media.pdfFiles.map((doc, index) => (
-                  <li
-                    key={`${doc.url}-${index}`}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-2.5 text-xs font-medium text-slate-700 shadow-sm"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <FileText className="h-4 w-4 shrink-0 text-status-danger" />
-                      <span className="truncate font-semibold text-slate-800">
-                        {doc.name}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <a
-                        href={doc.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="shrink-0 font-semibold text-cyan-700 hover:underline"
-                      >
-                        Mở file PDF
-                      </a>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size={isCreate ? "icon" : undefined}
-                        onClick={() => media.onRemovePdfFile(index)}
-                        className={
-                          isCreate
-                            ? "h-8 w-8 text-status-danger hover:bg-status-danger-soft"
-                            : "rounded p-1 text-status-danger hover:bg-status-danger-soft-strong"
-                        }
-                        aria-label="Xóa file PDF"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </section>
+      </fieldset>
     </>
   );
 }

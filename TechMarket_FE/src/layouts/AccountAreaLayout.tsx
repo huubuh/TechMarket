@@ -16,8 +16,8 @@ export default function AccountAreaLayout() {
   const tabs = [
     { label: 'Hồ sơ', path: '/profile', href: '/profile' },
     { label: 'Tin đăng', path: '/my/listings', href: `/my/listings?scope=${scope}` },
-    // Đơn mua luôn là cá nhân; trang hiện tại tự xử lý scope theo luồng có sẵn.
-    { label: 'Đơn mua', path: '/my/orders', href: '/my/orders' },
+    // Đơn mua thuộc tài khoản cá nhân nên ẩn khi đang ở chế độ cửa hàng.
+    ...(scope === 'SHOP' ? [] : [{ label: 'Đơn mua', path: '/my/orders', href: '/my/orders' }]),
     { label: 'Đơn bán', path: '/my/sales', href: `/my/sales?scope=${scope}` },
     { label: 'Yêu thích', path: '/favorites', href: '/favorites' },
   ];

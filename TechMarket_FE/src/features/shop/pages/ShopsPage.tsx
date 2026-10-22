@@ -15,8 +15,9 @@ import {
 
 import { useAuthStore } from "@/features/auth/authStore";
 import Link from "@/components/ui/Link";
-import { sellerApi } from "@/features/seller/services/sellerApi";
-import { sellerQueryKeys } from "@/features/seller/queryKeys";
+import { shopService } from "@/features/shop/services/shopService";
+import { shopQueryKeys } from "@/features/shop/queryKeys";
+import { getProvinceName, useAddressProvinces } from "@/features/address";
 
 interface ShopItem {
   id: string;
@@ -24,13 +25,11 @@ interface ShopItem {
   ownerFullName: string;
   avatarUrl: string;
   phone: string;
-  city: string;
-  district: string;
+  provinceCode?: string;
   bio: string;
-  averageRating: number;
+  averageRating: number | null;
   totalReviews: number;
   totalProducts: number;
-  isVerified: boolean;
   createdAt: string;
 }
 
@@ -49,10 +48,11 @@ export default function ShopDirectoryPage() {
   const [keyword, setKeyword] = useState("");
   const [appliedKeyword, setAppliedKeyword] = useState("");
   const [page, setPage] = useState(0);
+  const { provinceOptions } = useAddressProvinces();
   const shopsQuery = useQuery({
-    queryKey: sellerQueryKeys.shops(appliedKeyword, page),
+    queryKey: shopQueryKeys.shops(appliedKeyword, page),
     queryFn: async () => {
-      const res = await sellerApi.getShops<ShopPage>(appliedKeyword, page);
+      const res = await shopService.getShops<ShopPage>(appliedKeyword, page);
       return res.success && res.data ? res.data : EMPTY_PAGE;
     },
     placeholderData: keepPreviousData,
@@ -170,12 +170,10 @@ export default function ShopDirectoryPage() {
                         <h2 className="truncate font-semibold text-slate-900">
                           {shop.shopName}
                         </h2>
-                        {shop.isVerified && (
-                          <ShieldCheck
-                            className="h-4 w-4 shrink-0 text-status-success"
-                            aria-label="Đã xác minh"
-                          />
-                        )}
+                        <ShieldCheck
+                          className="h-4 w-4 shrink-0 text-status-success"
+                          aria-label="Cửa hàng đã duyệt"
+                        />
                       </div>
                       <p className="truncate text-sm text-slate-500">
                         {shop.ownerFullName}
@@ -202,10 +200,12 @@ export default function ShopDirectoryPage() {
                       />
                       <dt className="sr-only">Đánh giá</dt>
                       <dd>
-                        {shop.averageRating.toFixed(1)}{" "}
-                        <span className="text-slate-400">
-                          ({shop.totalReviews})
-                        </span>
+                        {shop.averageRating == null ? "Chưa có đánh giá" : (
+                          <>
+                            {shop.averageRating.toFixed(1)}{" "}
+                            <span className="text-slate-400">({shop.totalReviews})</span>
+                          </>
+                        )}
                       </dd>
                     </div>
                     <div className="flex items-center justify-end gap-1.5 text-slate-600">
@@ -222,7 +222,7 @@ export default function ShopDirectoryPage() {
                         aria-hidden="true"
                       />
                       <dt className="sr-only">Khu vực</dt>
-                      <dd className="truncate">{shop.city || "Toàn quốc"}</dd>
+                      <dd className="truncate">{getProvinceName(shop.provinceCode, provinceOptions) || "Toàn quốc"}</dd>
                     </div>
                   </dl>
 

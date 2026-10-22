@@ -6,7 +6,7 @@ import type { ScopeIssue } from '@/features/identity/scope';
 import { orderApi, type OrderItemData, type OrderMode, type OrderScope, type OrderStatus } from '@/features/order/services/orderApi';
 import { ORDER_PAGE_SIZE } from '@/features/order/config/orderStatus';
 import { orderQueryKeys } from '@/features/order/queryKeys';
-import { sellerQueryKeys } from '@/features/seller/queryKeys';
+import { listingQueryKeys } from '@/features/listing/queryKeys';
 
 interface UseOrderManagementOptions {
   mode: OrderMode;
@@ -92,7 +92,7 @@ export function useOrderManagement({
       if (!response.success) throw new Error(response.message || 'Không thể cập nhật đơn hàng.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: orderQueryKeys.all }),
-        queryClient.invalidateQueries({ queryKey: sellerQueryKeys.dashboardListings(userId, scope) }),
+        queryClient.invalidateQueries({ queryKey: listingQueryKeys.mine(userId, scope) }),
       ]);
     } catch (error) {
       setMutationError(error instanceof Error ? error.message : 'Không thể cập nhật đơn hàng.');

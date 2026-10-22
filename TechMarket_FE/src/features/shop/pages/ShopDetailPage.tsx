@@ -6,8 +6,10 @@ import { useAuthStore } from '@/features/auth/authStore';
 import { Button } from '@/components/ui/button';
 import Link from '@/components/ui/Link';
 import { listingApi } from '@/features/listing/services/listingApi';
-import { sellerApi } from '@/features/seller/services/sellerApi';
-import { sellerQueryKeys } from '@/features/seller/queryKeys';
+import { shopService } from '@/features/shop/services/shopService';
+import { shopQueryKeys } from '@/features/shop/queryKeys';
+import { reviewService } from '@/features/review/services/reviewService';
+import { reviewQueryKeys } from '@/features/review/queryKeys';
 import { formatProvinceAndWard, useProvinceDetails } from '@/features/address';
 import {
   IdentityPublicListingGrid,
@@ -28,13 +30,10 @@ interface ShopDetail {
   ownerFullName: string;
   avatarUrl: string;
   phone: string;
-  city: string;
-  district: string;
   bio: string;
-  averageRating: number;
+  averageRating: number | null;
   totalReviews: number;
   totalProducts: number;
-  isVerified: boolean;
   createdAt: string;
 }
 
@@ -55,16 +54,16 @@ export default function ShopStorefrontPage() {
   const isOwnShop = user?.id === shopId;
   const directoryHref = '/shops';
   const shopQuery = useQuery({
-    queryKey: sellerQueryKeys.shop(shopId),
+    queryKey: shopQueryKeys.shop(shopId),
     enabled: Boolean(shopId),
     queryFn: async () => {
-      const response = await sellerApi.getShop<ShopDetail>(shopId);
+      const response = await shopService.getShop<ShopDetail>(shopId);
       return response.success ? response.data ?? null : null;
     },
   });
   const shop = shopQuery.data ?? null;
   const productsQuery = useInfiniteQuery({
-    queryKey: sellerQueryKeys.shopProducts(shopId, isOwnShop),
+    queryKey: shopQueryKeys.shopProducts(shopId, isOwnShop),
     enabled: Boolean(shopId),
     initialPageParam: 0,
     queryFn: async ({ pageParam }): Promise<PageData<PublicListingCardData>> => {
@@ -91,22 +90,20 @@ export default function ShopStorefrontPage() {
     getNextPageParam: nextPageParam,
   });
   const reviewsQuery = useInfiniteQuery({
-    queryKey: sellerQueryKeys.reviews(shopId),
+    queryKey: reviewQueryKeys.seller(shopId),
     enabled: Boolean(shopId),
     initialPageParam: 0,
     queryFn: async ({ pageParam }): Promise<PageData<PublicReviewCardData>> => {
-      const response = await sellerApi.getReviews<PageData<PublicReviewCardData>>(shopId, 'SHOP', pageParam);
+      const response = await reviewService.getSellerReviews<PageData<PublicReviewCardData>>(shopId, 'SHOP', pageParam);
       return response.data ?? EMPTY_PAGE;
     },
     getNextPageParam: nextPageParam,
   });
-  const shopLocationQuery = useProvinceDetails(
-    shop?.provinceCode,
-    Boolean(shop && shop.provinceCode && !shop.districtCode),
-  );
-  const shopLocation = shop && shop.provinceCode && !shop.districtCode && shopLocationQuery.province
-    ? formatProvinceAndWard(shopLocationQuery.province, shop.wardCode)
-    : shop?.city ?? '';
+  const shopLocationQuery = useProvinceDetails(shop?.provinceCode, Boolean(shop?.provinceCode));
+  // Mã phường của địa chỉ cũ (còn cấp quận) không thuộc danh sách phường mới nên chỉ hiện tỉnh.
+  const shopLocation = shopLocationQuery.province
+    ? formatProvinceAndWard(shopLocationQuery.province, shop?.districtCode ? null : shop?.wardCode)
+    : '';
   const products = productsQuery.data?.pages.flatMap((page) => page.content) ?? [];
   const reviews = reviewsQuery.data?.pages.flatMap((page) => page.content) ?? [];
   const productsTotal = productsQuery.data?.pages[0]?.totalElements ?? 0;
@@ -165,15 +162,15 @@ export default function ShopStorefrontPage() {
           headingId="shop-name"
           name={shop.shopName}
           avatarUrl={shop.avatarUrl}
-          isVerified={shop.isVerified}
-          verificationLabel="Đã xác minh"
+          isVerified
+          verificationLabel="Cửa hàng đã duyệt"
           subtitle={`Chủ gian hàng: ${shop.ownerFullName}`}
           metadata={
             <>
               <div className="flex items-center gap-1.5">
                 <Star className="h-4 w-4 fill-status-rating-fill text-status-rating" aria-hidden="true" />
                 <dt className="sr-only">Đánh giá</dt>
-                <dd>{shop.averageRating.toFixed(1)} <span className="text-slate-400">({shop.totalReviews} đánh giá)</span></dd>
+                <dd>{shop.averageRating == null ? 'Chưa có đánh giá' : <>{shop.averageRating.toFixed(1)} <span className="text-slate-400">({shop.totalReviews} đánh giá)</span></>}</dd>
               </div>
               <div className="flex items-center gap-1.5">
                 <Package className="h-4 w-4 text-slate-400" aria-hidden="true" />
@@ -183,7 +180,7 @@ export default function ShopStorefrontPage() {
               <div className="flex items-center gap-1.5">
                 <MapPin className="h-4 w-4 text-slate-400" aria-hidden="true" />
                 <dt className="sr-only">Khu vực</dt>
-                <dd>{shopLocation || shop.city || 'Toàn quốc'}</dd>
+                <dd>{shopLocation || 'Toàn quốc'}</dd>
               </div>
               {shop.createdAt && (
                 <div className="flex items-center gap-1.5">

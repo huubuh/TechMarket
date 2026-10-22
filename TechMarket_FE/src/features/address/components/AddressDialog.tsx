@@ -12,8 +12,9 @@ interface AddressDialogProps {
   wards: Ward[];
   selectedProvinceCode: number | null;
   selectedWardCode: number | null;
-  address: string;
-  setAddress: (value: string) => void;
+  /** Bỏ trống thì không có ô địa chỉ cụ thể (khu vực tin đăng không ghi số nhà). */
+  address?: string;
+  setAddress?: (value: string) => void;
   loading: boolean;
   error: string | null;
 }
@@ -92,13 +93,15 @@ export default function AddressDialog({
             inputClassName="h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 pr-10 text-sm text-slate-700 outline-none transition-colors focus:border-cyan-500 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
           />
 
-          <AntInput
-            type="text"
-            aria-label="Địa chỉ cụ thể"
-            placeholder="Địa chỉ cụ thể"
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-          />
+          {setAddress && (
+            <AntInput
+              type="text"
+              aria-label="Địa chỉ cụ thể"
+              placeholder="Địa chỉ cụ thể"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+            />
+          )}
         </div>
 
         <div className="border-t border-slate-100 p-4 sm:p-5">
