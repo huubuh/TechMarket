@@ -12,10 +12,11 @@ import ListingCard, {
   type ListingCardItem,
 } from "@/features/listing/components/ListingCard";
 import { listingApi } from "@/features/listing/services/listingApi";
-import { sellerApi } from "@/features/seller/services/sellerApi";
+import { shopService } from "@/features/shop/services/shopService";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
-import { sellerQueryKeys } from "@/features/seller/queryKeys";
+import { shopQueryKeys } from "@/features/shop/queryKeys";
 import { useCategoryTree } from "@/features/listing/hooks/useCategoryTree";
+import { getProvinceName, useAddressProvinces } from "@/features/address";
 
 interface PagedListings {
   content: ListingCardItem[];
@@ -26,15 +27,15 @@ interface FeaturedShop {
   shopName: string;
   ownerFullName: string;
   avatarUrl?: string;
-  city?: string;
-  averageRating: number;
+  provinceCode?: string;
+  averageRating: number | null;
   totalReviews: number;
   totalProducts: number;
-  isVerified: boolean;
 }
 
 export default function HomePage() {
   const categoriesQuery = useCategoryTree();
+  const { provinceOptions } = useAddressProvinces();
   const latestListingsQuery = useQuery({
     queryKey: listingQueryKeys.latest(8),
     queryFn: async () => {
@@ -49,9 +50,9 @@ export default function HomePage() {
     },
   });
   const featuredShopsQuery = useQuery({
-    queryKey: sellerQueryKeys.shops(),
+    queryKey: shopQueryKeys.shops(),
     queryFn: async () => {
-      const response = await sellerApi.getShops<{ content: FeaturedShop[] }>();
+      const response = await shopService.getShops<{ content: FeaturedShop[] }>();
       return response.data?.content?.slice(0, 3) ?? [];
     },
   });
@@ -178,12 +179,10 @@ export default function HomePage() {
                       <h3 className="text-sm font-semibold truncate text-slate-900">
                         {shop.shopName}
                       </h3>
-                      {shop.isVerified && (
-                        <ShieldCheck
-                          aria-label="Đã xác thực"
-                          className="w-4 h-4 shrink-0 text-cyan-600"
-                        />
-                      )}
+                      <ShieldCheck
+                        aria-label="Cửa hàng đã duyệt"
+                        className="w-4 h-4 shrink-0 text-cyan-600"
+                      />
                     </div>
                     <p className="mt-0.5 truncate text-xs text-slate-500">
                       {shop.totalProducts || 0} sản phẩm · {shop.ownerFullName}
@@ -206,13 +205,13 @@ export default function HomePage() {
                           : "text-slate-400"
                       }`}
                     />
-                    {shop.totalReviews > 0
-                      ? `${Number(shop.averageRating).toFixed(1)} (${shop.totalReviews})`
+                    {shop.averageRating != null
+                      ? `${shop.averageRating.toFixed(1)} (${shop.totalReviews})`
                       : "Chưa có đánh giá"}
                   </span>
                   <span className="flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                    {shop.city || "Toàn quốc"}
+                    {getProvinceName(shop.provinceCode, provinceOptions) || "Toàn quốc"}
                   </span>
                 </div>
 

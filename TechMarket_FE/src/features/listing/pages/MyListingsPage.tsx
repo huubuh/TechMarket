@@ -13,7 +13,7 @@ import { LISTING_STATUS_LABELS } from '@/features/listing/config/listingStatusCo
 import ListingManagementActions from '@/features/listing/components/ListingManagementActions';
 import ListingStatusBadge from '@/features/listing/components/ListingStatusBadge';
 import type { ListingPage, ListingStatus } from '@/features/listing/types';
-import { sellerQueryKeys } from '@/features/seller/queryKeys';
+import { listingQueryKeys } from '@/features/listing/queryKeys';
 import { useActiveIdentity } from '@/features/identity/useActiveIdentity';
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { useScopeResolution } from '@/features/identity/hooks/useScopeResolution';
@@ -87,7 +87,7 @@ export default function MyListingsPage() {
   }, [page, scope, search, selectedStatus, sortBy, sortDirection]);
 
   const listingsQuery = useQuery({
-    queryKey: [...sellerQueryKeys.dashboardListings(user?.id ?? 'anonymous', scope), filterParams.toString()],
+    queryKey: [...listingQueryKeys.mine(user?.id ?? 'anonymous', scope), filterParams.toString()],
     enabled: Boolean(user?.id) && scopeReady && !scopeIssue && (scope !== 'SHOP' || Boolean(identity.shop)),
     queryFn: async () => {
       const response = await listingApi.getMyListings<ListingPage>(filterParams, scope);

@@ -9,9 +9,9 @@ import { Textarea } from '@/components/ui/textarea';
 import SearchableSelect from '@/components/ui/SearchableSelect';
 import { useAddressProvinces, useProvinceDetails } from '@/features/address';
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
-import { sellerApi } from '@/features/seller/services/sellerApi';
-import { sellerQueryKeys } from '@/features/seller/queryKeys';
-import type { ShopData, ShopUpdatePayload } from '@/features/seller/types';
+import { shopService } from '@/features/shop/services/shopService';
+import { shopQueryKeys } from '@/features/shop/queryKeys';
+import type { ShopData, ShopUpdatePayload } from '@/features/shop/types';
 import IdentityAvatarUploadField from '@/features/identity/components/IdentityAvatarUploadField';
 import { IdentityEditorHeader, IdentityEditorLayout } from '@/features/identity/components/IdentityEditorLayout';
 
@@ -23,10 +23,10 @@ export default function ShopManagementPage() {
   const queryClient = useQueryClient();
   const userId = user?.id ?? 'anonymous';
   const shopQuery = useQuery({
-    queryKey: sellerQueryKeys.shop(userId),
+    queryKey: shopQueryKeys.shop(userId),
     enabled: Boolean(user?.id),
     queryFn: async () => {
-      const response = await sellerApi.getMyShop<ShopData>();
+      const response = await shopService.getMyShop<ShopData>();
       if (!response.data) throw new Error('Không tìm thấy cửa hàng.');
       return response.data;
     },
@@ -67,10 +67,10 @@ export default function ShopManagementPage() {
   const updateMutation = useMutation({
     mutationFn: () => {
       if (!form) throw new Error('Thông tin cửa hàng chưa tải xong.');
-      return sellerApi.updateMyShop<ShopData>(form, avatar);
+      return shopService.updateMyShop<ShopData>(form, avatar);
     },
     onSuccess: (response) => {
-      if (response.data) queryClient.setQueryData(sellerQueryKeys.shop(userId), response.data);
+      if (response.data) queryClient.setQueryData(shopQueryKeys.shop(userId), response.data);
       setAvatar(null);
       setError(null);
       setSuccess('Đã cập nhật hồ sơ cửa hàng.');
@@ -135,15 +135,15 @@ export default function ShopManagementPage() {
           avatarUrl={preview}
           fallback={<Store className="h-7 w-7 text-slate-500" aria-hidden="true" />}
           email={user?.email && <><Mail className="h-3.5 w-3.5 text-cyan-600" aria-hidden="true" />{user.email}</>}
-          badges={shop.isVerified && (
+          badges={
             <span className="flex items-center gap-1 rounded-full bg-status-success-soft px-2.5 py-0.5 text-xs font-medium text-status-success">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Đã xác thực
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Cửa hàng đã duyệt
             </span>
-          )}
+          }
           details={
             <>
               {form.contactPhone && <span className="flex items-center gap-1"><Phone className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />{form.contactPhone}</span>}
-              {(shopLocation || shop.city) && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />{shopLocation || shop.city}</span>}
+              {shopLocation && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />{shopLocation}</span>}
               <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />Tham gia {shop.createdAt ? new Date(shop.createdAt).toLocaleDateString('vi-VN') : 'N/A'}</span>
             </>
           }

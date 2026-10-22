@@ -25,11 +25,11 @@ import {
 } from "@/features/address";
 import ProfileInfoTab from "@/features/auth/components/profile/ProfileInfoTab";
 import PasswordTab from "@/features/auth/components/profile/PasswordTab";
-import AddressDialog from "@/features/auth/components/profile/AddressDialog";
+import AddressDialog from "@/features/address/components/AddressDialog";
 import { authQueryKeys } from "@/features/auth/queryKeys";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { IdentityEditorHeader, IdentityEditorLayout } from "@/features/identity/components/IdentityEditorLayout";
-import ShopManagementPage from "@/features/seller/pages/ShopManagementPage";
+import ShopManagementPage from "@/features/shop/pages/ShopManagementPage";
 
 interface UserProfileData {
   id: string;

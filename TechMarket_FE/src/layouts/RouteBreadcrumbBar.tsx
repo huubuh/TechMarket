@@ -5,7 +5,7 @@ import BreadcrumbBar, { type BreadcrumbItem } from '@/components/ui/BreadcrumbBa
 import { listingQueryKeys } from '@/features/listing/queryKeys';
 import { findCategoryPath, type CategoryOption } from '@/features/listing/types';
 import { communityQueryKeys } from '@/features/community/queryKeys';
-import { sellerQueryKeys } from '@/features/seller/queryKeys';
+import { shopQueryKeys } from '@/features/shop/queryKeys';
 
 interface BreadcrumbResource {
   title?: string;
@@ -29,7 +29,7 @@ export default function RouteBreadcrumbBar() {
   const shopId = matchPath('/shops/:id', pathname)?.params.id;
   const resourceKey = listingId ? listingQueryKeys.detail(listingId)
     : threadId ? communityQueryKeys.thread(threadId)
-      : shopId ? sellerQueryKeys.shop(shopId)
+      : shopId ? shopQueryKeys.shop(shopId)
         : ['breadcrumb-resource'];
 
   // Chỉ theo dõi cache: trang và header vẫn chịu trách nhiệm tải dữ liệu.

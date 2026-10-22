@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/features/auth/authStore';
-import { sellerApi } from '@/features/seller/services/sellerApi';
-import { sellerQueryKeys } from '@/features/seller/queryKeys';
-import type { ShopData } from '@/features/seller/types';
+import { shopService } from '@/features/shop/services/shopService';
+import { shopQueryKeys } from '@/features/shop/queryKeys';
+import type { ShopData } from '@/features/shop/types';
 import { useActiveIdentityStore } from './activeIdentityStore';
 import type { ShopResolution } from './scope';
 
@@ -17,9 +17,9 @@ export function useActiveIdentity() {
   const scope = identityOwnerId === userId ? identityScope : 'PERSONAL';
 
   const shopQuery = useQuery({
-    queryKey: sellerQueryKeys.shop(userId ?? 'anonymous'),
+    queryKey: shopQueryKeys.shop(userId ?? 'anonymous'),
     enabled: isAuthenticated && Boolean(userId) && scope === 'SHOP',
-    queryFn: async () => (await sellerApi.getMyShop<ShopData>()).data ?? null,
+    queryFn: async () => (await shopService.getMyShop<ShopData>()).data ?? null,
     staleTime: 0,
   });
 
@@ -27,8 +27,8 @@ export function useActiveIdentity() {
     if (!userId || !isAuthenticated) return 'missing';
     try {
       const shop = await queryClient.fetchQuery({
-        queryKey: sellerQueryKeys.shop(userId),
-        queryFn: async () => (await sellerApi.getMyShop<ShopData>()).data ?? null,
+        queryKey: shopQueryKeys.shop(userId),
+        queryFn: async () => (await shopService.getMyShop<ShopData>()).data ?? null,
         staleTime: 0,
       });
       if (!shop) return 'missing';

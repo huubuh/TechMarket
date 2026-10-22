@@ -1,4 +1,4 @@
-import type { SellerRequestData } from "@/features/seller/types";
+import type { SellerRequestData } from "@/features/shop/types";
 import type { CategorySpecField } from "@/features/listing/types";
 
 export type AdminRole = "USER" | "SELLER" | "ADMIN";

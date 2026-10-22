@@ -32,11 +32,11 @@ const HomePage = lazy(() => import('@/features/listing/pages/HomePage'));
 const ListingDetailPage = lazy(() => import('@/features/listing/pages/ListingDetailPage'));
 const ListingsPage = lazy(() => import('@/features/listing/pages/ListingsPage'));
 const MapPage = lazy(() => import('@/features/listing/pages/MapPage'));
-const SellerRegisterPage = lazy(() => import('@/features/seller/pages/SellerRegisterPage'));
-const MyListingsPage = lazy(() => import('@/features/seller/pages/MyListingsPage'));
-const LegacyShopRoute = lazy(() => import('@/features/seller/pages/LegacyShopRoute'));
-const ShopDetailPage = lazy(() => import('@/features/seller/pages/ShopDetailPage'));
-const ShopsPage = lazy(() => import('@/features/seller/pages/ShopsPage'));
+const SellerRegisterPage = lazy(() => import('@/features/shop/pages/SellerRegisterPage'));
+const MyListingsPage = lazy(() => import('@/features/listing/pages/MyListingsPage'));
+const LegacyShopRoute = lazy(() => import('@/features/shop/pages/LegacyShopRoute'));
+const ShopDetailPage = lazy(() => import('@/features/shop/pages/ShopDetailPage'));
+const ShopsPage = lazy(() => import('@/features/shop/pages/ShopsPage'));
 const OrdersPage = lazy(() => import('@/features/order/pages/OrdersPage'));
 const FavoritesPage = lazy(() => import('@/features/favorite/pages/FavoritesPage'));
 

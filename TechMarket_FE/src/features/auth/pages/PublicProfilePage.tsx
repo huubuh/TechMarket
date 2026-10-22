@@ -16,8 +16,8 @@ import { authApi } from "@/features/auth/services/authApi";
 import { authQueryKeys } from "@/features/auth/queryKeys";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { listingApi } from "@/features/listing/services/listingApi";
-import { sellerApi } from "@/features/seller/services/sellerApi";
-import { sellerQueryKeys } from "@/features/seller/queryKeys";
+import { reviewService } from "@/features/review/services/reviewService";
+import { reviewQueryKeys } from "@/features/review/queryKeys";
 import {
   IdentityPublicListingGrid,
   IdentityPublicProfileCard,
@@ -100,10 +100,10 @@ export default function PublicProfilePage() {
   });
 
   const reviewsQuery = useQuery({
-    queryKey: sellerQueryKeys.reviews(id, "PERSONAL"),
+    queryKey: reviewQueryKeys.seller(id, "PERSONAL"),
     enabled: Boolean(profile),
     queryFn: async () => {
-      const response = await sellerApi.getReviews<PagedData<PublicReviewCardData>>(
+      const response = await reviewService.getSellerReviews<PagedData<PublicReviewCardData>>(
         id,
         "PERSONAL",
       );

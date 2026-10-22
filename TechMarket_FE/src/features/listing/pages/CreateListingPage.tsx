@@ -131,10 +131,7 @@ export default function CreateListingPage() {
   }, [listingScope, provinceCode, user?.city, provinceOptions]);
 
   const loadingShopAddress = listingScope === "SHOP" && identity.shopQuery.isPending;
-  const shopCity =
-    getProvinceName(identity.shop?.provinceCode ?? "", provinceOptions) ||
-    identity.shop?.city?.trim() ||
-    "";
+  const shopCity = getProvinceName(identity.shop?.provinceCode, provinceOptions) ?? "";
   const pageError = error ?? (categoriesQuery.error instanceof Error
     ? categoriesQuery.error.message
     : categoriesQuery.isError
