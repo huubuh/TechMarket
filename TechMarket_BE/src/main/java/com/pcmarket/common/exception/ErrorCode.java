@@ -89,6 +89,19 @@ public enum ErrorCode {
     CHAT_ATTACHMENT_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể tải tệp đính kèm"),
     CHAT_ATTACHMENT_STORAGE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể lưu thông tin tệp đính kèm"),
 
+    // ===== LISTING AI =====
+    AI_IMAGES_INVALID(HttpStatus.BAD_REQUEST, "Cần 1–6 ảnh hợp lệ, không trùng, đã tải lên từ form đăng tin."),
+    AI_QUOTA_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "Đã hết lượt AI hôm nay hoặc đang có quá nhiều yêu cầu xử lý."),
+    AI_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "AI hỗ trợ đăng tin chưa được cấu hình. Bạn vẫn có thể nhập tay."),
+    AI_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "AI đang bận. Vui lòng thử lại sau."),
+    AI_ANALYSIS_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy lượt phân tích."),
+    AI_IMAGE_FETCH_FAILED(HttpStatus.BAD_GATEWAY, "Không đọc được ảnh sản phẩm. Vui lòng kiểm tra hoặc tải lại ảnh."),
+    AI_PROVIDER_ERROR(HttpStatus.BAD_GATEWAY, "Dịch vụ AI chưa thể phân tích ảnh. Vui lòng thử lại sau."),
+    AI_OUTPUT_INVALID(HttpStatus.BAD_GATEWAY, "AI chưa trả được kết quả hợp lệ. Bạn có thể thử lại hoặc nhập tay."),
+    AI_MULTIPLE_PRODUCTS(HttpStatus.BAD_REQUEST, "Ảnh có nhiều sản phẩm. Hãy chỉ giữ ảnh của sản phẩm muốn bán rồi phân tích lại."),
+    AI_CATEGORY_UNAVAILABLE(HttpStatus.BAD_REQUEST, "Chưa có danh mục khả dụng để phân tích. Bạn vẫn có thể nhập tay."),
+    AI_INTERRUPTED(HttpStatus.SERVICE_UNAVAILABLE, "Lượt phân tích đã bị gián đoạn hoặc hết thời gian xử lý."),
+
     // ===== CATEGORY =====
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy danh mục"),
     CATEGORY_SLUG_EXISTS(HttpStatus.CONFLICT, "Slug danh mục đã tồn tại"),
