@@ -128,14 +128,6 @@ public class AdminController {
                 listingService.getHistory(id, currentUser.getId(), page, size)));
     }
 
-    @DeleteMapping("/listings/{id}")
-    public ResponseEntity<ApiResponse<Void>> deleteListing(
-            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser,
-            @Valid @RequestBody HideListingRequest request) {
-        adminService.deleteListing(id, currentUser.getId(), request.reason());
-        return ResponseEntity.ok(ApiResponse.success("Đã ẩn tin đăng. Lịch sử đơn hàng vẫn được giữ.", null));
-    }
-
     // --- SELLER APPLICATION APPROVAL ENDPOINTS ---
     @GetMapping("/seller-requests")
     public ResponseEntity<ApiResponse<PagedResponse<SellerRequestResponseDto>>> getSellerRequests(

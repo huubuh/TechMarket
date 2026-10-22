@@ -13,13 +13,10 @@ public record ShopResponse(
         String addressDetail,
         String ownerFullName,
         String phone,
-        String city,
-        String district,
         String bio,
         Double averageRating,
         long totalReviews,
         long totalProducts,
-        Boolean isVerified,
         String status,
         LocalDateTime createdAt
 ) {

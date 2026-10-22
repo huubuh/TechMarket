@@ -21,7 +21,6 @@ import com.pcmarket.common.exception.ErrorCode;
 import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
-import com.pcmarket.listing.entity.ListingType;
 import com.pcmarket.listing.repository.ListingRepository;
 import com.pcmarket.shop.entity.ShopStatus;
 import com.pcmarket.shop.repository.ShopRepository;
@@ -156,8 +155,7 @@ public class ChatService {
     private boolean isChattable(Listing listing) {
         boolean shopInactive = listing.getListingScope() == ListingScope.SHOP
                 && !shopRepository.existsByIdAndStatus(listing.getSeller().getId(), ShopStatus.ACTIVE);
-        return listing.getListingType() == ListingType.SELL
-                && listing.getStatus() == ListingStatus.ACTIVE
+        return listing.getStatus() == ListingStatus.ACTIVE
                 && !listing.isAdminRestricted()
                 && !shopInactive;
     }

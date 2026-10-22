@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +27,9 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
     Optional<Listing> findByIdForUpdate(@Param("id") UUID id);
 
     long countBySellerIdAndListingScopeAndStatus(UUID sellerId, ListingScope listingScope, ListingStatus status);
+
+    long countBySellerIdAndListingScopeAndStatusIn(UUID sellerId, ListingScope listingScope,
+                                                   Collection<ListingStatus> statuses);
 
     boolean existsByCategoryId(Long categoryId);
 

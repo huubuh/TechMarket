@@ -4,7 +4,6 @@ public enum ListingStatus {
     DRAFT,
     ACTIVE,
     SOLD,
-    EXPIRED,
     MODERATION,
     REJECTED,
     HIDDEN,

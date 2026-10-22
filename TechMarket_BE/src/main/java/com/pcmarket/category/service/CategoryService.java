@@ -1,6 +1,7 @@
 package com.pcmarket.category.service;
 
 import com.pcmarket.category.dto.response.CategoryResponse;
+import com.pcmarket.category.dto.response.CategoryLeafResponse;
 import com.pcmarket.category.dto.request.CategoryReorderRequest;
 import com.pcmarket.category.dto.request.CategoryUpsertRequest;
 import com.pcmarket.category.entity.Category;
@@ -25,4 +26,6 @@ public interface CategoryService {
     void deleteCategory(Long id);
 
     Category getLeafCategory(Long id);
+
+    List<CategoryLeafResponse> getLeafCategories();
 }

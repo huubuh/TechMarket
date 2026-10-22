@@ -16,6 +16,7 @@ import java.util.UUID;
  * @param includePendingRevisions lọc trạng thái cả trên bản sửa đang chờ
  * @param includeSuspendedShops   không loại tin bị hạn chế và tin của shop bị khóa
  * @param categoryIds             danh mục kèm danh mục con; null là không lọc theo slug
+ * @param provinceCode            mã tỉnh của city; có thì tin cửa hàng lọc theo tỉnh của cửa hàng
  */
 @Builder
 public record ListingSearchCriteria(
@@ -29,6 +30,7 @@ public record ListingSearchCriteria(
         BigDecimal minPrice,
         BigDecimal maxPrice,
         String city,
+        String provinceCode,
         UUID sellerId,
         boolean includePendingRevisions,
         boolean includeSuspendedShops,

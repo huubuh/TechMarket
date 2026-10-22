@@ -32,6 +32,9 @@ import java.util.UUID;
 @Builder
 public class Listing {
 
+    /** Tin cá nhân là một món đồ; chỉ tin cửa hàng quản lý tồn kho. */
+    public static final int PERSONAL_QUANTITY_LIMIT = 1;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -63,11 +66,6 @@ public class Listing {
     private Integer quantity = 1;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "listing_type", nullable = false)
-    @Builder.Default
-    private ListingType listingType = ListingType.SELL;
-
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default
     private ListingStatus status = ListingStatus.DRAFT;
@@ -77,14 +75,10 @@ public class Listing {
     @Builder.Default
     private ListingScope listingScope = ListingScope.PERSONAL;
 
-    // Giữ nội dung đã công khai trên tin đăng trong khi bản sửa của cá nhân chờ duyệt.
+    // Bản sửa của tin đã công khai; chỉ tồn tại khi đang chờ duyệt, người xem vẫn thấy nội dung đã duyệt.
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "pending_content", columnDefinition = "jsonb")
     private ListingContent pendingContent;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "pending_status")
-    private ListingStatus pendingStatus;
 
     @Column(name = "review_id")
     private UUID reviewId;
@@ -136,23 +130,33 @@ public class Listing {
         return status == ListingStatus.ACTIVE || status == ListingStatus.SOLD || status == ListingStatus.HIDDEN;
     }
 
-    /** Còn hàng thì hiển thị bán, hết hàng thì chuyển sang đã bán. */
+    /** Còn hàng thì đang bán, không còn thì hết hàng. */
     public ListingStatus availableStatus() {
         return quantity != null && quantity > 0 ? ListingStatus.ACTIVE : ListingStatus.SOLD;
+    }
+
+    /** Hoàn hàng khi hủy đơn; tin cá nhân không vượt quá một món. */
+    public void restock(int amount) {
+        int restored = quantity + amount;
+        quantity = listingScope == ListingScope.PERSONAL ? Math.min(restored, PERSONAL_QUANTITY_LIMIT) : restored;
     }
 
     public boolean hasPendingRevision() {
         return pendingContent != null;
     }
 
-    /** Trạng thái đang chờ xử lý: của bản sửa nếu có, ngược lại là của chính tin đăng. */
-    public ListingStatus effectiveReviewStatus() {
-        return hasPendingRevision() ? pendingStatus : status;
+    /** Đang chờ duyệt: tin mới gửi duyệt, hoặc tin đã công khai có bản sửa. */
+    public boolean isAwaitingReview() {
+        return status == ListingStatus.MODERATION || hasPendingRevision();
+    }
+
+    /** Trạng thái bản sửa trả cho giao diện và lịch sử: có bản sửa nghĩa là đang chờ duyệt. */
+    public ListingStatus revisionStatus() {
+        return hasPendingRevision() ? ListingStatus.MODERATION : null;
     }
 
     public void clearRevision() {
         pendingContent = null;
-        pendingStatus = null;
         reviewId = null;
     }
 

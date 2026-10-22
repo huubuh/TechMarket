@@ -39,6 +39,7 @@ public interface ListingMapper {
     @Mapping(target = "category", ignore = true)
     @Mapping(target = "images", ignore = true)
     @Mapping(target = "listingScope", ignore = true)
+    @Mapping(target = "quantity", ignore = true)
     void patchDraft(SaveListingDraftRequest request, @MappingTarget Listing listing);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -81,6 +82,7 @@ public interface ListingMapper {
     @Mapping(target = "seller", expression = "java(toSeller(listing.getSeller(), hasShop))")
     @Mapping(target = "shop", source = "shop")
     @Mapping(target = "reviewedBy", expression = "java(reviewerId(listing))")
+    @Mapping(target = "pendingStatus", expression = "java(listing.revisionStatus())")
     ListingDetailResponse toFullDetail(Listing listing, Shop shop, boolean hasShop);
 
     default ListingDetailResponse toDetail(Listing listing, Shop shop, boolean hasShop, boolean privateView) {
@@ -107,7 +109,7 @@ public interface ListingMapper {
     @Mapping(target = "sellerName", expression = "java(sellerName(listing, shop))")
     @Mapping(target = "sellerAvatarUrl", expression = "java(sellerAvatarUrl(listing, shop))")
     @Mapping(target = "shop", source = "shop")
-    @Mapping(target = "pendingStatus", expression = "java(privateView ? listing.getPendingStatus() : null)")
+    @Mapping(target = "pendingStatus", expression = "java(privateView ? listing.revisionStatus() : null)")
     ListingResponse toSummary(Listing listing, Shop shop, boolean privateView);
 
     ListingShopLocationResponse toShopLocation(Shop shop);

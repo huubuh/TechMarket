@@ -2,6 +2,8 @@ package com.pcmarket.upload.service;
 
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
+import com.pcmarket.common.exception.AppException;
+import com.pcmarket.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,25 +21,25 @@ public class CloudinaryService {
 
     private final Cloudinary cloudinary;
 
-    public Map<String, String> uploadImage(MultipartFile file, String folder) throws IOException {
+    /** Lưu theo thư mục người dùng. */
+    public Map<String, String> uploadImage(MultipartFile file, String folder, UUID ownerId) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File tải lên không được để trống");
         }
+        if (folder == null || !folder.matches("[a-z]+")) {
+            throw new IllegalArgumentException("Thư mục không hợp lệ");
+        }
 
         try {
-            return doUploadImage(file, folder);
+            return doUploadImage(file, folder + "/" + ownerId);
         } catch (Exception ex) {
-            log.warn("Cloudinary upload failed (dummy key or network issue), providing fallback image. Error: {}", ex.getMessage());
-
-            // Resilient fallback for demo environment / unconfigured Cloudinary keys
-            Map<String, String> fallback = new HashMap<>();
-            fallback.put("url", "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=800&q=80");
-            fallback.put("publicId", "fallback_" + UUID.randomUUID().toString().substring(0, 8));
-            return fallback;
+            // Báo lỗi thật để người dùng tải lại, không thay bằng ảnh khác.
+            log.warn("Cloudinary image upload failed: {}", ex.getMessage());
+            throw new AppException(ErrorCode.IMAGE_UPLOAD_FAILED, ex);
         }
     }
 
-    /** Upload an identity image without silently replacing a failed upload with a fallback URL. */
+    /** Tải ảnh vào thư mục cố định; lỗi được ném nguyên để nơi gọi báo lỗi riêng. */
     public Map<String, String> uploadImageStrict(MultipartFile file, String folder) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File tải lên không được để trống");
@@ -60,8 +62,48 @@ public class CloudinaryService {
         return result;
     }
 
+    public Map<String, String> uploadVideo(MultipartFile file, UUID ownerId) throws IOException {
+        if (file == null || file.isEmpty() || file.getContentType() == null
+                || !file.getContentType().startsWith("video/")) {
+            throw new IllegalArgumentException("File tải lên phải là video");
+        }
+        Map<?, ?> uploadResult;
+        try {
+            uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
+                    "folder", "pcmarket/listings/videos/" + ownerId,
+                    "resource_type", "video"
+            ));
+        } catch (Exception ex) {
+            log.warn("Cloudinary video upload failed: {}", ex.getMessage());
+            throw new AppException(ErrorCode.VIDEO_UPLOAD_FAILED, ex);
+        }
+        Map<String, String> result = new HashMap<>();
+        result.put("url", (String) uploadResult.get("secure_url"));
+        result.put("publicId", (String) uploadResult.get("public_id"));
+        return result;
+    }
+
+    /** Chỉ xóa tệp của người gọi. */
+    public void deleteOwnedImage(String publicId, UUID ownerId) {
+        if (publicId == null || !publicId.matches("pcmarket/[a-z]+/" + ownerId + "/[^/]+")) {
+            throw new AppException(ErrorCode.UPLOAD_FORBIDDEN);
+        }
+        deleteImage(publicId);
+    }
+
+    public void deleteOwnedVideo(String publicId, UUID ownerId) {
+        if (publicId == null || !publicId.matches("pcmarket/listings/videos/" + ownerId + "/[^/]+")) {
+            throw new AppException(ErrorCode.UPLOAD_FORBIDDEN);
+        }
+        try {
+            cloudinary.uploader().destroy(publicId, ObjectUtils.asMap("resource_type", "video"));
+        } catch (Exception ex) {
+            log.warn("Could not destroy video on Cloudinary: {}", ex.getMessage());
+        }
+    }
+
     public void deleteImage(String publicId) {
-        if (publicId != null && !publicId.isEmpty() && !publicId.startsWith("fallback_")) {
+        if (publicId != null && !publicId.isEmpty()) {
             try {
                 cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
             } catch (Exception ex) {

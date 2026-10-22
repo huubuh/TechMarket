@@ -6,7 +6,6 @@ import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingImage;
 import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
-import com.pcmarket.listing.entity.ListingType;
 import com.pcmarket.listing.repository.ListingRepository;
 import com.pcmarket.shop.entity.Shop;
 import com.pcmarket.shop.entity.ShopStatus;
@@ -30,7 +29,6 @@ public class GeolocationService {
         List<Listing> allActiveListings = listingRepository.findAll((root, query, cb) ->
                 cb.and(
                         cb.equal(root.get("status"), ListingStatus.ACTIVE),
-                        cb.equal(root.get("listingType"), ListingType.SELL),
                         cb.isNotNull(root.get("latitude")),
                         cb.isNotNull(root.get("longitude"))
                 )

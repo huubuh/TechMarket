@@ -6,9 +6,7 @@ import com.pcmarket.common.projection.DailyCount;
 import com.pcmarket.common.exception.ResourceNotFoundException;
 import com.pcmarket.common.exception.AppException;
 import com.pcmarket.common.exception.ErrorCode;
-import com.pcmarket.listing.dto.request.HideListingRequest;
 import com.pcmarket.listing.repository.ListingRepository;
-import com.pcmarket.listing.service.ListingService;
 import com.pcmarket.order.repository.OrderRepository;
 import com.pcmarket.review.repository.ReviewRepository;
 import com.pcmarket.report.dto.ReportResponseDto;
@@ -46,7 +44,6 @@ public class AdminService {
     private final SellerRequestRepository sellerRequestRepository;
     private final ShopRepository shopRepository;
     private final ReportRepository reportRepository;
-    private final ListingService listingService;
     private final OrderRepository orderRepository;
     private final ReviewRepository reviewRepository;
 
@@ -186,11 +183,6 @@ public class AdminService {
             throw new AppException(ErrorCode.USER_HAS_HISTORY);
         }
         userRepository.deleteById(userId);
-    }
-
-    @Transactional
-    public void deleteListing(UUID listingId, UUID adminId, String reason) {
-        listingService.hideListingByAdmin(listingId, adminId, new HideListingRequest(reason));
     }
 
     // --- REPORT MODERATION WORKFLOW ---

@@ -3,7 +3,6 @@ package com.pcmarket.listing.repository;
 import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
-import com.pcmarket.listing.entity.ListingType;
 import com.pcmarket.shop.entity.Shop;
 import com.pcmarket.shop.entity.ShopStatus;
 import jakarta.persistence.criteria.Predicate;
@@ -25,16 +24,15 @@ public final class ListingSpecification {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // Loại BUY không còn hỗ trợ.
-            predicates.add(cb.equal(root.get("listingType"), ListingType.SELL));
             if (filter.excludeArchived()) {
                 predicates.add(cb.notEqual(root.get("status"), ListingStatus.ARCHIVED));
             }
 
             if (filter.status() != null) {
                 var status = cb.equal(root.get("status"), filter.status());
-                predicates.add(filter.includePendingRevisions()
-                        ? cb.or(status, cb.equal(root.get("pendingStatus"), filter.status())) : status);
+                // Bản sửa chỉ tồn tại khi chờ duyệt, nên lọc "Chờ duyệt" gồm cả tin có bản sửa.
+                boolean withRevisions = filter.includePendingRevisions() && filter.status() == ListingStatus.MODERATION;
+                predicates.add(withRevisions ? cb.or(status, cb.isNotNull(root.get("pendingContent"))) : status);
             }
 
             if (filter.listingScope() != null) {
@@ -94,7 +92,20 @@ public final class ListingSpecification {
             // city là địa chỉ đầy đủ, tỉnh/thành nằm ở cuối chuỗi.
             if (StringUtils.hasText(filter.city())) {
                 String suffix = "%" + escapeLike(filter.city().trim().toLowerCase(Locale.ROOT));
-                predicates.add(cb.like(cb.lower(root.get("city")), suffix, LIKE_ESCAPE));
+                var cityMatches = cb.like(cb.lower(root.get("city")), suffix, LIKE_ESCAPE);
+                if (StringUtils.hasText(filter.provinceCode())) {
+                    // Tin cửa hàng nằm ở địa chỉ hiện tại của cửa hàng, không theo khu vực chép lúc đăng.
+                    Subquery<UUID> shopsInProvince = query.subquery(UUID.class);
+                    var shop = shopsInProvince.from(Shop.class);
+                    shopsInProvince.select(shop.get("id"))
+                            .where(cb.equal(shop.get("provinceCode"), filter.provinceCode().trim()));
+                    predicates.add(cb.or(
+                            cb.and(cb.equal(root.get("listingScope"), ListingScope.PERSONAL), cityMatches),
+                            cb.and(cb.equal(root.get("listingScope"), ListingScope.SHOP),
+                                    root.get("seller").get("id").in(shopsInProvince))));
+                } else {
+                    predicates.add(cityMatches);
+                }
             }
 
             if (filter.sellerId() != null) {

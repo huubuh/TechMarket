@@ -6,7 +6,6 @@ import com.pcmarket.common.exception.ResourceNotFoundException;
 import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
-import com.pcmarket.listing.entity.ListingType;
 import com.pcmarket.listing.repository.ListingRepository;
 import com.pcmarket.order.dto.CreateOrderRequest;
 import com.pcmarket.order.dto.OrderFilterRequest;
@@ -64,9 +63,6 @@ public class OrderServiceImpl implements OrderService {
 
         if (listing.getSeller().getId().equals(buyerId)) {
             throw new IllegalArgumentException("Bạn không thể đặt mua sản phẩm của chính mình");
-        }
-        if (listing.getListingType() != ListingType.SELL) {
-            throw new IllegalArgumentException("Tin đăng này không phải tin bán hàng");
         }
         if (listing.getStatus() != ListingStatus.ACTIVE || listing.isAdminRestricted()) {
             throw new AppException(ErrorCode.LISTING_NOT_AVAILABLE);
@@ -218,7 +214,7 @@ public class OrderServiceImpl implements OrderService {
                 : listingRepository.findByIdForUpdate(order.getListing().getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Bài đăng không tồn tại"));
         if (listing.getQuantity() == null) return;
-        listing.setQuantity(listing.getQuantity() + order.getQuantity());
+        listing.restock(order.getQuantity());
         if (listing.getStatus() == ListingStatus.SOLD) listing.setStatus(ListingStatus.ACTIVE);
         listingRepository.save(listing);
     }

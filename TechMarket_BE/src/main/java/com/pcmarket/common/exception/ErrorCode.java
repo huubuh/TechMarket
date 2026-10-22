@@ -26,6 +26,12 @@ public enum ErrorCode {
     LISTING_STOCK_CHANGED(HttpStatus.CONFLICT, "Tồn kho đã thay đổi. Hãy tải lại dữ liệu trước khi lưu."),
     LISTING_NOT_AVAILABLE(HttpStatus.CONFLICT, "Tin đăng hiện không đủ điều kiện mua"),
     LISTING_ARCHIVED(HttpStatus.CONFLICT, "Tin đã được ẩn và không thể chỉnh sửa."),
+    LISTING_CITY_REQUIRED(HttpStatus.BAD_REQUEST,
+            "Tin cá nhân cần có khu vực (tỉnh/thành). Hãy chọn địa chỉ trước khi gửi duyệt."),
+    LISTING_CATEGORY_LOCKED(HttpStatus.CONFLICT,
+            "Không thể đổi danh mục của tin đã đăng. Hãy đăng tin mới cho sản phẩm khác."),
+    LISTING_PERSONAL_LIMIT_REACHED(HttpStatus.CONFLICT,
+            "Tài khoản cá nhân chỉ được có tối đa 10 tin chờ duyệt hoặc đang bán. Hãy ẩn, xóa bớt tin hoặc mở cửa hàng."),
 
     // ===== SHOP =====
     SHOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy cửa hàng"),
@@ -76,9 +82,25 @@ public enum ErrorCode {
     CHAT_ATTACHMENT_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "Token tệp đính kèm không hợp lệ"),
     CHAT_ATTACHMENT_NOT_FOUND(HttpStatus.BAD_REQUEST, "Tệp đính kèm đã hết hạn hoặc không tồn tại"),
     CHAT_ATTACHMENT_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền sử dụng tệp đính kèm này"),
+    UPLOAD_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền xóa tệp này"),
+    IMAGE_UPLOAD_FAILED(HttpStatus.BAD_GATEWAY, "Không thể tải ảnh lên. Vui lòng thử lại."),
+    VIDEO_UPLOAD_FAILED(HttpStatus.BAD_GATEWAY, "Không thể tải video lên. Vui lòng thử lại."),
     CHAT_ATTACHMENT_DATA_INVALID(HttpStatus.BAD_REQUEST, "Thông tin tệp đính kèm không hợp lệ"),
     CHAT_ATTACHMENT_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể tải tệp đính kèm"),
     CHAT_ATTACHMENT_STORAGE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể lưu thông tin tệp đính kèm"),
+
+    // ===== LISTING AI =====
+    AI_IMAGES_INVALID(HttpStatus.BAD_REQUEST, "Cần 1–6 ảnh hợp lệ, không trùng, đã tải lên từ form đăng tin."),
+    AI_QUOTA_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "Đã hết lượt AI hôm nay hoặc đang có quá nhiều yêu cầu xử lý."),
+    AI_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "AI hỗ trợ đăng tin chưa được cấu hình. Bạn vẫn có thể nhập tay."),
+    AI_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "AI đang bận. Vui lòng thử lại sau."),
+    AI_ANALYSIS_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy lượt phân tích."),
+    AI_IMAGE_FETCH_FAILED(HttpStatus.BAD_GATEWAY, "Không đọc được ảnh sản phẩm. Vui lòng kiểm tra hoặc tải lại ảnh."),
+    AI_PROVIDER_ERROR(HttpStatus.BAD_GATEWAY, "Dịch vụ AI chưa thể phân tích ảnh. Vui lòng thử lại sau."),
+    AI_OUTPUT_INVALID(HttpStatus.BAD_GATEWAY, "AI chưa trả được kết quả hợp lệ. Bạn có thể thử lại hoặc nhập tay."),
+    AI_MULTIPLE_PRODUCTS(HttpStatus.BAD_REQUEST, "Ảnh có nhiều sản phẩm. Hãy chỉ giữ ảnh của sản phẩm muốn bán rồi phân tích lại."),
+    AI_CATEGORY_UNAVAILABLE(HttpStatus.BAD_REQUEST, "Chưa có danh mục khả dụng để phân tích. Bạn vẫn có thể nhập tay."),
+    AI_INTERRUPTED(HttpStatus.SERVICE_UNAVAILABLE, "Lượt phân tích đã bị gián đoạn hoặc hết thời gian xử lý."),
 
     // ===== CATEGORY =====
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy danh mục"),
