@@ -7,8 +7,7 @@ import type { FavoriteListing, FavoriteListingStatus } from '@/features/favorite
 import ListingCard from '@/features/listing/components/ListingCard';
 
 const UNAVAILABLE_LABELS: Partial<Record<FavoriteListingStatus, string>> = {
-  SOLD: 'Đã bán',
-  EXPIRED: 'Đã hết hạn',
+  SOLD: 'Hết hàng',
   HIDDEN: 'Người bán đã ẩn',
   ADMIN_HIDDEN: 'Tin đã bị gỡ',
 };

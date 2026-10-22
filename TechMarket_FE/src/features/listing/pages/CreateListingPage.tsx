@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -10,11 +10,10 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import SearchableSelect from "@/components/ui/SearchableSelect";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ListingEditorForm from "@/features/listing/components/ListingEditorForm";
+import { retainCompatibleSpecifications } from "@/features/listing/utils/listingAiUtils";
 import { listingApi } from "@/features/listing/services/listingApi";
-import { uploadApi } from "@/features/upload/services/uploadApi";
 import { useActiveIdentity } from "@/features/identity/useActiveIdentity";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
@@ -30,9 +29,10 @@ import {
   getProvinceName,
   useAddressProvinces,
 } from "@/features/address";
+import AddressPickerField from "@/features/address/components/AddressPickerField";
 import {
   CONDITIONS,
-  type PdfDocument,
+  NO_WARRANTY,
   type SpecRow,
   type UploadedImage,
 } from "@/features/listing/config/listingFormConfig";
@@ -51,7 +51,6 @@ export default function CreateListingPage() {
   const {
     provinceOptions,
     isLoading: provinceOptionsLoading,
-    isError: provinceOptionsError,
   } = useAddressProvinces();
   const categoriesQuery = useQuery({
     queryKey: listingQueryKeys.categories,
@@ -64,7 +63,8 @@ export default function CreateListingPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [itemCondition, setItemCondition] = useState("GOOD");
   const listingScope = scope;
-  const [provinceCode, setProvinceCode] = useState("");
+  const [address, setAddress] = useState("");
+  const addressPrefilled = useRef(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
@@ -81,14 +81,9 @@ export default function CreateListingPage() {
   const [contactPhone, setContactPhone] = useState(user?.phone || "");
   const [distributor, setDistributor] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
-
-  // Multiple PDF documents state
-  const [pdfFiles, setPdfFiles] = useState<PdfDocument[]>([]);
-  const [manualPdfUrl, setManualPdfUrl] = useState("");
-  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
 
   const [allowInPersonTest, setAllowInPersonTest] = useState(true);
-  const [allowCodShipping, setAllowCodShipping] = useState(true);
   const [specifications, setSpecifications] = useState<ListingSpecifications>({});
   const [specRows, setSpecRows] = useState<SpecRow[]>([]);
   const [images, setImages] = useState<UploadedImage[]>([]);
@@ -123,12 +118,13 @@ export default function CreateListingPage() {
     else if (user?.phone) setContactPhone(user.phone);
   }, [identity.shop?.contactPhone, listingScope, user?.phone]);
 
+  // Gợi ý khu vực từ hồ sơ; người bán sửa được. Không lấy số nhà vì khu vực tin hiển thị công khai.
   useEffect(() => {
-    if (listingScope !== 'PERSONAL') return;
-    if (!provinceCode && user?.city) {
-      setProvinceCode(getProvinceCodeFromLocation(user.city, provinceOptions) ?? "");
-    }
-  }, [listingScope, provinceCode, user?.city, provinceOptions]);
+    if (listingScope !== 'PERSONAL' || addressPrefilled.current || !user || provinceOptionsLoading) return;
+    addressPrefilled.current = true;
+    const province = getProvinceName(getProvinceCodeFromLocation(user.city, provinceOptions) ?? "", provinceOptions) || user.city;
+    setAddress([user.ward, province].filter((part) => Boolean(part?.trim())).join(", "));
+  }, [listingScope, user, provinceOptions, provinceOptionsLoading]);
 
   const loadingShopAddress = listingScope === "SHOP" && identity.shopQuery.isPending;
   const shopCity = getProvinceName(identity.shop?.provinceCode, provinceOptions) ?? "";
@@ -148,9 +144,9 @@ export default function CreateListingPage() {
   };
 
   const handleCategoryChange = (categoryId: string) => {
+    const nextFields = availableCategories.find(category => String(category.id) === categoryId)?.specTemplate?.fields ?? [];
+    setSpecifications(current => retainCompatibleSpecifications(current, specFields, nextFields));
     setSelectedCategoryId(categoryId);
-    setSpecifications({});
-    setSpecRows([]);
   };
 
   const updateSpecRow = (
@@ -168,53 +164,22 @@ export default function CreateListingPage() {
   const addSpecRow = () =>
     setSpecRows((current) => [...current, { key: "", value: "" }]);
 
+  // Gộp thông số bổ sung từ AI: trùng tên thì ghi đè, bỏ dòng trống.
+  const mergeSpecRows = (values: Record<string, string>) =>
+    setSpecRows((current) => {
+      const rows = current.filter((row) => row.key.trim() || row.value.trim());
+      for (const [key, value] of Object.entries(values)) {
+        const index = rows.findIndex((row) => row.key.trim().toLowerCase() === key.toLowerCase());
+        if (index >= 0) rows[index] = { key: rows[index].key, value };
+        else rows.push({ key, value });
+      }
+      return rows;
+    });
+
   const removeSpecRow = (index: number) =>
     setSpecRows((current) =>
       current.filter((_, rowIndex) => rowIndex !== index),
     );
-
-  const handlePdfFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = Array.from(event.target.files || []);
-    if (selectedFiles.length === 0) return;
-
-    setUploadingPdf(true);
-    setError(null);
-    try {
-      const newDocs: PdfDocument[] = [];
-      for (const file of selectedFiles) {
-        const response = await uploadApi.uploadFile(file);
-        const uploadedUrl = response.data?.secure_url || response.data?.url || "";
-        if (uploadedUrl) {
-          newDocs.push({
-            name: file.name,
-            url: uploadedUrl,
-          });
-        }
-      }
-      setPdfFiles((current) => [...current, ...newDocs]);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Tải file PDF thất bại. Vui lòng thử lại.",
-      );
-    } finally {
-      setUploadingPdf(false);
-      event.target.value = "";
-    }
-  };
-
-  const addManualPdfUrl = () => {
-    const url = manualPdfUrl.trim();
-    if (!url) return;
-    const fileName = url.split("/").pop() || "Tài liệu PDF";
-    setPdfFiles((current) => [...current, { name: fileName, url }]);
-    setManualPdfUrl("");
-  };
-
-  const removePdfFile = (index: number) => {
-    setPdfFiles((current) => current.filter((_, idx) => idx !== index));
-  };
 
   const effectiveWarrantyText = useMemo(() => {
     if (warrantyOption === "OTHER") {
@@ -230,49 +195,6 @@ export default function CreateListingPage() {
     return testPolicyOption;
   }, [testPolicyOption, customTestDaysText]);
 
-  const generateMagicTitle = () => {
-    if (!selectedCategory) {
-      setError("Vui lòng chọn danh mục sản phẩm trước khi tạo tiêu đề.");
-      return;
-    }
-
-    const conditionText: Record<string, string> = {
-      NEW: "Mới 100% Fullbox",
-      LIKE_NEW: "Like New 99%",
-      GOOD: "Tốt 90-95%",
-      FAIR: "Đã qua sử dụng",
-    };
-    const brand = String(specifications.brand ?? "").trim();
-    const warranty = effectiveWarrantyText ? ` (${effectiveWarrantyText})` : "";
-    setTitle(
-      `${selectedCategory.name}${brand ? ` ${brand}` : ""} - ${conditionText[itemCondition] ?? itemCondition}${warranty}`,
-    );
-    setError(null);
-  };
-
-  const generateDescriptionTemplate = () => {
-    const conditionText: Record<string, string> = {
-      NEW: "Mới 100% nguyên seal/fullbox",
-      LIKE_NEW: "Như mới 99%, ngoại hình đẹp",
-      GOOD: "Hoạt động tốt và ổn định",
-      FAIR: "Đã qua sử dụng, hoạt động bình thường",
-    };
-
-    setDescription(`📌 TÌNH TRẠNG SẢN PHẨM:
-- Tình trạng: ${conditionText[itemCondition] ?? itemCondition}.
-- Sản phẩm hoạt động ổn định, giữ gìn kỹ lưỡng.
-
-🛡️ CHÍNH SÁCH BẢO HÀNH & BAO TEST:
-- Bảo hành: ${effectiveWarrantyText || "Thỏa thuận"}${distributor.trim() ? ` (Hàng ${distributor.trim()})` : ""}.
-- Bao test đổi trả: ${effectiveTestDaysText || "Thỏa thuận khi giao dịch"}.
-
-🚚 GIAO DỊCH & VẬN CHUYỂN:
-- ${allowInPersonTest ? "Hỗ trợ xem hàng và cắm test trực tiếp theo thỏa thuận với người bán." : "Giao dịch nhanh chóng."}
-- ${allowCodShipping ? "Hỗ trợ giao hàng COD và kiểm tra hàng." : "Chỉ giao dịch nhận trực tiếp."}
-- Liên hệ / Zalo: ${contactPhone.trim() || (listingScope === 'PERSONAL' ? user?.phone : '') || "Xem hồ sơ người đăng"}`);
-    setError(null);
-  };
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const draft = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'draft';
@@ -282,6 +204,11 @@ export default function CreateListingPage() {
     }
     if (!draft && !selectedCategoryId) {
       setError("Vui lòng chọn danh mục.");
+      return;
+    }
+    // Khu vực phải kết thúc bằng tỉnh/thành để lọc tin theo tỉnh/thành hoạt động đúng.
+    if (!draft && listingScope === 'PERSONAL' && !getProvinceCodeFromLocation(address, provinceOptions)) {
+      setError("Vui lòng chọn tỉnh/thành cho địa chỉ.");
       return;
     }
 
@@ -301,14 +228,9 @@ export default function CreateListingPage() {
       finalSpecifications.testDaysText = effectiveTestDaysText;
     if (contactPhone.trim())
       finalSpecifications.contactPhone = contactPhone.trim();
-    if (distributor.trim())
+    if (warrantyOption !== NO_WARRANTY && distributor.trim())
       finalSpecifications.distributor = distributor.trim();
-    if (videoUrl.trim()) finalSpecifications.videoUrl = videoUrl.trim();
-
-    if (pdfFiles.length > 0) {
-      finalSpecifications.pdfFiles = pdfFiles;
-      finalSpecifications.pdfUrl = pdfFiles[0].url;
-    }
+    if (videoUrl) finalSpecifications.videoUrl = videoUrl;
 
     const customSpecs = specRows.reduce<Record<string, string>>(
       (result, row) => {
@@ -321,13 +243,6 @@ export default function CreateListingPage() {
     );
     finalSpecifications.customSpecs = customSpecs;
     finalSpecifications.allowInPersonTest = allowInPersonTest;
-    finalSpecifications.allowCodShipping = allowCodShipping;
-
-    // Tự động gán địa chỉ chi tiết từ hồ sơ tài khoản.
-    const provinceName = getProvinceName(provinceCode, provinceOptions);
-    const personalListingCity = [user?.address, user?.ward, user?.district, provinceName]
-      .filter((s) => Boolean(s && s.trim()))
-      .join(", ") || "Chưa cập nhật khu vực";
 
     try {
       const response = await createListingMutation.mutateAsync({
@@ -338,10 +253,11 @@ export default function CreateListingPage() {
           title: draft ? title.trim() || undefined : title.trim(),
           description: draft ? description.trim() || undefined : description.trim(),
           price: price === '' ? undefined : Number(price),
-          quantity: quantity === '' ? undefined : Number(quantity),
+          // Chỉ tin cửa hàng nhập tồn kho; tin cá nhân luôn là một món do hệ thống quản lý.
+          quantity: listingScope === 'SHOP' && quantity !== '' ? Number(quantity) : undefined,
           itemCondition,
           listingScope,
-          city: listingScope === "SHOP" ? shopCity || "Chưa cập nhật khu vực" : personalListingCity,
+          city: (listingScope === "SHOP" ? shopCity : address.trim()) || undefined,
           latitude: listingScope === "PERSONAL" ? user?.latitude : undefined,
           longitude: listingScope === "PERSONAL" ? user?.longitude : undefined,
           specifications: finalSpecifications,
@@ -385,118 +301,66 @@ export default function CreateListingPage() {
         </div>
       )}
 
-      <p className="mt-4 rounded-xl bg-slate-100 p-3 text-sm text-slate-600">
-        {listingScope === 'SHOP' ? 'Tin cửa hàng đang hoạt động được đăng ngay, không cần duyệt.' : 'Tin cá nhân sẽ được admin duyệt trước khi hiển thị.'} Bạn có thể lưu nháp để hoàn thiện sau.
-      </p>
-      <form onSubmit={handleSubmit} className="mt-3 space-y-5 pb-24">
-        {/* Thông tin cơ bản */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-slate-900">
-            Thông tin sản phẩm
-          </h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div className={labelClass}>
-              Nơi quản lý tin
-              <p className="mt-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 font-normal text-slate-700">
-                {listingScope === "SHOP" ? "Cửa hàng" : "Tài khoản cá nhân"}
-              </p>
-            </div>
+      <form onSubmit={handleSubmit} className="mt-4 space-y-5 pb-24">
+        <ListingEditorForm
+          details={<>
             <Label className={labelClass}>
               Danh mục linh kiện <span className="text-status-danger">*</span>
               {fetchingCategories ? (
                 <span className="mt-1.5 flex h-11 items-center gap-2 text-sm text-slate-500">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Đang tải danh
-                  mục...
+                  <Loader2 className="h-4 w-4 animate-spin" /> Đang tải danh mục...
                 </span>
               ) : (
-                <Select
-                  required
-                  value={selectedCategoryId}
-                  onValueChange={handleCategoryChange}
-                >
+                <Select required value={selectedCategoryId} onValueChange={handleCategoryChange}>
                   <SelectTrigger aria-label="Danh mục linh kiện"><SelectValue placeholder="Chọn danh mục sản phẩm" /></SelectTrigger>
                   <SelectContent>
-                  {availableCategories.map((category) => (
-                    <SelectItem key={category.id} value={String(category.id)}>
-                      {category.name}
-                    </SelectItem>
-                  ))}
+                    {availableCategories.map((category) => (
+                      <SelectItem key={category.id} value={String(category.id)}>{category.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               )}
             </Label>
             <Label className={labelClass}>
               Tình trạng <span className="text-status-danger">*</span>
-              <Select
-                required
-                value={itemCondition}
-                onValueChange={setItemCondition}
-              >
+              <Select required value={itemCondition} onValueChange={setItemCondition}>
                 <SelectTrigger aria-label="Tình trạng"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                {CONDITIONS.map((condition) => (
-                  <SelectItem key={condition.value} value={condition.value}>
-                    {condition.label}
-                  </SelectItem>
-                ))}
+                  {CONDITIONS.map((condition) => (
+                    <SelectItem key={condition.value} value={condition.value}>{condition.label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </Label>
-            {listingScope === "PERSONAL" ? (
+          </>}
+          pricing={<>
+            <Label className={labelClass}>
+              Giá bán (VNĐ) <span className="text-status-danger">*</span>
+              <Input required type="number" min="0" value={price} onChange={(event) => setPrice(event.target.value)}
+                placeholder="Ví dụ: 3500000" className={inputClass} />
+            </Label>
+            {listingScope === "SHOP" && (
               <Label className={labelClass}>
-                Tỉnh/thành phố <span className="text-status-danger">*</span>
-                <SearchableSelect
-                  required
-                  disabled={provinceOptionsLoading || provinceOptionsError}
-                  value={provinceCode}
-                  onChange={setProvinceCode}
-                  placeholder="Chọn tỉnh/thành phố"
-                  searchPlaceholder="Nhập tên tỉnh/thành phố..."
-                  options={provinceOptions.map((province) => ({ value: province.code, label: province.name }))}
-                  inputClassName={inputClass}
-                />
-                {provinceOptionsError && (
-                  <span className="mt-1 block text-xs text-status-danger">Không tải được danh sách tỉnh/thành. Hãy tải lại trang.</span>
-                )}
+                Số lượng tồn kho
+                <Input required type="number" min="1" value={quantity} onChange={(event) => setQuantity(event.target.value)}
+                  placeholder="1" className={inputClass} />
               </Label>
-            ) : (
-              <div className={labelClass}>
-                Địa chỉ hiển thị
+            )}
+            <Label className={`${labelClass} sm:col-span-2`}>
+              Địa chỉ <span className="text-status-danger">*</span>
+              {listingScope === "PERSONAL" ? (
+                <AddressPickerField value={address} onChange={setAddress} disabled={loading} />
+              ) : (
                 <p className="mt-1.5 flex min-h-11 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-normal text-slate-600">
                   {loadingShopAddress || (identity.shop?.provinceCode && provinceOptionsLoading)
                     ? "Đang tải địa chỉ cửa hàng..."
-                    : shopCity || "Chưa có tỉnh/thành phố cửa hàng"}
+                    : shopCity || "Chưa có địa chỉ cửa hàng"}
                 </p>
-              </div>
-            )}
-            <Label className={labelClass}>
-              Giá bán (VNĐ) <span className="text-status-danger">*</span>
-              <Input
-                required
-                type="number"
-                min="0"
-                value={price}
-                onChange={(event) => setPrice(event.target.value)}
-                placeholder="Ví dụ: 3500000"
-                className={inputClass}
-              />
+              )}
             </Label>
-            <Label className={labelClass}>
-              Số lượng sẵn có
-              <Input
-                required
-                type="number"
-                min="1"
-                value={quantity}
-                onChange={(event) => setQuantity(event.target.value)}
-                placeholder="1"
-                className={inputClass}
-              />
-            </Label>
-          </div>
-        </section>
-
-        <ListingEditorForm
+          </>}
+          ai={{ categoryId: selectedCategoryId, categories: availableCategories, onCategoryChange: handleCategoryChange,
+            disabled: loading || fetchingCategories }}
           variant="create"
           inputClass={inputClass}
           content={{
@@ -504,8 +368,6 @@ export default function CreateListingPage() {
             description,
             onTitleChange: setTitle,
             onDescriptionChange: setDescription,
-            onGenerateTitle: generateMagicTitle,
-            onGenerateDescription: generateDescriptionTemplate,
           }}
           specification={{
             categoryName: selectedCategory?.name,
@@ -516,6 +378,7 @@ export default function CreateListingPage() {
             onRowChange: updateSpecRow,
             onAddRow: addSpecRow,
             onRemoveRow: removeSpecRow,
+            onMergeRows: mergeSpecRows,
           }}
           trade={{
             warrantyOption,
@@ -532,33 +395,25 @@ export default function CreateListingPage() {
             onContactPhoneChange: setContactPhone,
             allowInPersonTest,
             onAllowInPersonTestChange: setAllowInPersonTest,
-            allowCodShipping,
-            onAllowCodShippingChange: setAllowCodShipping,
           }}
           media={{
             images,
             onImagesChange: setImages,
             videoUrl,
             onVideoUrlChange: setVideoUrl,
-            pdfFiles,
-            uploadingPdf,
-            onPdfFileUpload: handlePdfFileUpload,
-            manualPdfUrl,
-            onManualPdfUrlChange: setManualPdfUrl,
-            onAddManualPdfUrl: addManualPdfUrl,
-            onRemovePdfFile: removePdfFile,
+            onUploadingChange: setUploadingMedia,
           }}
         />
 
         {/* Nút đăng tin */}
         <div className="fixed bottom-5 left-1/2 z-40 flex max-w-[calc(100%-2rem)] -translate-x-1/2 gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-md">
-          <Button type="submit" name="intent" value="draft" formNoValidate variant="outline" size="lg" disabled={loading || uploadingPdf || (listingScope === 'SHOP' && identity.shop?.status !== 'ACTIVE')}>
+          <Button type="submit" name="intent" value="draft" formNoValidate variant="outline" size="lg" disabled={loading || uploadingMedia || (listingScope === 'SHOP' && identity.shop?.status !== 'ACTIVE')}>
             Lưu nháp
           </Button>
           <Button
             type="submit"
             name="intent" value="publish"
-            disabled={loading || uploadingPdf || fetchingCategories || (listingScope === 'SHOP' && identity.shop?.status !== 'ACTIVE')}
+            disabled={loading || uploadingMedia || fetchingCategories || (listingScope === 'SHOP' && identity.shop?.status !== 'ACTIVE')}
             size="lg"
             className="rounded-xl"
           >
@@ -568,7 +423,7 @@ export default function CreateListingPage() {
               </>
             ) : (
               <>
-                <CheckCircle2 className="h-4 w-4" /> {listingScope === 'SHOP' ? 'Đăng tin' : 'Gửi duyệt'}
+                <CheckCircle2 className="h-4 w-4" /> Gửi duyệt
               </>
             )}
           </Button>

@@ -67,7 +67,7 @@ export default function AdminListingReviewDrawer({ listingId, onClose }: { listi
       {action === 'approve' ? <p>Nội dung vừa xem sẽ được duyệt. Giá và tồn kho hiện tại được giữ nguyên.</p> : <div className="space-y-2">
         <label htmlFor="listing-review-reason" className="text-sm font-medium">Lý do {action === 'reject' ? 'từ chối' : 'ẩn tin'} *</label>
         <Input.TextArea id="listing-review-reason" value={reason} onChange={(event) => { setReason(event.target.value); setValidationError(''); }} maxLength={500} showCount rows={4} />
-        {action === 'hide' && <p className="text-sm text-slate-500">Người đăng phải gửi duyệt lại, kể cả tin cửa hàng.</p>}
+        {action === 'hide' && <p className="text-sm text-slate-500">Người đăng phải gửi duyệt lại.</p>}
       </div>}
       {validationError && <p role="alert" className="mt-3 text-status-danger-strong">{validationError}</p>}
       {mutation.isError && <p role="alert" className="mt-3 text-status-danger-strong">{staleReview ? 'Yêu cầu duyệt đã thay đổi. Đóng hộp thoại và xem lại nội dung mới.' : mutation.error.message}</p>}

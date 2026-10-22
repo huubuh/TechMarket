@@ -195,7 +195,7 @@ export function IdentityPublicListingGrid({
               )}
               {listing.status === 'SOLD' && (
                 <span className="absolute right-3 top-3 rounded-full bg-slate-900/90 px-2.5 py-1 text-xs font-semibold text-white">
-                  Đã bán
+                  Hết hàng
                 </span>
               )}
             </div>

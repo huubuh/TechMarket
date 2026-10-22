@@ -4,10 +4,6 @@ export interface UploadedImage {
   isPrimary?: boolean;
 }
 
-export interface PdfDocument {
-  name: string;
-  url: string;
-}
 export const CONDITIONS = [
   { value: "NEW", label: "Mới" },
   { value: "LIKE_NEW", label: "Như mới" },
@@ -15,8 +11,10 @@ export const CONDITIONS = [
   { value: "FAIR", label: "Khá" },
 ];
 
+export const NO_WARRANTY = "Hết bảo hành";
+
 export const WARRANTY_OPTIONS = [
-  "Hết bảo hành",
+  NO_WARRANTY,
   "Còn BH 3 tháng",
   "Còn BH 6 tháng",
   "Còn BH 12 tháng (1 năm)",

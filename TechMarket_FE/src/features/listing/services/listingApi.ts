@@ -26,8 +26,6 @@ export const listingApi = {
     apiRequest<T>({ url: `/listings/${listingId}/submit`, method: 'POST', actorScope }),
   withdrawListing: <T>(listingId: string, actorScope?: ActorScope) =>
     apiRequest<T>({ url: `/listings/${listingId}/withdraw`, method: 'POST', actorScope }),
-  discardRevision: <T>(listingId: string, actorScope?: ActorScope) =>
-    apiRequest<T>({ url: `/listings/${listingId}/revision`, method: 'DELETE', actorScope }),
   hideListing: <T>(listingId: string, actorScope?: ActorScope) =>
     apiRequest<T>({ url: `/listings/${listingId}/hide`, method: 'POST', actorScope }),
   restoreListing: <T>(listingId: string, actorScope?: ActorScope) =>

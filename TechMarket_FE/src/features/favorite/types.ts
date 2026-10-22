@@ -1,7 +1,7 @@
 import type { ListingCardItem } from '@/features/listing/components/ListingCard';
 
 export type FavoriteListingStatus =
-  | 'DRAFT' | 'ACTIVE' | 'SOLD' | 'EXPIRED' | 'MODERATION'
+  | 'DRAFT' | 'ACTIVE' | 'SOLD' | 'MODERATION'
   | 'REJECTED' | 'HIDDEN' | 'ADMIN_HIDDEN' | 'ARCHIVED';
 
 export interface FavoriteListing {
