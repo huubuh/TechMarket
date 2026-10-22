@@ -26,6 +26,12 @@ public enum ErrorCode {
     LISTING_STOCK_CHANGED(HttpStatus.CONFLICT, "Tồn kho đã thay đổi. Hãy tải lại dữ liệu trước khi lưu."),
     LISTING_NOT_AVAILABLE(HttpStatus.CONFLICT, "Tin đăng hiện không đủ điều kiện mua"),
     LISTING_ARCHIVED(HttpStatus.CONFLICT, "Tin đã được ẩn và không thể chỉnh sửa."),
+    LISTING_CITY_REQUIRED(HttpStatus.BAD_REQUEST,
+            "Tin cá nhân cần có khu vực (tỉnh/thành). Hãy chọn địa chỉ trước khi gửi duyệt."),
+    LISTING_CATEGORY_LOCKED(HttpStatus.CONFLICT,
+            "Không thể đổi danh mục của tin đã đăng. Hãy đăng tin mới cho sản phẩm khác."),
+    LISTING_PERSONAL_LIMIT_REACHED(HttpStatus.CONFLICT,
+            "Tài khoản cá nhân chỉ được có tối đa 10 tin chờ duyệt hoặc đang bán. Hãy ẩn, xóa bớt tin hoặc mở cửa hàng."),
 
     // ===== SHOP =====
     SHOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy cửa hàng"),

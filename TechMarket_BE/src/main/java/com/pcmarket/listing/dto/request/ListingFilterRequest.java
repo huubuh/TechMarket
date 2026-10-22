@@ -22,6 +22,8 @@ public class ListingFilterRequest {
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
     private String city;
+    // Mã tỉnh đi kèm city: tin cửa hàng lọc theo tỉnh hiện tại của cửa hàng.
+    private String provinceCode;
     private UUID sellerId;
 
     private Integer page = 0;

@@ -16,14 +16,16 @@ import com.pcmarket.listing.dto.request.UpdateListingRequest;
 import com.pcmarket.listing.dto.response.ListingDetailResponse;
 import com.pcmarket.listing.dto.response.ListingResponse;
 import com.pcmarket.listing.dto.response.ListingHistoryResponse;
+import com.pcmarket.listing.dto.response.ListingModerationInput;
 import com.pcmarket.listing.entity.ItemCondition;
 import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingAction;
 import com.pcmarket.listing.entity.ListingContent;
 import com.pcmarket.listing.entity.ListingHistory;
+import com.pcmarket.listing.entity.ListingImage;
 import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
-import com.pcmarket.listing.entity.ListingType;
+import com.pcmarket.listing.event.ListingReviewRequestedEvent;
 import com.pcmarket.listing.mapper.ListingMapper;
 import com.pcmarket.listing.repository.ListingHistoryRepository;
 import com.pcmarket.listing.repository.ListingRepository;
@@ -39,6 +41,7 @@ import com.pcmarket.user.repository.UserRepository;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -46,6 +49,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -62,8 +67,6 @@ public class ListingServiceImpl implements ListingService {
 
     private static final ListingStatus[] SUBMITTABLE_STATES =
             {ListingStatus.DRAFT, ListingStatus.REJECTED, ListingStatus.ADMIN_HIDDEN};
-    private static final ListingStatus[] RESUBMITTABLE_REVISION_STATES =
-            {ListingStatus.DRAFT, ListingStatus.REJECTED};
     private static final ListingStatus[] EDITABLE_STATES = {
             ListingStatus.DRAFT, ListingStatus.REJECTED, ListingStatus.ADMIN_HIDDEN,
             ListingStatus.ACTIVE, ListingStatus.SOLD, ListingStatus.HIDDEN};
@@ -71,6 +74,12 @@ public class ListingServiceImpl implements ListingService {
     private static final Set<String> SORTABLE_FIELDS =
             Set.of("createdAt", "updatedAt", "price", "title", "viewCount", "quantity");
     private static final int MAX_PAGE_SIZE = 100;
+
+    // Tài khoản cá nhân: tối đa 10 tin, mỗi tin 1 món (Listing.PERSONAL_QUANTITY_LIMIT). Cửa hàng không giới hạn số tin.
+    private static final int PERSONAL_LISTING_LIMIT = 10;
+    // Chỉ tin chờ duyệt và đang bán chiếm chỗ; tin đã bán, tự ẩn, nháp, bị từ chối... không tính.
+    private static final List<ListingStatus> PERSONAL_SLOT_STATES = List.of(
+            ListingStatus.MODERATION, ListingStatus.ACTIVE);
 
     private final ListingRepository listingRepository;
     private final ListingHistoryRepository historyRepository;
@@ -80,6 +89,7 @@ public class ListingServiceImpl implements ListingService {
     private final NotificationService notificationService;
     private final ListingMapper listingMapper;
     private final Validator validator;
+    private final ApplicationEventPublisher events;
 
     // ===== Người bán =====
 
@@ -89,14 +99,17 @@ public class ListingServiceImpl implements ListingService {
         validate(request);
         User seller = findUser(sellerId);
         validateScope(seller, request.listingScope());
+        requirePersonalCity(request.listingScope(), request.city());
+        requirePersonalSlot(seller, request.listingScope());
         Listing listing = listingMapper.toEntity(request);
+        if (request.listingScope() == ListingScope.PERSONAL) listing.setQuantity(Listing.PERSONAL_QUANTITY_LIMIT);
         listing.setSeller(seller);
         listing.setCategory(categoryService.getLeafCategory(request.categoryId()));
         replaceImages(listing, request.images());
-        boolean publishNow = request.listingScope() == ListingScope.SHOP;
-        listing.setStatus(publishNow ? ListingStatus.ACTIVE : ListingStatus.MODERATION);
-        if (!publishNow) listing.setReviewId(UUID.randomUUID());
-        return saveAndRecord(listing, publishNow ? ListingAction.PUBLISHED : ListingAction.SUBMITTED);
+        // Tin cá nhân và tin cửa hàng đều phải qua kiểm duyệt.
+        listing.setStatus(ListingStatus.MODERATION);
+        listing.setReviewId(UUID.randomUUID());
+        return saveAndRecord(listing, ListingAction.SUBMITTED);
     }
 
     @Override
@@ -110,7 +123,8 @@ public class ListingServiceImpl implements ListingService {
         listing.setSeller(seller);
         listing.setListingScope(scope);
         listing.setStatus(ListingStatus.DRAFT);
-        if (listing.getQuantity() == null) listing.setQuantity(1);
+        if (scope == ListingScope.PERSONAL) listing.setQuantity(Listing.PERSONAL_QUANTITY_LIMIT);
+        else if (listing.getQuantity() == null) listing.setQuantity(1);
         if (listing.getItemCondition() == null) listing.setItemCondition(ItemCondition.GOOD);
         if (request.categoryId() != null) listing.setCategory(categoryService.getLeafCategory(request.categoryId()));
         replaceImages(listing, request.images());
@@ -125,8 +139,9 @@ public class ListingServiceImpl implements ListingService {
         requireState(listing.getStatus(), SUBMITTABLE_STATES);
         requireSameScope(listing, request.listingScope());
         validateScope(listing.getSeller(), listing.getListingScope());
-        if (request.quantity() != null) requireExpectedQuantity(listing, request.expectedQuantity());
+        Integer stock = shopStock(listing, request.quantity(), request.expectedQuantity());
         listingMapper.patchDraft(request, listing);
+        if (stock != null) listing.setQuantity(stock);
         if (request.categoryId() != null) listing.setCategory(categoryService.getLeafCategory(request.categoryId()));
         if (request.images() != null) replaceImages(listing, request.images());
         listing.setStatus(ListingStatus.DRAFT);
@@ -138,26 +153,17 @@ public class ListingServiceImpl implements ListingService {
     @Transactional
     public ListingDetailResponse submitListing(UUID id, UUID userId) {
         Listing listing = ownedForUpdate(id, userId);
+        requireState(listing.getStatus(), SUBMITTABLE_STATES);
         validateScope(listing.getSeller(), listing.getListingScope());
-        if (listing.hasPendingRevision()) {
-            requireState(listing.getPendingStatus(), RESUBMITTABLE_REVISION_STATES);
-            validatePublish(candidate(listing.getPendingContent(), listing));
-            listing.setPendingStatus(ListingStatus.MODERATION);
-            listing.setReviewId(UUID.randomUUID());
-        } else {
-            requireState(listing.getStatus(), SUBMITTABLE_STATES);
-            validatePublish(listing);
-            if (listing.getQuantity() == null || listing.getQuantity() < 1) {
-                throw new AppException(ErrorCode.LISTING_NOT_AVAILABLE);
-            }
-            // Shop đăng thẳng, trừ khi bị admin hạn chế.
-            boolean immediate = listing.getListingScope() == ListingScope.SHOP && !listing.isAdminRestricted();
-            listing.setStatus(immediate ? ListingStatus.ACTIVE : ListingStatus.MODERATION);
-            listing.setReviewId(immediate ? null : UUID.randomUUID());
+        validatePublish(listing);
+        if (listing.getQuantity() == null || listing.getQuantity() < 1) {
+            throw new AppException(ErrorCode.LISTING_NOT_AVAILABLE);
         }
+        requirePersonalSlot(listing.getSeller(), listing.getListingScope());
+        listing.setStatus(ListingStatus.MODERATION);
+        listing.setReviewId(UUID.randomUUID());
         listing.clearReviewResult();
-        boolean published = listing.getStatus() == ListingStatus.ACTIVE && listing.getPendingStatus() == null;
-        return saveAndRecord(listing, published ? ListingAction.PUBLISHED : ListingAction.SUBMITTED);
+        return saveAndRecord(listing, ListingAction.SUBMITTED);
     }
 
     @Override
@@ -165,23 +171,13 @@ public class ListingServiceImpl implements ListingService {
     public ListingDetailResponse withdrawListing(UUID id, UUID userId) {
         Listing listing = ownedForUpdate(id, userId);
         if (listing.hasPendingRevision()) {
-            requireState(listing.getPendingStatus(), ListingStatus.MODERATION);
-            listing.setPendingStatus(ListingStatus.DRAFT);
+            // Rút bản sửa là bỏ bản sửa; tin giữ nội dung đã duyệt.
+            listing.clearRevision();
         } else {
             requireState(listing.getStatus(), ListingStatus.MODERATION);
             listing.setStatus(ListingStatus.DRAFT);
+            listing.setReviewId(null);
         }
-        listing.setReviewId(null);
-        return saveAndRecord(listing, ListingAction.WITHDRAWN);
-    }
-
-    @Override
-    @Transactional
-    public ListingDetailResponse discardRevision(UUID id, UUID userId) {
-        Listing listing = ownedForUpdate(id, userId);
-        if (!listing.hasPendingRevision()) throw new AppException(ErrorCode.LISTING_TRANSITION_INVALID);
-        requireState(listing.getPendingStatus(), RESUBMITTABLE_REVISION_STATES);
-        listing.clearRevision();
         return saveAndRecord(listing, ListingAction.WITHDRAWN);
     }
 
@@ -194,22 +190,28 @@ public class ListingServiceImpl implements ListingService {
         if (listing.getStatus() == ListingStatus.ARCHIVED) throw new AppException(ErrorCode.LISTING_ARCHIVED);
         requireState(listing.getStatus(), EDITABLE_STATES);
         validateScope(listing.getSeller(), listing.getListingScope());
-        if (request.quantity() != null) requireExpectedQuantity(listing, request.expectedQuantity());
+        Integer stock = shopStock(listing, request.quantity(), request.expectedQuantity());
 
         ListingContent base = listing.hasPendingRevision()
                 ? listing.getPendingContent() : listingMapper.toContent(listing);
+        // Tin đã công khai không đổi danh mục: đổi danh mục là đổi sang sản phẩm khác, phải đăng tin mới.
+        if (listing.isPublishedVersion() && request.categoryId() != null
+                && !request.categoryId().equals(base.categoryId())) {
+            throw new AppException(ErrorCode.LISTING_CATEGORY_LOCKED);
+        }
         Listing edited = buildEdited(base, listing, request);
         ListingContent edit = listingMapper.toContent(edited);
         boolean contentChanged = !Objects.equals(base, edit);
-        if (contentChanged && listing.getPendingStatus() == ListingStatus.MODERATION) {
+        // Bản sửa đang chờ duyệt thì chỉ đổi được giá và tồn kho.
+        if (contentChanged && listing.hasPendingRevision()) {
             throw new AppException(ErrorCode.LISTING_TRANSITION_INVALID);
         }
 
         boolean published = listing.isPublishedVersion();
         if (published) validatePublish(edited);
         if (contentChanged) applyContentChange(listing, edit, published);
-        applyPriceAndStock(listing, request);
-        boolean queuedForReview = contentChanged && listing.getPendingStatus() == ListingStatus.MODERATION;
+        applyPriceAndStock(listing, request.price(), stock);
+        boolean queuedForReview = contentChanged && listing.hasPendingRevision();
         return saveAndRecord(listing, queuedForReview ? ListingAction.SUBMITTED : ListingAction.UPDATED);
     }
 
@@ -231,6 +233,9 @@ public class ListingServiceImpl implements ListingService {
         if (listing.isAdminRestricted()) throw new AppException(ErrorCode.LISTING_TRANSITION_INVALID);
         validateScope(listing.getSeller(), listing.getListingScope());
         validatePublish(listing);
+        if (listing.availableStatus() == ListingStatus.ACTIVE) {
+            requirePersonalSlot(listing.getSeller(), listing.getListingScope());
+        }
         listing.setStatus(listing.availableStatus());
         return saveAndRecord(listing, ListingAction.RESTORED);
     }
@@ -239,6 +244,8 @@ public class ListingServiceImpl implements ListingService {
     @Transactional
     public ListingDetailResponse markSold(UUID id, UUID userId) {
         Listing listing = ownedForUpdate(id, userId);
+        // Số lượng tin cá nhân do đơn hàng quản lý; bán ngoài sàn thì người bán ẩn tin.
+        if (listing.getListingScope() == ListingScope.PERSONAL) throw new AppException(ErrorCode.LISTING_TRANSITION_INVALID);
         requireState(listing.getStatus(), ListingStatus.ACTIVE, ListingStatus.SOLD, ListingStatus.HIDDEN);
         listing.setQuantity(0);
         if (listing.getStatus() != ListingStatus.HIDDEN) listing.setStatus(ListingStatus.SOLD);
@@ -260,7 +267,31 @@ public class ListingServiceImpl implements ListingService {
     private ListingDetailResponse saveAndRecord(Listing listing, ListingAction action) {
         listingRepository.save(listing);
         record(listing, listing.getSeller(), action, null);
+        if (action == ListingAction.SUBMITTED && listing.isAwaitingReview()) {
+            events.publishEvent(new ListingReviewRequestedEvent(listing.getId(), listing.getReviewId()));
+        }
         return detail(listing, true);
+    }
+
+    /**
+     * Gọi ở mọi chỗ tin cá nhân chuyển sang Chờ duyệt hoặc Đang bán: đăng tin, gửi duyệt, hiện lại tin ẩn.
+     * Hủy đơn đưa tin hết hàng về Đang bán mà không kiểm tra, vì không chặn người mua hủy đơn; khi đó tài khoản
+     * có thể tạm vượt hạn mức và bị chặn đăng thêm tới khi về dưới mức.
+     */
+    private void requirePersonalSlot(User seller, ListingScope scope) {
+        if (scope != ListingScope.PERSONAL) return;
+        // Khóa tài khoản để hai lần đăng cùng lúc không vượt hạn mức.
+        userRepository.findByIdForUpdate(seller.getId());
+        long used = listingRepository.countBySellerIdAndListingScopeAndStatusIn(
+                seller.getId(), ListingScope.PERSONAL, PERSONAL_SLOT_STATES);
+        if (used >= PERSONAL_LISTING_LIMIT) throw new AppException(ErrorCode.LISTING_PERSONAL_LIMIT_REACHED);
+    }
+
+    /** Tồn kho người bán nhập; chỉ tin cửa hàng có, số lượng tin cá nhân do đơn hàng quản lý nên bỏ qua. */
+    private Integer shopStock(Listing listing, Integer quantity, Integer expectedQuantity) {
+        if (listing.getListingScope() != ListingScope.SHOP || quantity == null) return null;
+        requireExpectedQuantity(listing, expectedQuantity);
+        return quantity;
     }
 
     /** Chặn ghi đè tồn kho đã bị đơn hàng thay đổi. */
@@ -280,23 +311,22 @@ public class ListingServiceImpl implements ListingService {
         return edited;
     }
 
-    /** Tin cá nhân đã công khai: bản sửa phải duyệt lại. Còn lại áp dụng ngay. */
+    /** Tin đã công khai: bản sửa phải duyệt lại. Tin chưa công khai thì áp dụng ngay và về nháp. */
     private void applyContentChange(Listing listing, ListingContent edit, boolean published) {
-        if (published && listing.getListingScope() == ListingScope.PERSONAL) {
+        if (published) {
             listing.setPendingContent(edit);
-            listing.setPendingStatus(ListingStatus.MODERATION);
             listing.setReviewId(UUID.randomUUID());
             listing.clearReviewResult();
             return;
         }
         applyContent(edit, listing);
-        if (!published) listing.setStatus(ListingStatus.DRAFT);
+        listing.setStatus(ListingStatus.DRAFT);
     }
 
-    private void applyPriceAndStock(Listing listing, UpdateListingRequest request) {
-        if (request.price() != null) listing.setPrice(request.price());
-        if (request.quantity() == null) return;
-        listing.setQuantity(request.quantity());
+    private void applyPriceAndStock(Listing listing, BigDecimal price, Integer stock) {
+        if (price != null) listing.setPrice(price);
+        if (stock == null) return;
+        listing.setQuantity(stock);
         if (listing.getStatus() == ListingStatus.ACTIVE || listing.getStatus() == ListingStatus.SOLD) {
             listing.setStatus(listing.availableStatus());
         }
@@ -310,26 +340,64 @@ public class ListingServiceImpl implements ListingService {
         User admin = requireAdmin(adminId);
         Listing listing = forUpdate(id);
         requireReview(listing, admin, request.reviewId());
+        publishReviewed(listing, admin, ListingAction.APPROVED);
+        return detail(listing, true);
+    }
+
+    @Override
+    @Transactional
+    public void applyAutoModeration(UUID id, UUID reviewId, List<String> reasons) {
+        Listing listing = forUpdate(id);
+        // Bỏ kết quả cũ nếu tin đã rút, gửi lại hoặc được admin xử lý.
+        if (!listing.isAwaitingReview() || !reviewId.equals(listing.getReviewId())) return;
+        List<String> flags = new ArrayList<>(reasons);
+        if (listing.isAdminRestricted()) flags.add("Tin từng bị admin hạn chế");
+        if (flags.isEmpty()) {
+            try {
+                publishReviewed(listing, null, ListingAction.AUTO_APPROVED);
+                return;
+            } catch (AppException exception) {
+                flags.add(exception.getErrorCode().getMessage());
+            }
+        }
+        String reason = String.join("; ", flags);
+        record(listing, null, ListingAction.AUTO_FLAGGED, reason.length() > ListingLimits.REASON_MAX_LENGTH
+                ? reason.substring(0, ListingLimits.REASON_MAX_LENGTH) : reason);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ListingModerationInput getModerationInput(UUID id, UUID reviewId) {
+        Listing listing = findListing(id);
+        if (!listing.isAwaitingReview() || !reviewId.equals(listing.getReviewId())) return null;
+        Listing content = listing.hasPendingRevision() ? candidate(listing.getPendingContent(), listing) : listing;
+        Object video = content.getSpecifications() == null ? null : content.getSpecifications().get("videoUrl");
+        return new ListingModerationInput(content.getTitle(), content.getDescription(),
+                content.getCategory() == null ? null : content.getCategory().getSlug(),
+                content.getImages().stream().map(ListingImage::getUrl).toList(),
+                video instanceof String url && !url.isBlank() ? url : null);
+    }
+
+    /** Duyệt nội dung đang chờ; reviewer null là hệ thống. Kiểm tra xong mới đổi dữ liệu. */
+    private void publishReviewed(Listing listing, User reviewer, ListingAction action) {
+        validateScope(listing.getSeller(), listing.getListingScope());
         boolean revision = listing.hasPendingRevision();
         if (revision) {
             ListingContent pending = listing.getPendingContent();
             validatePublish(candidate(pending, listing));
             applyContent(pending, listing);
             listing.setPendingContent(null);
-            listing.setPendingStatus(null);
         } else {
             validatePublish(listing);
         }
-        validateScope(listing.getSeller(), listing.getListingScope());
         // Duyệt bản sửa không đổi trạng thái ẩn do chủ tin.
         if (!revision || listing.getStatus() != ListingStatus.HIDDEN) listing.setStatus(listing.availableStatus());
         listing.setAdminRestricted(false);
-        listing.recordReviewResult(admin, null);
+        listing.recordReviewResult(reviewer, null);
         listingRepository.save(listing);
-        record(listing, admin, ListingAction.APPROVED, null);
+        record(listing, reviewer, action, null);
         notifyReview(listing, NotificationType.LISTING_APPROVED, "Tin đăng được duyệt",
                 revision ? "Bản sửa tin đăng đã được duyệt." : "Tin đăng của bạn đã được duyệt.");
-        return detail(listing, true);
     }
 
     @Override
@@ -339,12 +407,16 @@ public class ListingServiceImpl implements ListingService {
         User admin = requireAdmin(adminId);
         Listing listing = forUpdate(id);
         requireReview(listing, admin, request.reviewId());
-        if (listing.hasPendingRevision()) listing.setPendingStatus(ListingStatus.REJECTED);
-        else listing.setStatus(ListingStatus.REJECTED);
+        boolean revision = listing.hasPendingRevision();
+        if (!revision) listing.setStatus(ListingStatus.REJECTED);
         listing.recordReviewResult(admin, reason);
-        listingRepository.save(listing);
+        // Ghi lịch sử trước khi bỏ bản sửa để giữ nội dung bị từ chối.
         record(listing, admin, ListingAction.REJECTED, reason);
-        notifyReview(listing, NotificationType.LISTING_REJECTED, "Tin đăng bị từ chối", reason);
+        // Bản sửa bị từ chối thì bỏ; tin giữ nội dung đã duyệt, người bán sửa lại từ đó.
+        if (revision) listing.clearRevision();
+        listingRepository.save(listing);
+        notifyReview(listing, NotificationType.LISTING_REJECTED,
+                revision ? "Bản sửa tin đăng bị từ chối" : "Tin đăng bị từ chối", reason);
         return detail(listing, true);
     }
 
@@ -371,8 +443,7 @@ public class ListingServiceImpl implements ListingService {
     /** Tin đang chờ, đúng reviewId, và người duyệt khác người đăng. */
     private void requireReview(Listing listing, User admin, UUID reviewId) {
         if (listing.getSeller().getId().equals(admin.getId())) throw new AppException(ErrorCode.LISTING_FORBIDDEN);
-        boolean pending = listing.effectiveReviewStatus() == ListingStatus.MODERATION;
-        if (!pending || reviewId == null || !reviewId.equals(listing.getReviewId())) {
+        if (!listing.isAwaitingReview() || reviewId == null || !reviewId.equals(listing.getReviewId())) {
             throw new AppException(ErrorCode.LISTING_REVIEW_CHANGED);
         }
     }
@@ -471,7 +542,8 @@ public class ListingServiceImpl implements ListingService {
                 .categoryIds(bySlug
                         ? categoryService.getCategoryIdsIncludingDescendants(filter.getCategorySlug()) : null)
                 .itemCondition(filter.getItemCondition()).listingScope(filter.getListingScope())
-                .minPrice(filter.getMinPrice()).maxPrice(filter.getMaxPrice()).city(filter.getCity());
+                .minPrice(filter.getMinPrice()).maxPrice(filter.getMaxPrice())
+                .city(filter.getCity()).provinceCode(filter.getProvinceCode());
     }
 
     private PagedResponse<ListingResponse> findListings(ListingFilterRequest filter, ListingSearchCriteria criteria,
@@ -525,26 +597,18 @@ public class ListingServiceImpl implements ListingService {
     }
 
     private Listing findListing(UUID id) {
-        Listing listing = listingRepository.findById(id)
+        return listingRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.LISTING_NOT_FOUND));
-        return requireSellType(listing);
     }
 
     private Listing forUpdate(UUID id) {
-        Listing listing = listingRepository.findByIdForUpdate(id)
+        return listingRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new AppException(ErrorCode.LISTING_NOT_FOUND));
-        return requireSellType(listing);
     }
 
     private Listing ownedForUpdate(UUID id, UUID userId) {
         Listing listing = forUpdate(id);
         if (!listing.getSeller().getId().equals(userId)) throw new AppException(ErrorCode.LISTING_FORBIDDEN);
-        return listing;
-    }
-
-    // Loại BUY không còn hỗ trợ.
-    private Listing requireSellType(Listing listing) {
-        if (listing.getListingType() != ListingType.SELL) throw new AppException(ErrorCode.LISTING_NOT_FOUND);
         return listing;
     }
 
@@ -603,6 +667,14 @@ public class ListingServiceImpl implements ListingService {
         validate(listingMapper.toPublishRequest(listing));
         if (listing.getCategory() == null) throw new AppException(ErrorCode.LISTING_CONTENT_INVALID);
         categoryService.getLeafCategory(listing.getCategory().getId());
+        requirePersonalCity(listing.getListingScope(), listing.getCity());
+    }
+
+    /** Tin cá nhân phải có khu vực khi công khai; nháp được để trống, tin cửa hàng dùng địa chỉ cửa hàng. */
+    private void requirePersonalCity(ListingScope scope, String city) {
+        if (scope == ListingScope.PERSONAL && (city == null || city.isBlank())) {
+            throw new AppException(ErrorCode.LISTING_CITY_REQUIRED);
+        }
     }
 
     private void validate(Object request) {
@@ -614,10 +686,11 @@ public class ListingServiceImpl implements ListingService {
     private void record(Listing listing, User actor, ListingAction action, String reason) {
         historyRepository.save(ListingHistory.builder()
                 .listing(listing).actor(actor).action(action).status(listing.getStatus())
-                .pendingStatus(listing.getPendingStatus()).reviewId(listing.getReviewId()).reason(reason)
+                .pendingStatus(listing.revisionStatus()).reviewId(listing.getReviewId()).reason(reason)
                 .content(listing.hasPendingRevision() ? listing.getPendingContent() : listingMapper.toContent(listing))
                 .build());
-        log.info("Listing action: listingId={}, actorId={}, action={}", listing.getId(), actor.getId(), action);
+        log.info("Listing action: listingId={}, actorId={}, action={}", listing.getId(),
+                actor == null ? "system" : actor.getId(), action);
     }
 
     private ListingDetailResponse detail(Listing listing, boolean privateView) {

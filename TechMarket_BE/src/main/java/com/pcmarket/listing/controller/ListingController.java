@@ -68,13 +68,6 @@ public class ListingController {
                 listingService.withdrawListing(id, currentUser.getId())));
     }
 
-    @DeleteMapping("/{id}/revision")
-    public ResponseEntity<ApiResponse<ListingDetailResponse>> discardRevision(
-            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser) {
-        return ResponseEntity.ok(ApiResponse.success("Đã bỏ bản sửa",
-                listingService.discardRevision(id, currentUser.getId())));
-    }
-
     @PostMapping("/{id}/hide")
     public ResponseEntity<ApiResponse<ListingDetailResponse>> hideListing(
             @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser) {
