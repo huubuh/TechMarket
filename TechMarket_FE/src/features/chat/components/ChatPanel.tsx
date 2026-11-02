@@ -162,6 +162,7 @@ export default function ChatPanel({
                         message={message}
                         mine={mine}
                         currentUserId={currentUserId || ''}
+                        listing={listing}
                         showReplySource={Boolean(message.replyTo)}
                         onReply={onReplyChange}
                         onForward={onForward}

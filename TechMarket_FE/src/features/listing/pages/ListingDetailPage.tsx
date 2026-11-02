@@ -26,6 +26,8 @@ import { listingApi } from "@/features/listing/services/listingApi";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
 import CheckoutModal from "@/features/order/components/CheckoutModal";
+import ListingOfferBox from "@/features/offer/components/ListingOfferBox";
+import type { Offer } from "@/features/offer/types";
 import { formatProvinceAndWard, useProvinceDetails } from "@/features/address";
 import { Button, Input, Modal, Select } from "@/components/ui/antd";
 
@@ -185,6 +187,7 @@ export default function ListingDetailPage() {
   const [reportDescription, setReportDescription] = useState("");
   const [reportSuccess, setReportSuccess] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const [checkoutOffer, setCheckoutOffer] = useState<Offer | null>(null);
   const reportMutation = useMutation({
     mutationFn: (payload: {
       listingId: string;
@@ -218,7 +221,18 @@ export default function ListingDetailPage() {
       );
       return;
     }
+    setCheckoutOffer(null);
     setShowCheckoutModal(true);
+  };
+
+  const openOfferCheckout = (offer: Offer) => {
+    setCheckoutOffer(offer);
+    setShowCheckoutModal(true);
+  };
+
+  const closeCheckout = () => {
+    setShowCheckoutModal(false);
+    setCheckoutOffer(null);
   };
 
   useEffect(() => {
@@ -577,13 +591,20 @@ export default function ListingDetailPage() {
               <div className="mt-5 space-y-2.5">
                 {listing.status === "ACTIVE" &&
                 (listing.quantity === undefined || listing.quantity > 0) ? (
-                  <button
-                    type="button"
-                    onClick={handleBuyClick}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-status-danger px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-status-danger-strong transition"
-                  >
-                    <ShoppingBag className="w-5 h-5" /> Đặt mua ngay
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleBuyClick}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-status-danger px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-status-danger-strong transition"
+                    >
+                      <ShoppingBag className="w-5 h-5" /> Đặt mua ngay
+                    </button>
+                    <ListingOfferBox
+                      listing={listing}
+                      onOpenChat={openListingChat}
+                      onBuy={openOfferCheckout}
+                    />
+                  </>
                 ) : (
                   <button
                     type="button"
@@ -871,9 +892,10 @@ export default function ListingDetailPage() {
       {showCheckoutModal && listing && (
         <CheckoutModal
           listing={listing}
-          onClose={() => setShowCheckoutModal(false)}
+          offer={checkoutOffer ?? undefined}
+          onClose={closeCheckout}
           onSuccess={(createdOrder) => {
-            setShowCheckoutModal(false);
+            closeCheckout();
             router.push(
               `/profile?tab=orders&createdOrder=${createdOrder.orderCode}`,
             );

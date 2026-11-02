@@ -473,6 +473,7 @@ export default function ChatDock() {
                           message={message}
                           mine={mine}
                           currentUserId={user.id}
+                          listing={listing}
                           showReplySource={Boolean(message.replyTo)}
                           onReply={setReplyTo}
                           onForward={openForward}
