@@ -1,7 +1,10 @@
 package com.pcmarket.chat.dto.response;
 
 import com.pcmarket.chat.enums.MessageType;
+import com.pcmarket.offer.entity.OfferActor;
+import com.pcmarket.offer.entity.OfferStatus;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -18,7 +21,17 @@ public record MessageResponse(
         MessageReferenceResponse replyTo,
         MessageReferenceResponse forwardedFrom,
         List<ReactionResponse> reactions,
+        OfferSummary offer,
         LocalDateTime createdAt,
         boolean readByRecipient
 ) {
+
+    public record OfferSummary(
+            String offerId,
+            BigDecimal price,
+            OfferStatus status,
+            OfferActor createdBy,
+            LocalDateTime expiresAt
+    ) {
+    }
 }

@@ -5,5 +5,6 @@ public enum MessageType {
     IMAGE,
     FILE,
     MIXED,
-    SYSTEM
+    SYSTEM,
+    OFFER
 }

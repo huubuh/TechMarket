@@ -34,6 +34,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -138,9 +139,7 @@ public class ChatService {
             if (!isChattable(listing)) {
                 throw new AppException(ErrorCode.LISTING_NOT_FOUND);
             }
-            ActorScope sellerScope = listing.getListingScope() == ListingScope.SHOP
-                    ? ActorScope.SHOP : ActorScope.PERSONAL;
-            return new ChatTarget(listing.getSeller(), sellerScope, ConversationType.LISTING, listing);
+            return new ChatTarget(listing.getSeller(), sellerScope(listing), ConversationType.LISTING, listing);
         }
 
         User partner = findUser(request.partnerId());
@@ -262,32 +261,19 @@ public class ChatService {
             return syncExistingMessage(conversationId, existing);
         }
 
-        var syncResult = metadataSyncService.applyCreatedMessage(message);
-        markMetadataSyncedAfterCommit(message.getId());
-        MessageResponse response = assembler.toMessageResponse(
-                message, participantRepository.findByConversation_Id(conversationId));
-        publishMessageAfterCommit(syncResult, response);
-        return response;
+        return syncAndPublish(conversationId, message);
     }
 
     private ChatMessageDocument buildMessage(
             UUID conversationId, ChatParticipant sender, String clientMessageId, String content,
             List<ChatAttachmentDraft> drafts, ChatMessageDocument replied, ChatMessageDocument forwarded) {
         boolean forwarding = forwarded != null;
-        // Gửi bằng danh tính cửa hàng thì hiển thị tên và ảnh của cửa hàng.
-        String senderName = sender.getUser().getFullName();
-        String senderAvatarUrl = sender.getUser().getAvatarUrl();
-        if (sender.getIdentityScope() == ActorScope.SHOP) {
-            var shop = shopRepository.findByIdAndStatus(sender.getUser().getId(), ShopStatus.ACTIVE)
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-            senderName = shop.getShopName();
-            senderAvatarUrl = shop.getAvatarUrl();
-        }
+        SenderProfile profile = senderProfile(sender);
         return ChatMessageDocument.builder()
                 .conversationId(conversationId.toString())
                 .senderId(sender.getUser().getId().toString())
-                .senderName(senderName)
-                .senderAvatarUrl(senderAvatarUrl)
+                .senderName(profile.name())
+                .senderAvatarUrl(profile.avatarUrl())
                 .clientMessageId(clientMessageId)
                 .type(forwarding ? forwarded.getType() : messageFactory.resolveType(content, drafts))
                 .content(blankToNull(content))
@@ -301,6 +287,73 @@ public class ChatService {
                 .build();
     }
 
+    // Gửi bằng danh tính cửa hàng thì hiển thị tên và ảnh của cửa hàng.
+    private SenderProfile senderProfile(ChatParticipant sender) {
+        if (sender.getIdentityScope() != ActorScope.SHOP) {
+            return new SenderProfile(sender.getUser().getFullName(), sender.getUser().getAvatarUrl());
+        }
+        var shop = shopRepository.findByIdAndStatus(sender.getUser().getId(), ShopStatus.ACTIVE)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        return new SenderProfile(shop.getShopName(), shop.getAvatarUrl());
+    }
+
+    private record SenderProfile(String name, String avatarUrl) {}
+
+    // ===== Đề nghị giá =====
+
+    /** Gửi thẻ đề nghị hoặc tin hệ thống vào hội thoại của tin giữa người mua (danh tính cá nhân) và người bán. */
+    public void sendOfferMessage(UUID listingId, UUID buyerId, UUID senderId, MessageType type, String content,
+                                 ChatMessageDocument.OfferSnapshot offer) {
+        UUID conversationId = findOfferConversationId(listingId, buyerId)
+                .orElseGet(() -> getOrCreateConversation(
+                        buyerId, ActorScope.PERSONAL, new CreateConversationRequest(null, listingId, null)).id());
+        ChatParticipant sender = participantRepository.findByConversation_IdAndUser_Id(conversationId, senderId)
+                .orElseThrow(() -> new AppException(ErrorCode.CHAT_NOT_PARTICIPANT));
+        SenderProfile profile = senderProfile(sender);
+        ChatMessageDocument message = messageRepository.save(ChatMessageDocument.builder()
+                .conversationId(conversationId.toString())
+                .senderId(senderId.toString())
+                .senderName(profile.name())
+                .senderAvatarUrl(profile.avatarUrl())
+                .type(type)
+                .content(content)
+                .offer(offer)
+                .metadataSynced(false)
+                .createdAt(LocalDateTime.now())
+                .build());
+        syncAndPublish(conversationId, message);
+    }
+
+    /** Đổi trạng thái trên thẻ đề nghị đã gửi; chưa có thẻ thì bỏ qua. */
+    public void updateOfferCard(UUID listingId, UUID buyerId, UUID actorId, ChatMessageDocument.OfferSnapshot offer) {
+        findOfferConversationId(listingId, buyerId).ifPresent(conversationId -> {
+            ChatMessageDocument message = mongoTemplate.findAndModify(
+                    Query.query(Criteria.where("conversationId").is(conversationId.toString())
+                            .and("offer.offerId").is(offer.getOfferId())),
+                    new Update().set("offer", offer),
+                    FindAndModifyOptions.options().returnNew(true),
+                    ChatMessageDocument.class);
+            if (message == null) return;
+            List<ChatParticipant> participants = participantRepository.findByConversation_Id(conversationId);
+            publishMessageUpdated(conversationId, assembler.toMessageResponse(message, participants), actorId, participants);
+        });
+    }
+
+    // Hội thoại của tin giữa người mua và người bán theo đúng danh tính của tin; chưa có thì rỗng.
+    private Optional<UUID> findOfferConversationId(UUID listingId, UUID buyerId) {
+        Listing listing = listingRepository.findById(listingId)
+                .orElseThrow(() -> new AppException(ErrorCode.LISTING_NOT_FOUND));
+        UUID sellerId = listing.getSeller().getId();
+        ActorScope sellerScope = sellerScope(listing);
+        return conversationRepository.findByConversationKey(buildConversationKey(
+                        ConversationType.LISTING, listingId, buyerId, ActorScope.PERSONAL, sellerId, sellerScope))
+                .or(() -> conversationRepository.findByConversationKey(
+                                buildLegacyConversationKey(ConversationType.LISTING, listingId, buyerId, sellerId))
+                        .filter(conversation -> hasScopedParticipant(conversation, buyerId, ActorScope.PERSONAL)
+                                && hasScopedParticipant(conversation, sellerId, sellerScope)))
+                .map(ChatConversation::getId);
+    }
+
     // Chỉ người gửi được thu hồi, trong thời hạn cho phép; tin giữ lại dạng SYSTEM để không lệch thứ tự hội thoại.
     @Transactional
     public MessageResponse recallMessage(UUID userId, ActorScope identityScope, UUID conversationId, String messageId) {
@@ -312,6 +365,7 @@ public class ChatService {
         if (message.getDeletedAt() != null) {
             throw new AppException(ErrorCode.CHAT_MESSAGE_ALREADY_RECALLED);
         }
+        requireUserMessage(message);
         if (!userId.toString().equals(message.getSenderId())) {
             throw new AppException(ErrorCode.CHAT_MESSAGE_RECALL_FORBIDDEN);
         }
@@ -424,6 +478,15 @@ public class ChatService {
     }
 
     // ===== Đồng bộ và sự kiện realtime =====
+
+    private MessageResponse syncAndPublish(UUID conversationId, ChatMessageDocument message) {
+        var syncResult = metadataSyncService.applyCreatedMessage(message);
+        markMetadataSyncedAfterCommit(message.getId());
+        MessageResponse response = assembler.toMessageResponse(
+                message, participantRepository.findByConversation_Id(conversationId));
+        publishMessageAfterCommit(syncResult, response);
+        return response;
+    }
 
     // Tin đã lưu từ lần gửi trước: đồng bộ metadata nếu lần trước chưa kịp, rồi trả lại tin đó.
     private MessageResponse syncExistingMessage(UUID conversationId, ChatMessageDocument message) {
@@ -551,7 +614,19 @@ public class ChatService {
         } catch (IllegalArgumentException ex) {
             throw new AppException(ErrorCode.CHAT_MESSAGE_NOT_FOUND);
         }
+        requireUserMessage(message);
         return message;
+    }
+
+    // Thẻ đề nghị và tin hệ thống do hệ thống tạo nên không thu hồi hay chuyển tiếp được.
+    private void requireUserMessage(ChatMessageDocument message) {
+        if (message.getType() == MessageType.OFFER || message.getType() == MessageType.SYSTEM) {
+            throw new AppException(ErrorCode.CHAT_MESSAGE_ACTION_UNSUPPORTED);
+        }
+    }
+
+    private static ActorScope sellerScope(Listing listing) {
+        return listing.getListingScope() == ListingScope.SHOP ? ActorScope.SHOP : ActorScope.PERSONAL;
     }
 
     // Khóa độc lập thứ tự hai bên để cùng một cặp (và cùng tin đăng) luôn ra một hội thoại.

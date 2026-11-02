@@ -36,4 +36,7 @@ public class CreateOrderRequest {
     private PaymentMethod paymentMethod = PaymentMethod.COD;
 
     private String buyerNote;
+
+    /** Có giá trị khi mua theo đề nghị giá đã chốt. */
+    private UUID offerId;
 }
