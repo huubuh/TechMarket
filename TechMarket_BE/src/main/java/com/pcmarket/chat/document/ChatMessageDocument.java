@@ -1,6 +1,8 @@
 package com.pcmarket.chat.document;
 
 import com.pcmarket.chat.enums.MessageType;
+import com.pcmarket.offer.entity.OfferActor;
+import com.pcmarket.offer.entity.OfferStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -12,6 +14,7 @@ import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +63,9 @@ public class ChatMessageDocument {
 
     @Builder.Default
     private List<Reaction> reactions = new ArrayList<>();
+
+    /** Chỉ có ở tin loại OFFER; bản sao để hiển thị, dữ liệu gốc nằm ở bảng offers. */
+    private OfferSnapshot offer;
 
     @Builder.Default
     private boolean metadataSynced = false;
@@ -111,5 +117,17 @@ public class ChatMessageDocument {
         private String userId;
         private String emoji;
         private LocalDateTime reactedAt;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class OfferSnapshot {
+        private String offerId;
+        private BigDecimal price;
+        private OfferStatus status;
+        private OfferActor createdBy;
+        private LocalDateTime expiresAt;
     }
 }

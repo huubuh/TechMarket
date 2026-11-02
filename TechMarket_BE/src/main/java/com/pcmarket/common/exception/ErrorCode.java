@@ -54,6 +54,15 @@ public enum ErrorCode {
     ORDER_SCOPE_MISMATCH(HttpStatus.FORBIDDEN, "Đơn hàng không thuộc chế độ quản lý hiện tại"),
     ORDER_TRANSITION_INVALID(HttpStatus.CONFLICT, "Trạng thái đơn hàng không cho phép thao tác này"),
 
+    // ===== OFFER =====
+    OFFER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đề nghị giá"),
+    OFFER_FORBIDDEN(HttpStatus.FORBIDDEN, "Chỉ bên nhận đề nghị mới được phản hồi"),
+    OFFER_OWN_LISTING(HttpStatus.CONFLICT, "Bạn không thể trả giá tin đăng của chính mình"),
+    OFFER_PRICE_INVALID(HttpStatus.BAD_REQUEST, "Giá đề nghị phải lớn hơn 0 và thấp hơn giá đang đăng"),
+    OFFER_ALREADY_OPEN(HttpStatus.CONFLICT, "Bạn đang có một đề nghị chưa kết thúc với tin này"),
+    OFFER_EXPIRED(HttpStatus.CONFLICT, "Đề nghị đã hết hạn"),
+    OFFER_STATE_CHANGED(HttpStatus.CONFLICT, "Đề nghị đã thay đổi trạng thái. Hãy tải lại."),
+
     // ===== FAVORITE =====
     FAVORITE_OWN_LISTING(HttpStatus.CONFLICT, "Bạn không thể yêu thích tin đăng của chính mình"),
     FAVORITE_LISTING_UNAVAILABLE(HttpStatus.CONFLICT, "Tin đăng hiện không thể thêm vào yêu thích"),
@@ -73,6 +82,7 @@ public enum ErrorCode {
     CHAT_MESSAGE_ALREADY_RECALLED(HttpStatus.CONFLICT, "Tin nhắn đã được thu hồi"),
     CHAT_MESSAGE_RECALL_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn chỉ có thể thu hồi tin nhắn của mình"),
     CHAT_MESSAGE_RECALL_EXPIRED(HttpStatus.BAD_REQUEST, "Chỉ có thể thu hồi tin nhắn trong vòng 15 phút"),
+    CHAT_MESSAGE_ACTION_UNSUPPORTED(HttpStatus.BAD_REQUEST, "Không thể thu hồi hoặc chuyển tiếp thẻ đề nghị và tin hệ thống"),
     CHAT_CLIENT_MESSAGE_CONFLICT(HttpStatus.CONFLICT, "clientMessageId đã được sử dụng cho cuộc trò chuyện khác"),
     CHAT_REACTION_UNSUPPORTED(HttpStatus.BAD_REQUEST, "Biểu cảm không được hỗ trợ"),
     CHAT_TOO_MANY_ATTACHMENTS(HttpStatus.BAD_REQUEST, "Mỗi tin nhắn tối đa 5 tệp đính kèm"),

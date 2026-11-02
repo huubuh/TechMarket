@@ -19,6 +19,7 @@ import com.pcmarket.order.repository.OrderSpecification;
 import com.pcmarket.review.repository.ReviewRepository;
 import com.pcmarket.notification.entity.NotificationType;
 import com.pcmarket.notification.service.NotificationService;
+import com.pcmarket.offer.service.OfferService;
 import com.pcmarket.shop.entity.ShopStatus;
 import com.pcmarket.shop.repository.ShopRepository;
 import com.pcmarket.user.entity.User;
@@ -52,6 +53,7 @@ public class OrderServiceImpl implements OrderService {
     private final NotificationService notificationService;
     private final ShopRepository shopRepository;
     private final ReviewRepository reviewRepository;
+    private final OfferService offerService;
 
     @Override
     @Transactional
@@ -76,12 +78,16 @@ public class OrderServiceImpl implements OrderService {
             }
         }
 
-        int requestedQty = Math.max(1, request.getQuantity());
+        // Mua theo đề nghị đã chốt thì dùng giá thỏa thuận, luôn một món.
+        BigDecimal agreedPrice = request.getOfferId() == null ? null
+                : offerService.useForOrder(request.getOfferId(), buyerId, listing.getId());
+        int requestedQty = agreedPrice != null ? 1 : Math.max(1, request.getQuantity());
         if (listing.getQuantity() != null && listing.getQuantity() < requestedQty) {
             throw new IllegalArgumentException("Số lượng sản phẩm còn lại không đủ (" + listing.getQuantity() + " sản phẩm)");
         }
 
-        BigDecimal unitPrice = listing.getPrice() != null ? listing.getPrice() : BigDecimal.ZERO;
+        BigDecimal unitPrice = agreedPrice != null ? agreedPrice
+                : listing.getPrice() != null ? listing.getPrice() : BigDecimal.ZERO;
         Order order = Order.builder()
                 .orderCode(generateOrderCode())
                 .buyer(buyer)
