@@ -1,5 +1,7 @@
+import type { ChatOffer } from "@/features/offer/types";
+
 export type ConversationType = "DIRECT" | "LISTING";
-export type MessageType = "TEXT" | "IMAGE" | "FILE" | "MIXED" | "SYSTEM";
+export type MessageType = "TEXT" | "IMAGE" | "FILE" | "MIXED" | "SYSTEM" | "OFFER";
 
 export interface ChatAttachment {
   id?: string;
@@ -70,6 +72,7 @@ export interface Message {
   replyTo?: MessageReference;
   forwardedFrom?: MessageReference;
   reactions: MessageReaction[];
+  offer?: ChatOffer;
   createdAt: string;
   readByRecipient: boolean;
 }

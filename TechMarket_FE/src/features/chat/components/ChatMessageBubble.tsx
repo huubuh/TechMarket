@@ -11,7 +11,8 @@ import {
   RotateCcw,
   Smile,
 } from "lucide-react";
-import type { Message } from "@/features/chat/types";
+import type { ListingSummary, Message } from "@/features/chat/types";
+import OfferMessageCard from "@/features/offer/components/OfferMessageCard";
 
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "😡"] as const;
 
@@ -163,6 +164,7 @@ interface ChatMessageBubbleProps {
   message: Message;
   mine: boolean;
   currentUserId: string;
+  listing?: ListingSummary;
   showReplySource?: boolean;
   compact?: boolean;
   onReply: (message: Message) => void;
@@ -176,6 +178,7 @@ export default function ChatMessageBubble({
   message,
   mine,
   currentUserId,
+  listing,
   showReplySource = false,
   compact = false,
   onReply,
@@ -258,6 +261,23 @@ export default function ChatMessageBubble({
       document.removeEventListener("scroll", updateMenuPosition, true);
     };
   }, [menuOpen, mine]);
+
+  // Thẻ đề nghị giá thay cho bong bóng tin nhắn, không có menu thao tác.
+  if (message.type === "OFFER" && message.offer) {
+    return (
+      <div className={mine ? "text-right" : ""}>
+        <div className="inline-block">
+          <OfferMessageCard
+            offer={message.offer}
+            senderName={message.senderName}
+            mine={mine}
+            listing={listing}
+          />
+        </div>
+        <p className="mt-1 text-xs text-slate-400">{formatTime(message.createdAt)}</p>
+      </div>
+    );
+  }
 
   const visualOnly =
     !message.content?.trim() &&

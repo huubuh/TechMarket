@@ -22,6 +22,8 @@ interface CheckoutModalProps {
       fullName: string;
     };
   };
+  /** Mua theo đề nghị đã chốt: giá thỏa thuận, một món. */
+  offer?: { id: string; price: number };
   onClose: () => void;
   onSuccess: (order: OrderItemData) => void;
 }
@@ -30,7 +32,7 @@ function formatPrice(amount: number) {
   return new Intl.NumberFormat('vi-VN').format(Number(amount) || 0) + ' ₫';
 }
 
-export default function CheckoutModal({ listing, onClose, onSuccess }: CheckoutModalProps) {
+export default function CheckoutModal({ listing, offer, onClose, onSuccess }: CheckoutModalProps) {
   const user = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
   const { provinceOptions: provinces, isLoading: loadingProvinces } = useAddressProvinces();
@@ -57,7 +59,8 @@ export default function CheckoutModal({ listing, onClose, onSuccess }: CheckoutM
   const [error, setError] = useState<string | null>(null);
 
   const maxQuantity = listing.quantity && listing.quantity > 0 ? listing.quantity : 1;
-  const totalPrice = listing.price * quantity;
+  const unitPrice = offer ? offer.price : listing.price;
+  const totalPrice = unitPrice * quantity;
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -87,6 +90,7 @@ export default function CheckoutModal({ listing, onClose, onSuccess }: CheckoutM
         shippingMethod,
         paymentMethod: 'COD',
         buyerNote: buyerNote.trim(),
+        offerId: offer?.id,
       });
 
       if (response.success && response.data) {
@@ -146,34 +150,38 @@ export default function CheckoutModal({ listing, onClose, onSuccess }: CheckoutM
             </div>
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-sm font-semibold text-slate-800">{listing.title}</h3>
-              <p className="tm-price mt-0.5 text-xs font-semibold">{formatPrice(listing.price)}</p>
-              <div className="mt-2 flex items-center gap-2">
-                <span className="text-xs text-slate-500">Số lượng mua:</span>
-                <div className="flex items-center rounded-lg border border-slate-200 bg-white">
-                  <Button
-                    htmlType="button"
-                    type="text"
-                    aria-label="Giảm số lượng"
-                    onClick={() => setQuantity((q: number) => Math.max(1, q - 1))}
-                    disabled={quantity <= 1}
-                    className="!h-auto !px-2 !py-0.5 !text-xs !font-medium"
-                  >
-                    -
-                  </Button>
-                  <span className="px-2 text-xs font-semibold text-slate-800">{quantity}</span>
-                  <Button
-                    htmlType="button"
-                    type="text"
-                    aria-label="Tăng số lượng"
-                    onClick={() => setQuantity((q: number) => Math.min(maxQuantity, q + 1))}
-                    disabled={quantity >= maxQuantity}
-                    className="!h-auto !px-2 !py-0.5 !text-xs !font-medium"
-                  >
-                    +
-                  </Button>
+              <p className="tm-price mt-0.5 text-xs font-semibold">{formatPrice(unitPrice)}</p>
+              {offer ? (
+                <p className="mt-2 text-xs text-status-success">Giá đã thỏa thuận · 1 sản phẩm</p>
+              ) : (
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="text-xs text-slate-500">Số lượng mua:</span>
+                  <div className="flex items-center rounded-lg border border-slate-200 bg-white">
+                    <Button
+                      htmlType="button"
+                      type="text"
+                      aria-label="Giảm số lượng"
+                      onClick={() => setQuantity((q: number) => Math.max(1, q - 1))}
+                      disabled={quantity <= 1}
+                      className="!h-auto !px-2 !py-0.5 !text-xs !font-medium"
+                    >
+                      -
+                    </Button>
+                    <span className="px-2 text-xs font-semibold text-slate-800">{quantity}</span>
+                    <Button
+                      htmlType="button"
+                      type="text"
+                      aria-label="Tăng số lượng"
+                      onClick={() => setQuantity((q: number) => Math.min(maxQuantity, q + 1))}
+                      disabled={quantity >= maxQuantity}
+                      className="!h-auto !px-2 !py-0.5 !text-xs !font-medium"
+                    >
+                      +
+                    </Button>
+                  </div>
+                  <span className="text-xs text-slate-400">(Còn {maxQuantity} SP)</span>
                 </div>
-                <span className="text-xs text-slate-400">(Còn {maxQuantity} SP)</span>
-              </div>
+              )}
             </div>
           </div>
 

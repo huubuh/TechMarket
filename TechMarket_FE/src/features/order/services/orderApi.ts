@@ -27,6 +27,7 @@ export interface CreateOrderPayload {
   shippingMethod?: 'COD' | 'IN_PERSON';
   paymentMethod?: 'COD' | 'BANK_TRANSFER';
   buyerNote?: string;
+  offerId?: string;
 }
 
 export interface OrderItemData {
