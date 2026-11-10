@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -7,12 +7,15 @@ import {
 } from "lucide-react";
 import { useRouter } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
+import { useMyProfile } from "@/features/auth/hooks/useMyProfile";
+import Link from "@/components/ui/Link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ListingEditorForm from "@/features/listing/components/ListingEditorForm";
 import { retainCompatibleSpecifications } from "@/features/listing/utils/listingAiUtils";
+import { toPackageSizePayload } from "@/features/listing/utils/listingFormUtils";
 import { listingApi } from "@/features/listing/services/listingApi";
 import { useActiveIdentity } from "@/features/identity/useActiveIdentity";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
@@ -25,13 +28,12 @@ import {
   type ManagedListingDetail,
 } from "@/features/listing/types";
 import {
-  getProvinceCodeFromLocation,
   getProvinceName,
   useAddressProvinces,
 } from "@/features/address";
-import AddressPickerField from "@/features/address/components/AddressPickerField";
 import {
   CONDITIONS,
+  EMPTY_PACKAGE_SIZE,
   NO_WARRANTY,
   type SpecRow,
   type UploadedImage,
@@ -46,6 +48,9 @@ export default function CreateListingPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  // Thiếu thông tin liên hệ vẫn lưu nháp được.
+  const { profile, hasContactInfo, isLoading: loadingProfile } = useMyProfile();
+  const contactMissing = !loadingProfile && !hasContactInfo;
   const identity = useActiveIdentity();
   const scope = useActiveIdentityStore((state) => state.scope);
   const {
@@ -63,12 +68,11 @@ export default function CreateListingPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [itemCondition, setItemCondition] = useState("GOOD");
   const listingScope = scope;
-  const [address, setAddress] = useState("");
-  const addressPrefilled = useRef(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [quantity, setQuantity] = useState("1");
+  const [packageSize, setPackageSize] = useState(EMPTY_PACKAGE_SIZE);
 
   // Warranty states
   const [warrantyOption, setWarrantyOption] = useState("Còn BH 12 tháng (1 năm)");
@@ -78,12 +82,10 @@ export default function CreateListingPage() {
   const [testPolicyOption, setTestPolicyOption] = useState("Bao test 7 ngày");
   const [customTestDaysText, setCustomTestDaysText] = useState("");
 
-  const [contactPhone, setContactPhone] = useState(user?.phone || "");
   const [distributor, setDistributor] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
-  const [allowInPersonTest, setAllowInPersonTest] = useState(true);
   const [specifications, setSpecifications] = useState<ListingSpecifications>({});
   const [specRows, setSpecRows] = useState<SpecRow[]>([]);
   const [images, setImages] = useState<UploadedImage[]>([]);
@@ -113,18 +115,9 @@ export default function CreateListingPage() {
     return selectedCategory?.specTemplate?.fields ?? [];
   }, [selectedCategory]);
 
-  useEffect(() => {
-    if (listingScope === 'SHOP') setContactPhone(identity.shop?.contactPhone ?? '');
-    else if (user?.phone) setContactPhone(user.phone);
-  }, [identity.shop?.contactPhone, listingScope, user?.phone]);
 
-  // Gợi ý khu vực từ hồ sơ; người bán sửa được. Không lấy số nhà vì khu vực tin hiển thị công khai.
-  useEffect(() => {
-    if (listingScope !== 'PERSONAL' || addressPrefilled.current || !user || provinceOptionsLoading) return;
-    addressPrefilled.current = true;
-    const province = getProvinceName(getProvinceCodeFromLocation(user.city, provinceOptions) ?? "", provinceOptions) || user.city;
-    setAddress([user.ward, province].filter((part) => Boolean(part?.trim())).join(", "));
-  }, [listingScope, user, provinceOptions, provinceOptionsLoading]);
+  // Tin cá nhân hiện khu vực của địa chỉ mặc định, ẩn số nhà.
+  const personalArea = [profile?.ward, profile?.city].filter((part) => part?.trim()).join(", ");
 
   const loadingShopAddress = listingScope === "SHOP" && identity.shopQuery.isPending;
   const shopCity = getProvinceName(identity.shop?.provinceCode, provinceOptions) ?? "";
@@ -206,12 +199,6 @@ export default function CreateListingPage() {
       setError("Vui lòng chọn danh mục.");
       return;
     }
-    // Khu vực phải kết thúc bằng tỉnh/thành để lọc tin theo tỉnh/thành hoạt động đúng.
-    if (!draft && listingScope === 'PERSONAL' && !getProvinceCodeFromLocation(address, provinceOptions)) {
-      setError("Vui lòng chọn tỉnh/thành cho địa chỉ.");
-      return;
-    }
-
     if (listingScope === 'SHOP' && (!identity.shop || identity.shop.status !== 'ACTIVE')) {
       setError(identity.shopQuery.isError
         ? 'Không thể tải thông tin cửa hàng. Vui lòng tải lại trước khi đăng.'
@@ -226,8 +213,6 @@ export default function CreateListingPage() {
       finalSpecifications.warrantyText = effectiveWarrantyText;
     if (effectiveTestDaysText)
       finalSpecifications.testDaysText = effectiveTestDaysText;
-    if (contactPhone.trim())
-      finalSpecifications.contactPhone = contactPhone.trim();
     if (warrantyOption !== NO_WARRANTY && distributor.trim())
       finalSpecifications.distributor = distributor.trim();
     if (videoUrl) finalSpecifications.videoUrl = videoUrl;
@@ -242,7 +227,6 @@ export default function CreateListingPage() {
       {},
     );
     finalSpecifications.customSpecs = customSpecs;
-    finalSpecifications.allowInPersonTest = allowInPersonTest;
 
     try {
       const response = await createListingMutation.mutateAsync({
@@ -256,8 +240,9 @@ export default function CreateListingPage() {
           // Chỉ tin cửa hàng nhập tồn kho; tin cá nhân luôn là một món do hệ thống quản lý.
           quantity: listingScope === 'SHOP' && quantity !== '' ? Number(quantity) : undefined,
           itemCondition,
+          ...toPackageSizePayload(packageSize),
           listingScope,
-          city: (listingScope === "SHOP" ? shopCity : address.trim()) || undefined,
+          city: listingScope === "SHOP" ? shopCity || undefined : undefined,
           latitude: listingScope === "PERSONAL" ? user?.latitude : undefined,
           longitude: listingScope === "PERSONAL" ? user?.longitude : undefined,
           specifications: finalSpecifications,
@@ -298,6 +283,19 @@ export default function CreateListingPage() {
               Tải lại cửa hàng
             </Button>
           )}
+        </div>
+      )}
+
+      {contactMissing && (
+        <div
+          role="alert"
+          className="mt-5 flex items-start gap-2 rounded-xl border border-status-danger-border bg-status-danger-soft p-3.5 text-sm text-status-danger-strong"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="flex-1">
+            Cần có số điện thoại và địa chỉ trong hồ sơ để đăng tin.{" "}
+            <Link href="/profile" className="font-semibold underline">Cập nhật hồ sơ</Link>
+          </span>
         </div>
       )}
 
@@ -347,9 +345,11 @@ export default function CreateListingPage() {
               </Label>
             )}
             <Label className={`${labelClass} sm:col-span-2`}>
-              Địa chỉ <span className="text-status-danger">*</span>
+              Khu vực
               {listingScope === "PERSONAL" ? (
-                <AddressPickerField value={address} onChange={setAddress} disabled={loading} />
+                <p className="mt-1.5 flex min-h-11 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-normal text-slate-600">
+                  {loadingProfile ? "Đang tải địa chỉ..." : personalArea || "Chưa có địa chỉ trong hồ sơ"}
+                </p>
               ) : (
                 <p className="mt-1.5 flex min-h-11 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-normal text-slate-600">
                   {loadingShopAddress || (identity.shop?.provinceCode && provinceOptionsLoading)
@@ -359,6 +359,7 @@ export default function CreateListingPage() {
               )}
             </Label>
           </>}
+          packageSize={{ value: packageSize, onChange: setPackageSize, disabled: loading }}
           ai={{ categoryId: selectedCategoryId, categories: availableCategories, onCategoryChange: handleCategoryChange,
             disabled: loading || fetchingCategories }}
           variant="create"
@@ -391,10 +392,6 @@ export default function CreateListingPage() {
             onCustomTestDaysTextChange: setCustomTestDaysText,
             distributor,
             onDistributorChange: setDistributor,
-            contactPhone,
-            onContactPhoneChange: setContactPhone,
-            allowInPersonTest,
-            onAllowInPersonTestChange: setAllowInPersonTest,
           }}
           media={{
             images,
@@ -413,7 +410,7 @@ export default function CreateListingPage() {
           <Button
             type="submit"
             name="intent" value="publish"
-            disabled={loading || uploadingMedia || fetchingCategories || (listingScope === 'SHOP' && identity.shop?.status !== 'ACTIVE')}
+            disabled={loading || uploadingMedia || fetchingCategories || contactMissing || (listingScope === 'SHOP' && identity.shop?.status !== 'ACTIVE')}
             size="lg"
             className="rounded-xl"
           >

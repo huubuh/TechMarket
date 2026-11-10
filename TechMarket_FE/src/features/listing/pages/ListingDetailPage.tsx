@@ -106,11 +106,11 @@ const FALLBACK_SPEC_LABELS: Record<string, string> = {
   warrantyText: "Bảo hành",
   distributor: "Nhà phân phối",
   testDaysText: "Bao test",
-  allowInPersonTest: "Kiểm tra trực tiếp",
 };
 
 const HIDDEN_SPEC_KEYS = new Set([
   "contactPhone",
+  "allowInPersonTest",
   "warrantyMonths",
   "testDays",
   "allowCodShipping",
@@ -402,7 +402,7 @@ export default function ListingDetailPage() {
   }
 
   const contactPhone = String(
-    listing.specifications?.contactPhone || (listing.listingScope === "SHOP" ? listing.shop?.contactPhone : listing.seller.phone) || "",
+    (listing.listingScope === "SHOP" ? listing.shop?.contactPhone : listing.seller.phone) || "",
   );
   const displayName = listing.listingScope === "SHOP" ? listing.shop?.shopName || listing.seller.fullName : listing.seller.fullName;
   const displayAvatar = listing.listingScope === "SHOP" ? listing.shop?.avatarUrl : listing.seller.avatarUrl;
