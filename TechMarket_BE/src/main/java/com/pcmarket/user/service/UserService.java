@@ -47,10 +47,6 @@ public class UserService {
 
         if (request.getFullName() != null) user.setFullName(request.getFullName());
         if (request.getPhone() != null) user.setPhone(request.getPhone());
-        if (request.getCity() != null) user.setCity(request.getCity());
-        if (request.getDistrict() != null) user.setDistrict(request.getDistrict());
-        if (request.getWard() != null) user.setWard(request.getWard());
-        if (request.getAddress() != null) user.setAddress(request.getAddress());
         if (request.getLatitude() != null) user.setLatitude(request.getLatitude());
         if (request.getLongitude() != null) user.setLongitude(request.getLongitude());
         if (request.getAvatarUrl() != null) user.setAvatarUrl(request.getAvatarUrl());

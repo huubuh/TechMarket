@@ -106,6 +106,15 @@ public class Listing {
     private Double longitude;
     private String city;
 
+    // Khu vực tin cá nhân theo địa chỉ người bán.
+    @PrePersist
+    @PreUpdate
+    void syncPersonalArea() {
+        if (listingScope != ListingScope.PERSONAL || seller == null) return;
+        String area = seller.publicArea();
+        if (area != null) city = area;
+    }
+
     @Column(name = "view_count")
     @Builder.Default
     private Integer viewCount = 0;

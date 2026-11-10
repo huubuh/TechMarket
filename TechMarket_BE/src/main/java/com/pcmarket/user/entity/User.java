@@ -105,6 +105,19 @@ public class User {
     @Column(name = "fcm_token")
     private String fcmToken;
 
+    public boolean hasContactInfo() {
+        return hasText(phone) && hasText(address) && hasText(ward) && hasText(city);
+    }
+
+    /** Khu vực hiển thị công khai, không có số nhà. */
+    public String publicArea() {
+        return hasText(ward) && hasText(city) ? ward.trim() + ", " + city.trim() : null;
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
     public enum Role {
         USER, SELLER, ADMIN
     }

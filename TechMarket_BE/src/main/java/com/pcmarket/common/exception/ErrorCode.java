@@ -1,5 +1,6 @@
 package com.pcmarket.common.exception;
 
+import com.pcmarket.user.entity.UserAddress;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -10,6 +11,8 @@ public enum ErrorCode {
     // ===== USER =====
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy người dùng"),
     USER_HAS_HISTORY(HttpStatus.CONFLICT, "Không thể xóa tài khoản có đơn hàng hoặc đánh giá."),
+    ADDRESS_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy địa chỉ."),
+    ADDRESS_LIMIT_REACHED(HttpStatus.CONFLICT, "Chỉ lưu được tối đa " + UserAddress.MAX_PER_USER + " địa chỉ."),
 
     // ===== LISTING =====
     LISTING_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tin đăng"),
