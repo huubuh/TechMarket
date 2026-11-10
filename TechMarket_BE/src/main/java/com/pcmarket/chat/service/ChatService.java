@@ -150,11 +150,11 @@ public class ChatService {
         return new ChatTarget(partner, partnerScope, ConversationType.DIRECT, null);
     }
 
-    // Chỉ chat được với tin đang bán công khai: đã duyệt, không bị hạn chế, cửa hàng còn hoạt động.
+    // Cho chat cả tin vừa bán hết để hai bên còn liên hệ giao nhận.
     private boolean isChattable(Listing listing) {
         boolean shopInactive = listing.getListingScope() == ListingScope.SHOP
                 && !shopRepository.existsByIdAndStatus(listing.getSeller().getId(), ShopStatus.ACTIVE);
-        return listing.getStatus() == ListingStatus.ACTIVE
+        return (listing.getStatus() == ListingStatus.ACTIVE || listing.getStatus() == ListingStatus.SOLD)
                 && !listing.isAdminRestricted()
                 && !shopInactive;
     }
@@ -304,6 +304,16 @@ public class ChatService {
     /** Gửi thẻ đề nghị hoặc tin hệ thống vào hội thoại của tin giữa người mua (danh tính cá nhân) và người bán. */
     public void sendOfferMessage(UUID listingId, UUID buyerId, UUID senderId, MessageType type, String content,
                                  ChatMessageDocument.OfferSnapshot offer) {
+        sendListingMessage(listingId, buyerId, senderId, type, content, offer, null);
+    }
+
+    public void sendOrderMessage(UUID listingId, UUID buyerId, UUID senderId, String content,
+                                 ChatMessageDocument.OrderSnapshot order) {
+        sendListingMessage(listingId, buyerId, senderId, MessageType.SYSTEM, content, null, order);
+    }
+
+    private void sendListingMessage(UUID listingId, UUID buyerId, UUID senderId, MessageType type, String content,
+                                    ChatMessageDocument.OfferSnapshot offer, ChatMessageDocument.OrderSnapshot order) {
         UUID conversationId = findOfferConversationId(listingId, buyerId)
                 .orElseGet(() -> getOrCreateConversation(
                         buyerId, ActorScope.PERSONAL, new CreateConversationRequest(null, listingId, null)).id());
@@ -318,6 +328,7 @@ public class ChatService {
                 .type(type)
                 .content(content)
                 .offer(offer)
+                .order(order)
                 .metadataSynced(false)
                 .createdAt(LocalDateTime.now())
                 .build());

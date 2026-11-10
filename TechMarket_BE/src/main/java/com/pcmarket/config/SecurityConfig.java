@@ -68,6 +68,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/shops", "/shops/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/users/{id}").permitAll()
                 .requestMatchers("/ws-chat/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/payments/vnpay/ipn").permitAll()
+                .requestMatchers(HttpMethod.POST, "/shipping/ghn/webhook").permitAll()
                 // Admin endpoints
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 // All other endpoints require authentication

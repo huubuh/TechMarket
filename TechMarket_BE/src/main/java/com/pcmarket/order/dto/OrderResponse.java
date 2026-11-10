@@ -3,12 +3,14 @@ package com.pcmarket.order.dto;
 import com.pcmarket.order.entity.Order;
 import com.pcmarket.order.entity.OrderStatus;
 import com.pcmarket.order.entity.PaymentMethod;
+import com.pcmarket.order.entity.PaymentStatus;
 import com.pcmarket.order.entity.ShippingMethod;
 import lombok.Builder;
 import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -38,8 +40,22 @@ public class OrderResponse {
     private PaymentMethod paymentMethod;
     private String buyerNote;
     private OrderStatus status;
+    private PaymentStatus paymentStatus;
+    private LocalDateTime paymentDeadline;
+    private LocalDateTime paidAt;
+    private String paymentTransactionNo;
+    private String shippingProvider;
+    private String trackingCode;
+    private LocalDateTime expectedDeliveryAt;
+    private LocalDateTime deliveredAt;
+    private String meetupLocation;
+    private LocalDateTime meetupAt;
+    private String handoverCode;
     private String reviewId;
     private boolean canReview;
+    private List<OrderStatus> allowedActions;
+    private List<OrderHistoryResponse> history;
+    private boolean shippingSimulatorEnabled;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -123,6 +139,16 @@ public class OrderResponse {
                 .paymentMethod(order.getPaymentMethod())
                 .buyerNote(order.getBuyerNote())
                 .status(order.getStatus())
+                .paymentStatus(order.getPaymentStatus())
+                .paymentDeadline(order.getPaymentDeadline())
+                .paidAt(order.getPaidAt())
+                .paymentTransactionNo(order.getPaymentTransactionNo())
+                .shippingProvider(order.getShippingProvider())
+                .trackingCode(order.getTrackingCode())
+                .expectedDeliveryAt(order.getExpectedDeliveryAt())
+                .deliveredAt(order.getDeliveredAt())
+                .meetupLocation(order.getMeetupLocation())
+                .meetupAt(order.getMeetupAt())
                 .createdAt(order.getCreatedAt())
                 .updatedAt(order.getUpdatedAt())
                 .build();

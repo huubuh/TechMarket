@@ -98,10 +98,11 @@ public class ListingServiceImpl implements ListingService {
     public ListingDetailResponse createListing(UUID sellerId, CreateListingRequest request) {
         validate(request);
         User seller = findUser(sellerId);
+        requireContactInfo(seller);
         validateScope(seller, request.listingScope());
-        requirePersonalCity(request.listingScope(), request.city());
         requirePersonalSlot(seller, request.listingScope());
         Listing listing = listingMapper.toEntity(request);
+        requirePackageSize(listing);
         if (request.listingScope() == ListingScope.PERSONAL) listing.setQuantity(Listing.PERSONAL_QUANTITY_LIMIT);
         listing.setSeller(seller);
         listing.setCategory(categoryService.getLeafCategory(request.categoryId()));
@@ -154,8 +155,10 @@ public class ListingServiceImpl implements ListingService {
     public ListingDetailResponse submitListing(UUID id, UUID userId) {
         Listing listing = ownedForUpdate(id, userId);
         requireState(listing.getStatus(), SUBMITTABLE_STATES);
+        requireContactInfo(listing.getSeller());
         validateScope(listing.getSeller(), listing.getListingScope());
         validatePublish(listing);
+        requirePackageSize(listing);
         if (listing.getQuantity() == null || listing.getQuantity() < 1) {
             throw new AppException(ErrorCode.LISTING_NOT_AVAILABLE);
         }
@@ -211,6 +214,8 @@ public class ListingServiceImpl implements ListingService {
         if (published) validatePublish(edited);
         if (contentChanged) applyContentChange(listing, edit, published);
         applyPriceAndStock(listing, request.price(), stock);
+        // Kích thước đóng gói không cần duyệt lại nên cập nhật ngay.
+        listingMapper.patchPackage(request, listing);
         boolean queuedForReview = contentChanged && listing.hasPendingRevision();
         return saveAndRecord(listing, queuedForReview ? ListingAction.SUBMITTED : ListingAction.UPDATED);
     }
@@ -221,6 +226,10 @@ public class ListingServiceImpl implements ListingService {
         Listing listing = ownedForUpdate(id, userId);
         if (listing.getStatus() == ListingStatus.HIDDEN) return detail(listing, true);
         requireState(listing.getStatus(), ListingStatus.ACTIVE, ListingStatus.SOLD);
+        // Tin cá nhân hết hàng là đã bán, không cần ẩn.
+        if (listing.getStatus() == ListingStatus.SOLD && listing.getListingScope() == ListingScope.PERSONAL) {
+            throw new AppException(ErrorCode.LISTING_TRANSITION_INVALID);
+        }
         listing.setStatus(ListingStatus.HIDDEN);
         return saveAndRecord(listing, ListingAction.HIDDEN);
     }
@@ -508,8 +517,10 @@ public class ListingServiceImpl implements ListingService {
         return paged(result);
     }
 
+    // Tin hết hàng vẫn xem được chi tiết nhưng không hiện trong danh sách.
     private boolean isPubliclyVisible(Listing listing) {
-        return listing.getStatus() == ListingStatus.ACTIVE && !listing.isAdminRestricted()
+        return (listing.getStatus() == ListingStatus.ACTIVE || listing.getStatus() == ListingStatus.SOLD)
+                && !listing.isAdminRestricted()
                 && !isSuspendedShopListing(listing);
     }
 
@@ -585,6 +596,15 @@ public class ListingServiceImpl implements ListingService {
     }
 
     // ===== Dùng chung =====
+
+    // Người bán cần số điện thoại và địa chỉ để giao nhận.
+    private void requireContactInfo(User seller) {
+        if (!seller.hasContactInfo()) throw new AppException(ErrorCode.PROFILE_CONTACT_REQUIRED);
+    }
+
+    private void requirePackageSize(Listing listing) {
+        if (!listing.hasPackageSize()) throw new AppException(ErrorCode.LISTING_PACKAGE_REQUIRED);
+    }
 
     private User findUser(UUID id) {
         return userRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));

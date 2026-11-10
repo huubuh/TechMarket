@@ -39,7 +39,7 @@ public final class OrderSpecification {
                         "%" + filter.search().trim().toLowerCase(java.util.Locale.ROOT) + "%"
                 ));
             }
-            if (filter.status() != null) predicates.add(cb.equal(root.get("status"), filter.status()));
+            if (filter.status() != null && !filter.status().isEmpty()) predicates.add(root.get("status").in(filter.status()));
             if (filter.shippingMethod() != null) predicates.add(cb.equal(root.get("shippingMethod"), filter.shippingMethod()));
             return cb.and(predicates.toArray(Predicate[]::new));
         };

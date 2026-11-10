@@ -33,6 +33,10 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
 
     boolean existsByCategoryId(Long categoryId);
 
+    @Modifying
+    @Query("UPDATE Listing l SET l.city = :area WHERE l.seller.id = :sellerId AND l.listingScope = com.pcmarket.listing.entity.ListingScope.PERSONAL")
+    void updatePersonalArea(@Param("sellerId") UUID sellerId, @Param("area") String area);
+
     // Tăng trực tiếp trong DB để không mất lượt khi nhiều người xem cùng lúc.
     @Modifying
     @Query("UPDATE Listing l SET l.viewCount = l.viewCount + 1 WHERE l.id = :id")

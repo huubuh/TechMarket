@@ -3,12 +3,18 @@ package com.pcmarket.order.controller;
 import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.common.dto.ApiResponse;
 import com.pcmarket.order.dto.CreateOrderRequest;
+import com.pcmarket.order.dto.HandoverRequest;
 import com.pcmarket.order.dto.OrderResponse;
 import com.pcmarket.order.dto.OrderFilterRequest;
+import com.pcmarket.order.dto.OrderStatusCount;
+import com.pcmarket.order.dto.SellerOrderSummaryResponse;
+import com.pcmarket.order.dto.ShippingQuoteResponse;
+import com.pcmarket.order.dto.UpdateMeetupRequest;
 import com.pcmarket.order.dto.UpdateOrderStatusRequest;
 import com.pcmarket.order.service.OrderService;
 import com.pcmarket.listing.entity.ListingScope;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +24,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/orders")
@@ -29,11 +37,20 @@ public class OrderController {
     @PostMapping
     public ResponseEntity<ApiResponse<OrderResponse>> createOrder(
             @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestHeader(value = "Idempotency-Key", required = false) @Size(max = 64) String idempotencyKey,
             @Valid @RequestBody CreateOrderRequest request
     ) {
-        OrderResponse response = orderService.createOrder(currentUser.getId(), request);
+        OrderResponse response = orderService.createOrder(currentUser.getId(), request, idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Đặt hàng thành công", response));
+    }
+
+    @PostMapping("/shipping-quote")
+    public ResponseEntity<ApiResponse<ShippingQuoteResponse>> quoteShipping(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody CreateOrderRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.quoteShipping(currentUser.getId(), request)));
     }
 
     @GetMapping("/bought")
@@ -57,6 +74,29 @@ public class OrderController {
         return ResponseEntity.ok(ApiResponse.success(page));
     }
 
+    @GetMapping("/bought/status-counts")
+    public ResponseEntity<ApiResponse<List<OrderStatusCount>>> countBoughtByStatus(
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.countBoughtByStatus(currentUser.getId())));
+    }
+
+    @GetMapping("/sold/status-counts")
+    public ResponseEntity<ApiResponse<List<OrderStatusCount>>> countSoldByStatus(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(defaultValue = "PERSONAL") ListingScope listingScope
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.countSoldByStatus(currentUser.getId(), listingScope)));
+    }
+
+    @GetMapping("/sold/summary")
+    public ResponseEntity<ApiResponse<SellerOrderSummaryResponse>> getSoldSummary(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(defaultValue = "PERSONAL") ListingScope listingScope
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.getSoldSummary(currentUser.getId(), listingScope)));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<OrderResponse>> getOrder(
             @AuthenticationPrincipal CustomUserDetails currentUser,
@@ -76,5 +116,27 @@ public class OrderController {
     ) {
         OrderResponse response = orderService.updateOrderStatus(currentUser.getId(), id, listingScope, request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái đơn hàng thành công", response));
+    }
+
+    @PostMapping("/{id}/handover")
+    public ResponseEntity<ApiResponse<OrderResponse>> confirmHandover(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Actor-Scope", defaultValue = "PERSONAL") ListingScope listingScope,
+            @Valid @RequestBody HandoverRequest request
+    ) {
+        OrderResponse response = orderService.confirmHandover(currentUser.getId(), id, listingScope, request);
+        return ResponseEntity.ok(ApiResponse.success("Đã xác nhận giao hàng", response));
+    }
+
+    @PatchMapping("/{id}/meetup")
+    public ResponseEntity<ApiResponse<OrderResponse>> updateMeetup(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Actor-Scope", defaultValue = "PERSONAL") ListingScope listingScope,
+            @Valid @RequestBody UpdateMeetupRequest request
+    ) {
+        OrderResponse response = orderService.updateMeetup(currentUser.getId(), id, listingScope, request);
+        return ResponseEntity.ok(ApiResponse.success("Đã cập nhật điểm hẹn", response));
     }
 }

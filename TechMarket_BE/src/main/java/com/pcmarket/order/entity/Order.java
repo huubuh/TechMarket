@@ -2,6 +2,7 @@ package com.pcmarket.order.entity;
 
 import com.pcmarket.user.entity.User;
 import com.pcmarket.listing.entity.Listing;
+import com.pcmarket.listing.entity.ListingScope;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -85,6 +86,57 @@ public class Order {
     @Column(nullable = false)
     private OrderStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false)
+    private PaymentStatus paymentStatus;
+
+    @Column(name = "payment_deadline")
+    private LocalDateTime paymentDeadline;
+
+    @Column(name = "paid_at")
+    private LocalDateTime paidAt;
+
+    @Column(name = "payment_transaction_no")
+    private String paymentTransactionNo;
+
+    @Column(name = "shipping_provider")
+    private String shippingProvider;
+
+    @Column(name = "tracking_code")
+    private String trackingCode;
+
+    @Column(name = "expected_delivery_at")
+    private LocalDateTime expectedDeliveryAt;
+
+    @Column(name = "delivered_at")
+    private LocalDateTime deliveredAt;
+
+    @Column(name = "meetup_location")
+    private String meetupLocation;
+
+    @Column(name = "meetup_at")
+    private LocalDateTime meetupAt;
+
+    @Column(name = "handover_code")
+    private String handoverCode;
+
+    @Builder.Default
+    @Column(name = "handover_attempts", nullable = false)
+    private Integer handoverAttempts = 0;
+
+    @Column(name = "handover_locked_until")
+    private LocalDateTime handoverLockedUntil;
+
+    // Mốc nhắc và tự hoàn tất đơn.
+    @Column(name = "handover_due_at")
+    private LocalDateTime handoverDueAt;
+
+    @Column(name = "handover_reminded_at")
+    private LocalDateTime handoverRemindedAt;
+
+    @Column(name = "idempotency_key")
+    private String idempotencyKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -101,6 +153,20 @@ public class Order {
         if (this.shippingFee == null) {
             this.shippingFee = BigDecimal.ZERO;
         }
+        if (this.paymentStatus == null) {
+            this.paymentStatus = PaymentStatus.UNPAID;
+        }
+    }
+
+    public void markPaid(String transactionNo) {
+        this.paymentStatus = PaymentStatus.PAID;
+        this.paidAt = LocalDateTime.now();
+        if (transactionNo != null) this.paymentTransactionNo = transactionNo;
+    }
+
+    // Điểm hẹn của đơn gặp trực tiếp.
+    public boolean needsMeetup() {
+        return shippingMethod == ShippingMethod.IN_PERSON && listing.getListingScope() == ListingScope.PERSONAL;
     }
 
     @PreUpdate

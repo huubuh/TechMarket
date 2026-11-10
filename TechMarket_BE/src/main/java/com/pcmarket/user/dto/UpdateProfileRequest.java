@@ -11,10 +11,6 @@ public class UpdateProfileRequest {
     private String fullName;
 
     private String phone;
-    private String city;
-    private String district;
-    private String ward;
-    private String address;
     private Double latitude;
     private Double longitude;
     private String avatarUrl;

@@ -75,7 +75,7 @@ public class ReviewService {
                 .targetScope(review.getTargetScope().name())
                 .listingId(review.getListing() != null ? review.getListing().getId().toString() : null)
                 .listingTitle(review.getListing() != null ? review.getListing().getTitle() : null)
-                .verifiedPurchase(review.getPurchaseOrder() != null)
+                .listingImageUrl(review.getListing() != null ? review.getListing().primaryImageUrl() : null)
                 .rating(review.getRating())
                 .comment(review.getComment())
                 .createdAt(review.getCreatedAt())
