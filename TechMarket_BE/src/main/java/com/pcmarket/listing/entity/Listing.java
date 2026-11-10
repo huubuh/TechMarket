@@ -106,6 +106,19 @@ public class Listing {
     private Double longitude;
     private String city;
 
+    // Kích thước đóng gói; tin cũ có thể chưa khai.
+    @Column(name = "package_weight_grams")
+    private Integer packageWeightGrams;
+
+    @Column(name = "package_length_cm")
+    private Integer packageLengthCm;
+
+    @Column(name = "package_width_cm")
+    private Integer packageWidthCm;
+
+    @Column(name = "package_height_cm")
+    private Integer packageHeightCm;
+
     // Khu vực tin cá nhân theo địa chỉ người bán.
     @PrePersist
     @PreUpdate
@@ -113,6 +126,11 @@ public class Listing {
         if (listingScope != ListingScope.PERSONAL || seller == null) return;
         String area = seller.publicArea();
         if (area != null) city = area;
+    }
+
+    public boolean hasPackageSize() {
+        return packageWeightGrams != null && packageLengthCm != null
+                && packageWidthCm != null && packageHeightCm != null;
     }
 
     @Column(name = "view_count")

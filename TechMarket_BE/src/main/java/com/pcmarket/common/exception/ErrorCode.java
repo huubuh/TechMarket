@@ -11,6 +11,7 @@ public enum ErrorCode {
     // ===== USER =====
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy người dùng"),
     USER_HAS_HISTORY(HttpStatus.CONFLICT, "Không thể xóa tài khoản có đơn hàng hoặc đánh giá."),
+    PROFILE_CONTACT_REQUIRED(HttpStatus.BAD_REQUEST, "Vui lòng cập nhật số điện thoại và địa chỉ trong hồ sơ trước."),
     ADDRESS_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy địa chỉ."),
     ADDRESS_LIMIT_REACHED(HttpStatus.CONFLICT, "Chỉ lưu được tối đa " + UserAddress.MAX_PER_USER + " địa chỉ."),
 
@@ -29,6 +30,7 @@ public enum ErrorCode {
     LISTING_STOCK_CHANGED(HttpStatus.CONFLICT, "Tồn kho đã thay đổi. Hãy tải lại dữ liệu trước khi lưu."),
     LISTING_NOT_AVAILABLE(HttpStatus.CONFLICT, "Tin đăng hiện không đủ điều kiện mua"),
     LISTING_ARCHIVED(HttpStatus.CONFLICT, "Tin đã được ẩn và không thể chỉnh sửa."),
+    LISTING_PACKAGE_REQUIRED(HttpStatus.BAD_REQUEST, "Vui lòng nhập khối lượng và kích thước đóng gói của sản phẩm."),
     LISTING_CITY_REQUIRED(HttpStatus.BAD_REQUEST,
             "Tin cá nhân cần có khu vực (tỉnh/thành). Hãy chọn địa chỉ trước khi gửi duyệt."),
     LISTING_CATEGORY_LOCKED(HttpStatus.CONFLICT,

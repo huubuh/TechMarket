@@ -50,6 +50,13 @@ public interface ListingMapper {
     @Mapping(target = "quantity", ignore = true)
     void patchContent(UpdateListingRequest request, @MappingTarget Listing listing);
 
+    @BeanMapping(ignoreByDefault = true, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "packageWeightGrams", source = "packageWeightGrams")
+    @Mapping(target = "packageLengthCm", source = "packageLengthCm")
+    @Mapping(target = "packageWidthCm", source = "packageWidthCm")
+    @Mapping(target = "packageHeightCm", source = "packageHeightCm")
+    void patchPackage(UpdateListingRequest request, @MappingTarget Listing listing);
+
     @Mapping(target = "categoryId", source = "category.id")
     ListingContent toContent(Listing listing);
 
