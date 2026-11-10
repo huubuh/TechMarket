@@ -3,10 +3,8 @@ package com.pcmarket.notification.controller;
 import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.common.dto.ApiResponse;
 import com.pcmarket.common.dto.PagedResponse;
-import com.pcmarket.notification.dto.FcmTokenRequest;
 import com.pcmarket.notification.dto.NotificationResponse;
 import com.pcmarket.notification.service.NotificationService;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -50,13 +48,5 @@ public class NotificationController {
             @AuthenticationPrincipal CustomUserDetails currentUser) {
         notificationService.markAllAsRead(currentUser.getId());
         return ResponseEntity.ok(ApiResponse.success("Đã đánh dấu tất cả thông báo là đã đọc", null));
-    }
-
-    @PostMapping("/fcm-token")
-    public ResponseEntity<ApiResponse<Void>> updateFcmToken(
-            @AuthenticationPrincipal CustomUserDetails currentUser,
-            @Valid @RequestBody FcmTokenRequest request) {
-        notificationService.updateFcmToken(currentUser.getId(), request.getFcmToken());
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật FCM Token thành công", null));
     }
 }

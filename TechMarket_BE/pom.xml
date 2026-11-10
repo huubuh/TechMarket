@@ -129,13 +129,6 @@
             <version>${cloudinary.version}</version>
         </dependency>
 
-        <!-- ===== FIREBASE ADMIN ===== -->
-        <dependency>
-            <groupId>com.google.firebase</groupId>
-            <artifactId>firebase-admin</artifactId>
-            <version>9.2.0</version>
-        </dependency>
-
         <!-- ===== AI / RAG ===== -->
         <dependency>
             <groupId>dev.langchain4j</groupId>

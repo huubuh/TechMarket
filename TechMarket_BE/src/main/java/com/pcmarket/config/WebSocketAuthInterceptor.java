@@ -2,6 +2,7 @@ package com.pcmarket.config;
 
 import com.pcmarket.auth.security.JwtTokenProvider;
 import com.pcmarket.auth.security.UserDetailsServiceImpl;
+import com.pcmarket.common.realtime.UserSignalSender;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -63,9 +64,10 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
         if (StompCommand.SUBSCRIBE.equals(command)) {
             String destination = accessor.getDestination();
-            String ownDestination = USER_CHAT_TOPIC_PREFIX + accessor.getUser().getName();
-            if (!ownDestination.equals(destination)) {
-                throw new MessagingException("Chỉ được subscribe kênh chat của chính mình");
+            String userId = accessor.getUser().getName();
+            if (!(USER_CHAT_TOPIC_PREFIX + userId).equals(destination)
+                    && !(UserSignalSender.TOPIC_PREFIX + userId).equals(destination)) {
+                throw new MessagingException("Chỉ được subscribe kênh của chính mình");
             }
         }
 

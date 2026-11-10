@@ -1,14 +1,14 @@
 package com.pcmarket.notification.service;
 
 import com.pcmarket.common.dto.PagedResponse;
+import com.pcmarket.common.realtime.UserSignal;
 import com.pcmarket.notification.dto.NotificationResponse;
 import com.pcmarket.notification.entity.Notification;
 import com.pcmarket.notification.entity.NotificationType;
 import com.pcmarket.notification.repository.NotificationRepository;
 import com.pcmarket.user.entity.User;
-import com.pcmarket.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -20,12 +20,10 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
-    private final UserRepository userRepository;
-    private final FcmService fcmService;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public Notification createNotification(User recipient, String title, String message, NotificationType type, String targetUrl) {
@@ -41,14 +39,7 @@ public class NotificationService {
                 .build();
 
         Notification saved = notificationRepository.save(notification);
-
-        // Async Push Notification via FCM
-        try {
-            fcmService.sendPushNotification(recipient.getFcmToken(), title, message, targetUrl);
-        } catch (Exception e) {
-            log.warn("Failed to trigger FCM push notification: {}", e.getMessage());
-        }
-
+        events.publishEvent(new UserSignal(recipient.getId(), UserSignal.Type.NOTIFICATION));
         return saved;
     }
 
@@ -89,14 +80,5 @@ public class NotificationService {
     @Transactional
     public void markAllAsRead(UUID recipientId) {
         notificationRepository.markAllAsReadByRecipientId(recipientId);
-    }
-
-    @Transactional
-    public void updateFcmToken(UUID userId, String fcmToken) {
-        userRepository.findById(userId).ifPresent(user -> {
-            user.setFcmToken(fcmToken);
-            userRepository.save(user);
-            log.info("Updated FCM Token for user {}", userId);
-        });
     }
 }

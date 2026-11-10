@@ -102,9 +102,6 @@ public class User {
     @Column(name = "last_seen_at")
     private LocalDateTime lastSeenAt;
 
-    @Column(name = "fcm_token")
-    private String fcmToken;
-
     public boolean hasContactInfo() {
         return hasText(phone) && hasText(address) && hasText(ward) && hasText(city);
     }
