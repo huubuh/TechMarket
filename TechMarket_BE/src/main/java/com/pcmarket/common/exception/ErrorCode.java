@@ -1,5 +1,6 @@
 package com.pcmarket.common.exception;
 
+import com.pcmarket.listing.dto.request.ListingLimits;
 import com.pcmarket.user.entity.UserAddress;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,7 @@ public enum ErrorCode {
     PROFILE_CONTACT_REQUIRED(HttpStatus.BAD_REQUEST, "Vui lòng cập nhật số điện thoại và địa chỉ trong hồ sơ trước."),
     ADDRESS_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy địa chỉ."),
     ADDRESS_LIMIT_REACHED(HttpStatus.CONFLICT, "Chỉ lưu được tối đa " + UserAddress.MAX_PER_USER + " địa chỉ."),
+    SELLER_CONTACT_MISSING(HttpStatus.CONFLICT, "Người bán chưa cập nhật số điện thoại và địa chỉ nên chưa thể đặt mua."),
 
     // ===== LISTING =====
     LISTING_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tin đăng"),
@@ -58,6 +60,24 @@ public enum ErrorCode {
     ORDER_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền thao tác đơn hàng này"),
     ORDER_SCOPE_MISMATCH(HttpStatus.FORBIDDEN, "Đơn hàng không thuộc chế độ quản lý hiện tại"),
     ORDER_TRANSITION_INVALID(HttpStatus.CONFLICT, "Trạng thái đơn hàng không cho phép thao tác này"),
+    CANCEL_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Vui lòng chọn lý do hủy đơn."),
+    HANDOVER_CODE_INVALID(HttpStatus.BAD_REQUEST, "Mã bàn giao không đúng. Hãy hỏi lại mã trong đơn của người mua."),
+    HANDOVER_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "Nhập sai mã quá nhiều lần. Vui lòng thử lại sau 15 phút."),
+    MEETUP_REQUIRED(HttpStatus.BAD_REQUEST, "Vui lòng nhập địa điểm và thời gian hẹn sau thời điểm hiện tại."),
+
+    // ===== PAYMENT =====
+    PAYMENT_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "Thanh toán VNPay chưa sẵn sàng. Vui lòng chọn thanh toán khi nhận hàng."),
+    PAYMENT_EXPIRED(HttpStatus.CONFLICT, "Đơn hàng đã quá hạn thanh toán."),
+    PAYMENT_SIGNATURE_INVALID(HttpStatus.BAD_REQUEST, "Kết quả thanh toán không hợp lệ."),
+
+    // ===== SHIPPING =====
+    SHIPPING_ADDRESS_INVALID(HttpStatus.BAD_REQUEST, "Vui lòng chọn địa chỉ nhận hàng."),
+    SHIPPING_PROVIDER_ERROR(HttpStatus.BAD_GATEWAY, "Đơn vị vận chuyển chưa xử lý được yêu cầu. Vui lòng kiểm tra địa chỉ hoặc thử lại sau."),
+    SHIPPING_PARCEL_TOO_LARGE(HttpStatus.BAD_REQUEST, "Đơn vượt giới hạn vận chuyển (tối đa "
+            + ListingLimits.PACKAGE_WEIGHT_MAX_GRAMS / 1000 + "kg, mỗi cạnh " + ListingLimits.PACKAGE_SIDE_MAX_CM
+            + "cm). Hãy giảm số lượng hoặc chọn nhận trực tiếp."),
+    SHIPPING_SIMULATOR_DISABLED(HttpStatus.FORBIDDEN, "Chỉ giả lập vận chuyển được trên môi trường thử nghiệm."),
+    WEBHOOK_UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Webhook không hợp lệ."),
 
     // ===== OFFER =====
     OFFER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đề nghị giá"),

@@ -1,5 +1,7 @@
 package com.pcmarket.chat.document;
 
+import com.pcmarket.listing.entity.ListingScope;
+
 import com.pcmarket.chat.enums.MessageType;
 import com.pcmarket.offer.entity.OfferActor;
 import com.pcmarket.offer.entity.OfferStatus;
@@ -67,6 +69,8 @@ public class ChatMessageDocument {
     /** Chỉ có ở tin loại OFFER; bản sao để hiển thị, dữ liệu gốc nằm ở bảng offers. */
     private OfferSnapshot offer;
 
+    private OrderSnapshot order;
+
     @Builder.Default
     private boolean metadataSynced = false;
 
@@ -129,5 +133,15 @@ public class ChatMessageDocument {
         private OfferStatus status;
         private OfferActor createdBy;
         private LocalDateTime expiresAt;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class OrderSnapshot {
+        private Long orderId;
+        private String buyerId;
+        private ListingScope listingScope;
     }
 }

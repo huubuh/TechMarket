@@ -1,6 +1,6 @@
 package com.pcmarket.order.entity;
 
 public enum ShippingMethod {
-    COD,
+    DELIVERY,
     IN_PERSON
 }

@@ -1,5 +1,7 @@
 package com.pcmarket.chat.dto.response;
 
+import com.pcmarket.listing.entity.ListingScope;
+
 import com.pcmarket.chat.enums.MessageType;
 import com.pcmarket.offer.entity.OfferActor;
 import com.pcmarket.offer.entity.OfferStatus;
@@ -22,6 +24,7 @@ public record MessageResponse(
         MessageReferenceResponse forwardedFrom,
         List<ReactionResponse> reactions,
         OfferSummary offer,
+        OrderSummary order,
         LocalDateTime createdAt,
         boolean readByRecipient
 ) {
@@ -33,5 +36,8 @@ public record MessageResponse(
             OfferActor createdBy,
             LocalDateTime expiresAt
     ) {
+    }
+
+    public record OrderSummary(Long orderId, UUID buyerId, ListingScope listingScope) {
     }
 }

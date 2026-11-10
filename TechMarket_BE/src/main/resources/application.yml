@@ -98,6 +98,20 @@ app:
     moderation:
       url: ${AI_SERVICE_URL:}
       token: ${AI_SERVICE_TOKEN:}
+  # ===== VNPay =====
+  payment:
+    vnpay:
+      pay-url: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+      tmn-code: ${VNPAY_TMN_CODE:}
+      hash-secret: ${VNPAY_HASH_SECRET:}
+      return-url: http://localhost:3000/payment/vnpay-return
+  # ===== GHN  =====
+  shipping:
+    ghn:
+      base-url: ${GHN_BASE_URL:https://dev-online-gateway.ghn.vn}
+      token: ${GHN_TOKEN:}
+      shop-id: ${GHN_SHOP_ID:}
+      webhook-token: ${GHN_WEBHOOK_TOKEN:}
   # ===== JWT =====
   jwt:
     secret: ${JWT_SECRET:pcmarket-super-secret-key-that-is-at-least-256-bits-long-for-hs256}

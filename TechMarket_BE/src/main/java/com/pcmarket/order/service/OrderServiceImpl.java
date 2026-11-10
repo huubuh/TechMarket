@@ -7,65 +7,128 @@ import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
 import com.pcmarket.listing.repository.ListingRepository;
+import com.pcmarket.offer.service.OfferService;
 import com.pcmarket.order.dto.CreateOrderRequest;
+import com.pcmarket.order.dto.HandoverRequest;
 import com.pcmarket.order.dto.OrderFilterRequest;
 import com.pcmarket.order.dto.OrderResponse;
+import com.pcmarket.order.dto.OrderAmountTotal;
+import com.pcmarket.order.dto.OrderStatusAmount;
+import com.pcmarket.order.dto.OrderStatusCount;
+import com.pcmarket.order.dto.SellerOrderSummaryResponse;
+import com.pcmarket.order.dto.ShippingQuoteResponse;
+import com.pcmarket.order.dto.UpdateMeetupRequest;
 import com.pcmarket.order.dto.UpdateOrderStatusRequest;
 import com.pcmarket.order.entity.Order;
+import com.pcmarket.order.entity.OrderActor;
 import com.pcmarket.order.entity.OrderStatus;
+import com.pcmarket.order.entity.PaymentMethod;
 import com.pcmarket.order.entity.ShippingMethod;
+import com.pcmarket.order.mapper.OrderMapper;
 import com.pcmarket.order.repository.OrderRepository;
 import com.pcmarket.order.repository.OrderSpecification;
+import com.pcmarket.order.repository.OrderStatusHistoryRepository;
+import com.pcmarket.payment.service.PaymentService;
 import com.pcmarket.review.repository.ReviewRepository;
-import com.pcmarket.notification.entity.NotificationType;
-import com.pcmarket.notification.service.NotificationService;
-import com.pcmarket.offer.service.OfferService;
+import com.pcmarket.shipping.service.ShippingService;
 import com.pcmarket.shop.entity.ShopStatus;
 import com.pcmarket.shop.repository.ShopRepository;
 import com.pcmarket.user.entity.User;
+import com.pcmarket.user.entity.UserAddress;
 import com.pcmarket.user.repository.UserRepository;
+import com.pcmarket.user.service.UserAddressService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Random;
-import java.util.UUID;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class OrderServiceImpl implements OrderService {
+    private static final Duration PAYMENT_TIMEOUT = Duration.ofMinutes(15);
+    // Tin cửa hàng tính mốc nhắc từ lúc xác nhận.
+    private static final Duration SHOP_PICKUP_WINDOW = Duration.ofDays(1);
+    private static final int HANDOVER_MAX_ATTEMPTS = 5;
+    private static final Duration HANDOVER_LOCK = Duration.ofMinutes(15);
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private final OrderRepository orderRepository;
+    private final OrderStatusHistoryRepository historyRepository;
+    private final OrderMapper orderMapper;
+    private final OrderWorkflow orderWorkflow;
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
-    private final NotificationService notificationService;
     private final ShopRepository shopRepository;
     private final ReviewRepository reviewRepository;
     private final OfferService offerService;
+    private final PaymentService paymentService;
+    private final ShippingService shippingService;
+    private final UserAddressService userAddressService;
+    private final TransactionTemplate transactions;
 
     @Override
-    @Transactional
-    public OrderResponse createOrder(UUID buyerId, CreateOrderRequest request) {
+    @Transactional(readOnly = true)
+    public ShippingQuoteResponse quoteShipping(UUID buyerId, CreateOrderRequest request) {
+        if (request.getShippingMethod() != ShippingMethod.DELIVERY) return new ShippingQuoteResponse(BigDecimal.ZERO);
+        requireDeliveryAddress(request);
+        User buyer = userRepository.findById(buyerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng không tồn tại"));
+        Listing listing = listingRepository.findById(request.getListingId())
+                .orElseThrow(() -> new ResourceNotFoundException("Bài đăng không tồn tại"));
+        requireContactInfo(buyer, listing);
+        int quantity = request.getOfferId() != null ? 1 : Math.max(1, request.getQuantity());
+        BigDecimal unitPrice = listing.getPrice() != null ? listing.getPrice() : BigDecimal.ZERO;
+        Order draft = buildOrder(null, buyer, listing, request, unitPrice, quantity);
+        return new ShippingQuoteResponse(shippingService.quoteFee(draft));
+    }
+
+    @Override
+    public OrderResponse createOrder(UUID buyerId, CreateOrderRequest request, String idempotencyKey) {
+        boolean online = request.getPaymentMethod() == PaymentMethod.VNPAY;
+        if (online && !paymentService.isVnPayAvailable()) throw new AppException(ErrorCode.PAYMENT_NOT_CONFIGURED);
+        // Hỏi phí ship trước khi khóa tin để không giữ khóa lâu.
+        BigDecimal shippingFee = transactions.execute(status -> quoteShipping(buyerId, request).shippingFee());
+        return transactions.execute(status -> placeOrder(buyerId, request, idempotencyKey, shippingFee));
+    }
+
+    private OrderResponse placeOrder(UUID buyerId, CreateOrderRequest request, String idempotencyKey,
+                                     BigDecimal shippingFee) {
         User buyer = userRepository.findById(buyerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng không tồn tại"));
         Listing listing = listingRepository.findByIdForUpdate(request.getListingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Bài đăng không tồn tại"));
 
+        // Gửi lại yêu cầu thì trả về đơn đã tạo.
+        String key = StringUtils.hasText(idempotencyKey) ? idempotencyKey.trim() : null;
+        if (key != null) {
+            var existing = orderRepository.findByBuyer_IdAndIdempotencyKey(buyerId, key);
+            if (existing.isPresent()) return toOrderResponse(existing.get(), true, null);
+        }
+
         if (listing.getSeller().getId().equals(buyerId)) {
             throw new IllegalArgumentException("Bạn không thể đặt mua sản phẩm của chính mình");
         }
+        requireContactInfo(buyer, listing);
         if (listing.getStatus() != ListingStatus.ACTIVE || listing.isAdminRestricted()) {
             throw new AppException(ErrorCode.LISTING_NOT_AVAILABLE);
         }
@@ -88,26 +151,14 @@ public class OrderServiceImpl implements OrderService {
 
         BigDecimal unitPrice = agreedPrice != null ? agreedPrice
                 : listing.getPrice() != null ? listing.getPrice() : BigDecimal.ZERO;
-        Order order = Order.builder()
-                .orderCode(generateOrderCode())
-                .buyer(buyer)
-                .seller(listing.getSeller())
-                .listing(listing)
-                .quantity(requestedQty)
-                .price(unitPrice)
-                .totalAmount(unitPrice.multiply(BigDecimal.valueOf(requestedQty)))
-                .shippingFee(BigDecimal.ZERO)
-                .receiverName(request.getReceiverName().trim())
-                .receiverPhone(request.getReceiverPhone().trim())
-                .shippingAddress(request.getShippingAddress().trim())
-                .shippingCity(trimToNull(request.getShippingCity()))
-                .shippingDistrict(trimToNull(request.getShippingDistrict()))
-                .shippingWard(trimToNull(request.getShippingWard()))
-                .shippingMethod(request.getShippingMethod())
-                .paymentMethod(request.getPaymentMethod())
-                .buyerNote(trimToNull(request.getBuyerNote()))
-                .status(OrderStatus.PENDING)
-                .build();
+        Order order = buildOrder(generateOrderCode(), buyer, listing, request, unitPrice, requestedQty);
+        order.setIdempotencyKey(key);
+        if (request.getPaymentMethod() == PaymentMethod.VNPAY) {
+            order.setStatus(OrderStatus.AWAITING_PAYMENT);
+            order.setPaymentDeadline(LocalDateTime.now().plus(PAYMENT_TIMEOUT));
+        }
+        order.setShippingFee(shippingFee);
+        order.setTotalAmount(order.getTotalAmount().add(shippingFee));
 
         Order saved = orderRepository.save(order);
         if (listing.getQuantity() != null) {
@@ -117,11 +168,9 @@ public class OrderServiceImpl implements OrderService {
             listingRepository.save(listing);
         }
 
-        notifySafely(listing.getSeller(), "Đơn hàng mới #" + saved.getOrderCode(),
-                buyer.getFullName() + " vừa đặt mua " + listing.getTitle() + " (x" + requestedQty + ")",
-                salesUrl(listing.getListingScope(), saved.getId()), NotificationType.ORDER_CREATED);
+        orderWorkflow.recordCreated(saved);
         log.info("Order created successfully: orderCode={}, buyerId={}, listingId={}", saved.getOrderCode(), buyerId, listing.getId());
-        return toOrderResponse(saved, false, null);
+        return toOrderResponse(saved, true, null);
     }
 
     @Override
@@ -138,12 +187,48 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
+    public SellerOrderSummaryResponse getSoldSummary(UUID sellerId, ListingScope listingScope) {
+        List<OrderStatusAmount> totals = orderRepository.sumSellerAmountsByStatus(sellerId, listingScope);
+        return new SellerOrderSummaryResponse(
+                sumOf(totals, Set.of(OrderStatus.COMPLETED)),
+                sumOf(totals, Set.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.SHIPPING, OrderStatus.DELIVERED)));
+    }
+
+    private OrderAmountTotal sumOf(List<OrderStatusAmount> totals, Set<OrderStatus> statuses) {
+        BigDecimal amount = BigDecimal.ZERO;
+        long count = 0;
+        for (OrderStatusAmount total : totals) {
+            if (!statuses.contains(total.status())) continue;
+            amount = amount.add(total.amount());
+            count += total.count();
+        }
+        return new OrderAmountTotal(amount, count);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderStatusCount> countBoughtByStatus(UUID buyerId) {
+        return orderRepository.countBoughtByStatus(buyerId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderStatusCount> countSoldByStatus(UUID sellerId, ListingScope listingScope) {
+        return orderRepository.countSoldByStatus(sellerId, listingScope);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public OrderResponse getOrder(UUID userId, Long orderId, ListingScope listingScope) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
-        OrderActor actor = requireParticipant(order, userId);
+        OrderActorRole actor = requireParticipant(order, userId);
         verifySellerScope(order, actor, listingScope, null);
-        return toOrderResponse(order, actor.buyer(), findReviewId(order.getId()));
+        OrderResponse response = toOrderResponse(order, actor.buyer(), findReviewId(order.getId()));
+        response.setHistory(orderMapper.toHistoryResponses(
+                historyRepository.findByOrder_IdOrderByCreatedAtAscIdAsc(order.getId())));
+        response.setShippingSimulatorEnabled(shippingService.isSimulatorEnabled());
+        return response;
     }
 
     @Override
@@ -151,7 +236,7 @@ public class OrderServiceImpl implements OrderService {
     public OrderResponse updateOrderStatus(UUID userId, Long orderId, ListingScope listingScope, UpdateOrderStatusRequest request) {
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
-        OrderActor actor = requireParticipant(order, userId);
+        OrderActorRole actor = requireParticipant(order, userId);
 
         // For seller cancellations, lock before reading listing scope. Reading the lazy listing first
         // would leave a stale managed entity in this transaction during concurrent cancellations.
@@ -163,33 +248,148 @@ public class OrderServiceImpl implements OrderService {
 
         OrderStatus target = request.getStatus();
         if (order.getStatus() == target) return toOrderResponse(order, actor.buyer(), findReviewId(order.getId()));
-        validateTransition(order, actor.buyer(), actor.seller(), target);
-        if (target == OrderStatus.CANCELLED) restoreListingQuantity(order, lockedListing);
-
-        order.setStatus(target);
-        Order saved = orderRepository.save(order);
-        User recipient = actor.seller() ? order.getBuyer() : order.getSeller();
-        String targetUrl = switch (target) {
-            case CONFIRMED, SHIPPING -> buyerOrdersUrl(saved.getId());
-            case COMPLETED -> salesUrl(order.getListing().getListingScope(), saved.getId());
-            case CANCELLED -> actor.buyer()
-                    ? salesUrl(order.getListing().getListingScope(), saved.getId())
-                    : buyerOrdersUrl(saved.getId());
-            case PENDING -> buyerOrdersUrl(saved.getId());
+        OrderActor by = actor.buyer() ? OrderActor.BUYER : OrderActor.SELLER;
+        orderWorkflow.requireAllowed(order, target, by);
+        Order saved = switch (target) {
+            case CANCELLED -> {
+                // Hủy đơn phải nêu lý do.
+                if (!StringUtils.hasText(request.getReason())) throw new AppException(ErrorCode.CANCEL_REASON_REQUIRED);
+                yield orderWorkflow.cancel(order, by, request.getReason().trim(), lockedListing);
+            }
+            case CONFIRMED -> {
+                if (order.needsMeetup()) applyMeetup(order, request.getMeetupLocation(), request.getMeetupAt());
+                if (order.getShippingMethod() == ShippingMethod.IN_PERSON) startHandover(order);
+                if (order.needsMeetup()) publishMeetup(order, "Đã xác nhận đơn #" + order.getOrderCode() + ". " + meetupNote(order));
+                yield orderWorkflow.moveTo(order, target, by, order.needsMeetup() ? meetupNote(order) : null);
+            }
+            case SHIPPING -> {
+                shippingService.createShipment(order);
+                yield orderWorkflow.moveTo(order, OrderStatus.SHIPPING, by, "Đã tạo vận đơn " + order.getTrackingCode());
+            }
+            default -> orderWorkflow.moveTo(order, target, by, null);
         };
-        notifySafely(recipient, "Cập nhật đơn hàng #" + saved.getOrderCode(), notificationMessage(target),
-                targetUrl, NotificationType.ORDER_STATUS_CHANGED);
         return toOrderResponse(saved, actor.buyer(), findReviewId(saved.getId()));
     }
 
-    private OrderActor requireParticipant(Order order, UUID userId) {
+    @Override
+    @Transactional
+    public OrderResponse updateMeetup(UUID userId, Long orderId, ListingScope listingScope, UpdateMeetupRequest request) {
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
+        OrderActorRole actor = requireParticipant(order, userId);
+        if (!actor.seller()) throw new AppException(ErrorCode.ORDER_FORBIDDEN);
+        verifySellerScope(order, actor, listingScope, null);
+        // Chỉ đổi được khi đã hẹn và hai bên chưa giao nhận.
+        if (order.getStatus() != OrderStatus.CONFIRMED || !order.needsMeetup()) {
+            throw new AppException(ErrorCode.ORDER_TRANSITION_INVALID);
+        }
+        applyMeetup(order, request.location(), request.meetupAt());
+        // Đổi giờ hẹn thì tính lại mốc nhắc và tự hoàn tất.
+        order.setHandoverDueAt(order.getMeetupAt());
+        order.setHandoverRemindedAt(null);
+        orderWorkflow.sellerUpdate(order, "Người bán đổi điểm hẹn: " + meetupNote(order));
+        publishMeetup(order, "Đổi điểm hẹn đơn #" + order.getOrderCode() + ". " + meetupNote(order));
+        return toOrderResponse(order, false, null);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = AppException.class)
+    public OrderResponse confirmHandover(UUID userId, Long orderId, ListingScope listingScope, HandoverRequest request) {
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
+        OrderActorRole actor = requireParticipant(order, userId);
+        if (!actor.seller()) throw new AppException(ErrorCode.ORDER_FORBIDDEN);
+        verifySellerScope(order, actor, listingScope, null);
+        if (order.getStatus() != OrderStatus.CONFIRMED || order.getHandoverCode() == null) {
+            throw new AppException(ErrorCode.ORDER_TRANSITION_INVALID);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (order.getHandoverLockedUntil() != null && order.getHandoverLockedUntil().isAfter(now)) {
+            throw new AppException(ErrorCode.HANDOVER_LOCKED);
+        }
+        // Đếm lần nhập sai để chống đoán mã.
+        if (!order.getHandoverCode().equals(request.code())) {
+            int attempts = order.getHandoverAttempts() + 1;
+            boolean locked = attempts >= HANDOVER_MAX_ATTEMPTS;
+            order.setHandoverAttempts(locked ? 0 : attempts);
+            if (locked) order.setHandoverLockedUntil(now.plus(HANDOVER_LOCK));
+            orderRepository.save(order);
+            throw new AppException(locked ? ErrorCode.HANDOVER_LOCKED : ErrorCode.HANDOVER_CODE_INVALID);
+        }
+        Order saved = orderWorkflow.completeHandover(order);
+        return toOrderResponse(saved, false, null);
+    }
+
+    // Tạo mã bàn giao và mốc nhắc cho đơn nhận trực tiếp.
+    private void startHandover(Order order) {
+        order.setHandoverCode(String.format("%06d", RANDOM.nextInt(1_000_000)));
+        order.setHandoverAttempts(0);
+        order.setHandoverLockedUntil(null);
+        order.setHandoverRemindedAt(null);
+        order.setHandoverDueAt(order.needsMeetup() ? order.getMeetupAt() : LocalDateTime.now().plus(SHOP_PICKUP_WINDOW));
+    }
+
+    private void applyMeetup(Order order, String location, LocalDateTime meetupAt) {
+        if (!StringUtils.hasText(location) || meetupAt == null || !meetupAt.isAfter(LocalDateTime.now())) {
+            throw new AppException(ErrorCode.MEETUP_REQUIRED);
+        }
+        order.setMeetupLocation(location.trim());
+        order.setMeetupAt(meetupAt);
+    }
+
+    // Gửi điểm hẹn vào chat sau khi lưu đơn.
+    private void publishMeetup(Order order, String content) {
+        orderWorkflow.postToChat(order, order.getSeller(), content);
+    }
+
+    private String meetupNote(Order order) {
+        return "Hẹn gặp tại " + order.getMeetupLocation() + " lúc "
+                + order.getMeetupAt().format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
+    }
+
+    private void requireContactInfo(User buyer, Listing listing) {
+        if (!buyer.hasContactInfo()) throw new AppException(ErrorCode.PROFILE_CONTACT_REQUIRED);
+        if (!listing.getSeller().hasContactInfo()) throw new AppException(ErrorCode.SELLER_CONTACT_MISSING);
+    }
+
+    private void requireDeliveryAddress(CreateOrderRequest request) {
+        if (request.getAddressId() == null) throw new AppException(ErrorCode.SHIPPING_ADDRESS_INVALID);
+    }
+
+    private Order buildOrder(String orderCode, User buyer, Listing listing, CreateOrderRequest request,
+                             BigDecimal unitPrice, int quantity) {
+        boolean delivery = request.getShippingMethod() == ShippingMethod.DELIVERY;
+        // Chép địa chỉ vào đơn để sửa sổ địa chỉ không ảnh hưởng đơn.
+        UserAddress address = delivery ? userAddressService.getOwned(buyer.getId(), request.getAddressId()) : null;
+        return Order.builder()
+                .orderCode(orderCode)
+                .buyer(buyer)
+                .seller(listing.getSeller())
+                .listing(listing)
+                .quantity(quantity)
+                .price(unitPrice)
+                .totalAmount(unitPrice.multiply(BigDecimal.valueOf(quantity)))
+                .shippingFee(BigDecimal.ZERO)
+                .receiverName(buyer.getFullName())
+                .receiverPhone(buyer.getPhone())
+                .shippingAddress(address != null ? address.getAddressDetail() : "")
+                .shippingCity(address != null ? address.getCity() : null)
+                .shippingWard(address != null ? address.getWard() : null)
+                .shippingMethod(request.getShippingMethod())
+                .paymentMethod(request.getPaymentMethod())
+                .buyerNote(trimToNull(request.getBuyerNote()))
+                .status(OrderStatus.PENDING)
+                .build();
+    }
+
+    private OrderActorRole requireParticipant(Order order, UUID userId) {
         boolean isSeller = order.getSeller().getId().equals(userId);
         boolean isBuyer = order.getBuyer().getId().equals(userId);
         if (!isBuyer && !isSeller) throw new AppException(ErrorCode.ORDER_FORBIDDEN);
-        return new OrderActor(isBuyer, isSeller);
+        return new OrderActorRole(isBuyer, isSeller);
     }
 
-    private void verifySellerScope(Order order, OrderActor actor, ListingScope listingScope, Listing lockedListing) {
+    private void verifySellerScope(Order order, OrderActorRole actor, ListingScope listingScope, Listing lockedListing) {
         if (!actor.seller()) return;
         Listing sellerListing = lockedListing != null ? lockedListing : order.getListing();
         if (sellerListing.getListingScope() != listingScope) {
@@ -197,33 +397,7 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private record OrderActor(boolean buyer, boolean seller) {}
-
-    private void validateTransition(Order order, boolean isBuyer, boolean isSeller, OrderStatus target) {
-        OrderStatus current = order.getStatus();
-        boolean allowed = switch (target) {
-            case CONFIRMED -> isSeller && current == OrderStatus.PENDING;
-            case SHIPPING -> isSeller && current == OrderStatus.CONFIRMED
-                    && order.getShippingMethod() != ShippingMethod.IN_PERSON;
-            case COMPLETED -> isBuyer && (current == OrderStatus.SHIPPING
-                    || (current == OrderStatus.CONFIRMED && order.getShippingMethod() == ShippingMethod.IN_PERSON));
-            case CANCELLED -> (isBuyer || isSeller)
-                    && (current == OrderStatus.PENDING || current == OrderStatus.CONFIRMED);
-            case PENDING -> false;
-        };
-        if (!allowed) throw new AppException(ErrorCode.ORDER_TRANSITION_INVALID);
-    }
-
-    private void restoreListingQuantity(Order order, Listing lockedListing) {
-        Listing listing = lockedListing != null
-                ? lockedListing
-                : listingRepository.findByIdForUpdate(order.getListing().getId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Bài đăng không tồn tại"));
-        if (listing.getQuantity() == null) return;
-        listing.restock(order.getQuantity());
-        if (listing.getStatus() == ListingStatus.SOLD) listing.setStatus(ListingStatus.ACTIVE);
-        listingRepository.save(listing);
-    }
+    private record OrderActorRole(boolean buyer, boolean seller) {}
 
     private Page<OrderResponse> mapOrderPage(Page<Order> page, boolean buyerView) {
         List<Long> orderIds = page.getContent().stream().map(Order::getId).toList();
@@ -248,6 +422,8 @@ public class OrderServiceImpl implements OrderService {
         OrderResponse response = OrderResponse.fromEntity(order);
         response.setReviewId(reviewId);
         response.setCanReview(buyerView && order.getStatus() == OrderStatus.COMPLETED && reviewId == null);
+        response.setAllowedActions(OrderWorkflow.allowedTargets(order, buyerView ? OrderActor.BUYER : OrderActor.SELLER));
+        if (buyerView && order.getStatus() == OrderStatus.CONFIRMED) response.setHandoverCode(order.getHandoverCode());
         return response;
     }
 
@@ -255,32 +431,6 @@ public class OrderServiceImpl implements OrderService {
         if (pageable.getSort().isSorted()) return pageable;
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-    }
-
-    private String salesUrl(ListingScope scope, Long orderId) {
-        return "/my/sales?scope=" + scope.name() + "&orderId=" + orderId;
-    }
-
-    private String buyerOrdersUrl(Long orderId) {
-        return "/my/orders?orderId=" + orderId;
-    }
-
-    private String notificationMessage(OrderStatus status) {
-        return switch (status) {
-            case CONFIRMED -> "Người bán đã xác nhận đơn hàng.";
-            case SHIPPING -> "Đơn hàng đã được bàn giao cho đơn vị vận chuyển.";
-            case COMPLETED -> "Đơn hàng đã được xác nhận hoàn tất.";
-            case CANCELLED -> "Đơn hàng đã bị hủy.";
-            case PENDING -> "Trạng thái đơn hàng đã cập nhật.";
-        };
-    }
-
-    private void notifySafely(User recipient, String title, String message, String targetUrl, NotificationType type) {
-        try {
-            notificationService.createNotification(recipient, title, message, type, targetUrl);
-        } catch (Exception exception) {
-            log.warn("Failed to send order notification: {}", exception.getMessage());
-        }
     }
 
     private String trimToNull(String value) {

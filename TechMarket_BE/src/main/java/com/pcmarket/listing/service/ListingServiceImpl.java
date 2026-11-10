@@ -226,6 +226,10 @@ public class ListingServiceImpl implements ListingService {
         Listing listing = ownedForUpdate(id, userId);
         if (listing.getStatus() == ListingStatus.HIDDEN) return detail(listing, true);
         requireState(listing.getStatus(), ListingStatus.ACTIVE, ListingStatus.SOLD);
+        // Tin cá nhân hết hàng là đã bán, không cần ẩn.
+        if (listing.getStatus() == ListingStatus.SOLD && listing.getListingScope() == ListingScope.PERSONAL) {
+            throw new AppException(ErrorCode.LISTING_TRANSITION_INVALID);
+        }
         listing.setStatus(ListingStatus.HIDDEN);
         return saveAndRecord(listing, ListingAction.HIDDEN);
     }
@@ -513,8 +517,10 @@ public class ListingServiceImpl implements ListingService {
         return paged(result);
     }
 
+    // Tin hết hàng vẫn xem được chi tiết nhưng không hiện trong danh sách.
     private boolean isPubliclyVisible(Listing listing) {
-        return listing.getStatus() == ListingStatus.ACTIVE && !listing.isAdminRestricted()
+        return (listing.getStatus() == ListingStatus.ACTIVE || listing.getStatus() == ListingStatus.SOLD)
+                && !listing.isAdminRestricted()
                 && !isSuspendedShopListing(listing);
     }
 
