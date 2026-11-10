@@ -32,7 +32,8 @@ export default function ListingManagementActions({ id, status, pendingStatus, sc
   const actions: OwnerListingAction[] = [];
   if (status === 'MODERATION' || revisionPending) actions.push('withdraw');
   else if (showSubmit && ['DRAFT', 'REJECTED', 'ADMIN_HIDDEN'].includes(status)) actions.push('submit');
-  if (status === 'ACTIVE' || status === 'SOLD') actions.push('hide');
+  // Chỉ tin cửa hàng hết hàng mới cần ẩn.
+  if (status === 'ACTIVE' || (status === 'SOLD' && scope === 'SHOP')) actions.push('hide');
   if (status === 'HIDDEN' && !adminRestricted) actions.push('restore');
   // Số lượng tin cá nhân do đơn hàng quản lý; chỉ tin cửa hàng tự đánh dấu hết hàng.
   if (scope === 'SHOP' && published && status !== 'SOLD') actions.push('sold');

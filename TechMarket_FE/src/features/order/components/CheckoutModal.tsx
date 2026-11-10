@@ -1,13 +1,25 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ShoppingBag, MapPin, Truck, Store, AlertCircle } from 'lucide-react';
+import { ShoppingBag, Truck, Store, AlertCircle, Banknote, CreditCard } from 'lucide-react';
 
 import { useAuthStore } from '@/features/auth/authStore';
-import SearchableSelect from '@/components/ui/SearchableSelect';
-import { orderApi, type CreateOrderPayload, type OrderItemData } from '../services/orderApi';
-import { useAddressProvinces } from '@/features/address';
+import { useMyProfile } from '@/features/auth/hooks/useMyProfile';
+import Link from '@/components/ui/Link';
+import {
+  orderApi,
+  type CreateOrderPayload,
+  type OrderItemData,
+  type PaymentMethod,
+  type ShippingMethod,
+} from '../services/orderApi';
+import { useUserAddresses } from '@/features/address/hooks/useUserAddresses';
+import UserAddressFormDialog from '@/features/address/components/UserAddressFormDialog';
 import { listingQueryKeys } from '@/features/listing/queryKeys';
 import { orderQueryKeys } from '@/features/order/queryKeys';
+import CheckoutAddressPicker from '@/features/order/components/CheckoutAddressPicker';
+import CheckoutPriceSummary from '@/features/order/components/CheckoutPriceSummary';
+import { useShippingQuote } from '@/features/order/hooks/useShippingQuote';
+import { formatPrice } from '@/features/order/utils/orderFormatters';
 import { Button, Input, Modal } from '@/components/ui/antd';
 
 interface CheckoutModalProps {
@@ -17,6 +29,9 @@ interface CheckoutModalProps {
     price: number;
     quantity?: number;
     images?: Array<{ url: string; isPrimary?: boolean }>;
+    /** Khu vực của tin; tin cá nhân lấy theo địa chỉ người bán. */
+    city?: string | null;
+    listingScope?: 'PERSONAL' | 'SHOP';
     seller: {
       id: string;
       fullName: string;
@@ -28,25 +43,72 @@ interface CheckoutModalProps {
   onSuccess: (order: OrderItemData) => void;
 }
 
-function formatPrice(amount: number) {
-  return new Intl.NumberFormat('vi-VN').format(Number(amount) || 0) + ' ₫';
+const SECTION_TITLE = 'mb-2 block text-xs font-semibold text-slate-700';
+
+function ChoiceButton({ active, icon: Icon, label, onClick }: {
+  active: boolean;
+  icon: typeof Truck;
+  label: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      htmlType="button"
+      block
+      onClick={onClick}
+      className={`!h-11 !justify-center !gap-2 !px-3 !text-sm !font-medium ${active
+        ? '!border-cyan-600 !bg-cyan-50/50 !text-cyan-900 ring-1 ring-cyan-600'
+        : '!border-slate-200 !bg-white !text-slate-700 hover:!border-slate-300'}`}
+    >
+      <Icon className={`h-4 w-4 ${active ? 'text-cyan-600' : 'text-slate-400'}`} />
+      <span>{label}</span>
+    </Button>
+  );
 }
 
 export default function CheckoutModal({ listing, offer, onClose, onSuccess }: CheckoutModalProps) {
   const user = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
-  const { provinceOptions: provinces, isLoading: loadingProvinces } = useAddressProvinces();
+  const { profile, hasContactInfo, isLoading: loadingProfile } = useMyProfile();
+  const contactMissing = !loadingProfile && !hasContactInfo;
+  const phoneMissing = !loadingProfile && !profile?.phone?.trim();
+  const addressBook = useUserAddresses();
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [addressFormOpen, setAddressFormOpen] = useState(false);
+  const selectedAddress = addressBook.addresses.find((address) => address.id === selectedAddressId)
+    ?? addressBook.defaultAddress;
   const [quantity, setQuantity] = useState(1);
-  const [receiverName, setReceiverName] = useState(user?.fullName || '');
-  const [receiverPhone, setReceiverPhone] = useState(user?.phone || '');
-  const [shippingAddress, setShippingAddress] = useState(user?.address || '');
-  const [shippingCity, setShippingCity] = useState(user?.city || '');
-  const [shippingMethod, setShippingMethod] = useState<'COD' | 'IN_PERSON'>('COD');
+  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('DELIVERY');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [buyerNote, setBuyerNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  // Giữ mã yêu cầu để không tạo đơn trùng.
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
+  const delivery = shippingMethod === 'DELIVERY';
+  // Cảnh báo khi người bán ở khác tỉnh.
+  const personalMeetup = !delivery && listing.listingScope === 'PERSONAL';
+  const buyerCity = selectedAddress?.city ?? profile?.city ?? '';
+  const differentArea = Boolean(listing.city && buyerCity && !listing.city.includes(buyerCity));
+  const maxQuantity = listing.quantity && listing.quantity > 0 ? listing.quantity : 1;
+  const unitPrice = offer ? offer.price : listing.price;
+  const subtotal = unitPrice * quantity;
+
+  const buildPayload = (): CreateOrderPayload => ({
+    listingId: listing.id,
+    quantity,
+    addressId: delivery ? selectedAddress?.id : undefined,
+    shippingMethod,
+    paymentMethod,
+    buyerNote: buyerNote.trim(),
+    offerId: offer?.id,
+  });
+
+  const quote = useShippingQuote(buildPayload(), delivery && !contactMissing && Boolean(selectedAddress));
+  const shippingFee = delivery ? quote.shippingFee : 0;
 
   const createOrderMutation = useMutation({
-    mutationFn: (payload: CreateOrderPayload) => orderApi.createOrder(payload),
+    mutationFn: (payload: CreateOrderPayload) => orderApi.createOrder(payload, idempotencyKey),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: listingQueryKeys.detail(listing.id) }),
@@ -55,48 +117,38 @@ export default function CheckoutModal({ listing, offer, onClose, onSuccess }: Ch
       ]);
     },
   });
-  const submitting = createOrderMutation.isPending;
-  const [error, setError] = useState<string | null>(null);
-
-  const maxQuantity = listing.quantity && listing.quantity > 0 ? listing.quantity : 1;
-  const unitPrice = offer ? offer.price : listing.price;
-  const totalPrice = unitPrice * quantity;
+  const [redirecting, setRedirecting] = useState(false);
+  const submitting = createOrderMutation.isPending || redirecting;
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!receiverName.trim()) {
-      setError('Vui lòng nhập tên người nhận.');
+    if (delivery && !selectedAddress) {
+      setError('Vui lòng chọn địa chỉ nhận hàng.');
       return;
     }
-    if (!receiverPhone.trim()) {
-      setError('Vui lòng nhập số điện thoại người nhận.');
-      return;
-    }
-    if (shippingMethod === 'COD' && (!shippingAddress.trim() || !shippingCity.trim())) {
-      setError('Vui lòng nhập đầy đủ địa chỉ giao hàng và tỉnh/thành phố.');
+    if (delivery && shippingFee === null) {
+      setError('Chưa tính được phí vận chuyển, vui lòng thử lại.');
       return;
     }
 
     setError(null);
-
     try {
-      const response = await createOrderMutation.mutateAsync({
-        listingId: listing.id,
-        quantity,
-        receiverName: receiverName.trim(),
-        receiverPhone: receiverPhone.trim(),
-        shippingAddress: shippingMethod === 'IN_PERSON' ? 'Nhận hàng trực tiếp tại shop' : shippingAddress.trim(),
-        shippingCity: shippingCity || 'Toàn quốc',
-        shippingMethod,
-        paymentMethod: 'COD',
-        buyerNote: buyerNote.trim(),
-        offerId: offer?.id,
-      });
-
-      if (response.success && response.data) {
-        onSuccess(response.data);
-      } else {
-        throw new Error(response.message || 'Tạo đơn hàng thất bại.');
+      const response = await createOrderMutation.mutateAsync(buildPayload());
+      if (!response.success || !response.data) throw new Error(response.message || 'Tạo đơn hàng thất bại.');
+      const order = response.data;
+      if (paymentMethod !== 'VNPAY') {
+        onSuccess(order);
+        return;
+      }
+      setRedirecting(true);
+      try {
+        const payment = await orderApi.createVnPayUrl(order.id);
+        if (!payment.success || !payment.data) throw new Error(payment.message);
+        window.location.assign(payment.data.paymentUrl);
+      } catch {
+        // Đơn đã tạo, có thể thanh toán lại sau.
+        setRedirecting(false);
+        onSuccess(order);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Có lỗi xảy ra khi tạo đơn hàng.');
@@ -130,6 +182,16 @@ export default function CheckoutModal({ listing, offer, onClose, onSuccess }: Ch
       styles={{ body: { padding: 0 } }}
     >
         <form onSubmit={handleSubmit} className="max-h-[80vh] space-y-5 overflow-y-auto p-6">
+          {phoneMissing && (
+            <div className="flex items-start gap-2 rounded-xl border border-status-danger-border bg-status-danger-soft p-3 text-xs text-status-danger-strong">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-danger" />
+              <span>
+                Cần có số điện thoại trong hồ sơ để đặt mua.{' '}
+                <Link href="/profile" className="font-semibold underline">Cập nhật hồ sơ</Link>
+              </span>
+            </div>
+          )}
+
           {error && (
             <div className="flex items-start gap-2 rounded-xl bg-status-danger-soft p-3 text-xs text-status-danger-strong border border-status-danger-border">
               <AlertCircle className="h-4 w-4 shrink-0 text-status-danger mt-0.5" />
@@ -187,126 +249,61 @@ export default function CheckoutModal({ listing, offer, onClose, onSuccess }: Ch
 
           {/* Shipping Method selection */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-2">Hình thức nhận hàng</label>
+            <p className={SECTION_TITLE}>Hình thức nhận hàng</p>
             <div className="grid grid-cols-2 gap-3">
-              <Button
-                htmlType="button"
-                block
-                onClick={() => setShippingMethod('COD')}
-                className={`!h-auto !justify-start !whitespace-normal !p-3 !text-left ${
-                  shippingMethod === 'COD'
-                    ? '!border-cyan-600 !bg-cyan-50/50 !text-cyan-900 ring-1 ring-cyan-600'
-                    : '!border-slate-200 !bg-white !text-slate-700 hover:!border-slate-300'
-                }`}
-              >
-                <Truck className={`h-5 w-5 ${shippingMethod === 'COD' ? 'text-cyan-600' : 'text-slate-400'}`} />
-                <div>
-                  <p className="text-xs font-semibold">Giao hàng (COD)</p>
-                  <p className="text-xs text-slate-500">Thanh toán khi nhận</p>
-                </div>
-              </Button>
-
-              <Button
-                htmlType="button"
-                block
-                onClick={() => setShippingMethod('IN_PERSON')}
-                className={`!h-auto !justify-start !whitespace-normal !p-3 !text-left ${
-                  shippingMethod === 'IN_PERSON'
-                    ? '!border-cyan-600 !bg-cyan-50/50 !text-cyan-900 ring-1 ring-cyan-600'
-                    : '!border-slate-200 !bg-white !text-slate-700 hover:!border-slate-300'
-                }`}
-              >
-                <Store className={`h-5 w-5 ${shippingMethod === 'IN_PERSON' ? 'text-cyan-600' : 'text-slate-400'}`} />
-                <div>
-                  <p className="text-xs font-semibold">Nhận tại shop</p>
-                  <p className="text-xs text-slate-500">Xem & test trực tiếp</p>
-                </div>
-              </Button>
+              <ChoiceButton active={delivery} icon={Truck} label="Giao hàng" onClick={() => setShippingMethod('DELIVERY')} />
+              <ChoiceButton active={!delivery} icon={Store} label="Nhận trực tiếp" onClick={() => setShippingMethod('IN_PERSON')} />
             </div>
-          </div>
-
-          {/* Receiver Details */}
-          <div className="space-y-3 pt-2">
-            <h4 className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-              <MapPin className="h-4 w-4 text-cyan-600" /> Thông tin nhận hàng
-            </h4>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600">Họ và tên</label>
-                <Input
-                  type="text"
-                  required
-                  value={receiverName}
-                  onChange={(e) => setReceiverName(e.target.value)}
-                  placeholder="Ví dụ: Nguyễn Văn A"
-                  className="mt-1"
-                />
+            {personalMeetup && (
+              <div className="mt-3 space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
+                {listing.city && <p>Người bán ở <span className="font-medium text-slate-800">{listing.city}</span>.</p>}
+                <p>Sau khi xác nhận đơn, người bán sẽ hẹn địa điểm và giờ gặp. Bạn có thể nhắn tin để thống nhất trước.</p>
               </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600">Số điện thoại</label>
-                <Input
-                  type="tel"
-                  required
-                  value={receiverPhone}
-                  onChange={(e) => setReceiverPhone(e.target.value)}
-                  placeholder="0912345678"
-                  className="mt-1"
-                />
-              </div>
-            </div>
-
-            {shippingMethod === 'COD' && (
-              <>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600">Tỉnh / Thành phố</label>
-                  <SearchableSelect
-                    ariaLabel="Tỉnh / Thành phố nhận hàng"
-                    value={shippingCity}
-                    onChange={setShippingCity}
-                    disabled={loadingProvinces}
-                    placeholder="-- Chọn Tỉnh / Thành phố --"
-                    searchPlaceholder="Nhập tên tỉnh/thành phố..."
-                    options={provinces.map((province) => ({ value: province.name, label: province.name }))}
-                    inputClassName="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 pr-8 text-xs font-normal outline-none focus:border-cyan-500 focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-600">Địa chỉ chi tiết (Số nhà, Đường, Phường/Xã)</label>
-                  <Input
-                    type="text"
-                    required
-                    value={shippingAddress}
-                    onChange={(e) => setShippingAddress(e.target.value)}
-                    placeholder="Số 12, ngõ 34 Phố ABC, Phường X..."
-                    className="mt-1"
-                  />
-                </div>
-              </>
             )}
+            {personalMeetup && differentArea && (
+              <p role="alert" className="mt-2 flex items-start gap-1.5 text-sm text-status-warning-strong">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                Bạn đang ở {buyerCity}, khác khu vực với người bán. Cân nhắc chọn Giao hàng.
+              </p>
+            )}
+          </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-600">Ghi chú cho người bán (Không bắt buộc)</label>
-              <Input.TextArea
-                rows={2}
-                value={buyerNote}
-                onChange={(e) => setBuyerNote(e.target.value)}
-                placeholder="Ví dụ: Giao giờ hành chính, gọi trước khi giao..."
-                className="mt-1"
-              />
+          {(delivery || addressBook.addresses.length === 0) && (
+            <CheckoutAddressPicker
+              addresses={addressBook.addresses}
+              selectedId={selectedAddress?.id}
+              isLoading={addressBook.isLoading}
+              canAdd={addressBook.canAdd}
+              onSelect={setSelectedAddressId}
+              onAdd={() => setAddressFormOpen(true)}
+            />
+          )}
+
+          <div>
+            <p className={SECTION_TITLE}>Ghi chú</p>
+            <Input.TextArea
+              rows={2}
+              value={buyerNote}
+              onChange={(e) => setBuyerNote(e.target.value)}
+              placeholder="Ví dụ: Giao giờ hành chính, gọi trước khi giao..."
+            />
+          </div>
+
+          <div>
+            <p className={SECTION_TITLE}>Thanh toán</p>
+            <div className="grid grid-cols-2 gap-3">
+              <ChoiceButton active={paymentMethod === 'COD'} icon={Banknote} label="Khi nhận hàng" onClick={() => setPaymentMethod('COD')} />
+              <ChoiceButton active={paymentMethod === 'VNPAY'} icon={CreditCard} label="VNPay" onClick={() => setPaymentMethod('VNPAY')} />
             </div>
           </div>
 
-          {/* Pricing Total */}
-          <div className="flex items-center justify-between border-t border-slate-100 pt-4">
-            <div>
-              <span className="text-xs text-slate-600">Tổng tiền thanh toán:</span>
-              <p className="text-xs text-slate-400">Thanh toán khi nhận hàng (COD)</p>
-            </div>
-            <span className="tm-price text-lg font-bold">{formatPrice(totalPrice)}</span>
-          </div>
+          <CheckoutPriceSummary
+            subtotal={subtotal}
+            delivery={delivery}
+            shippingFee={shippingFee}
+            isCalculating={quote.isCalculating}
+            quoteError={quote.error}
+          />
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-3 pt-2">
@@ -316,11 +313,23 @@ export default function CheckoutModal({ listing, offer, onClose, onSuccess }: Ch
             >
               Hủy
             </Button>
-            <Button type="primary" htmlType="submit" loading={submitting}>
-              {submitting ? 'Đang xử lý...' : 'Xác nhận đặt hàng'}
+            <Button type="primary" htmlType="submit" loading={submitting} disabled={contactMissing}>
+              {redirecting
+                ? 'Đang chuyển sang VNPay...'
+                : submitting ? 'Đang xử lý...' : 'Đặt hàng'}
             </Button>
           </div>
         </form>
+
+        <UserAddressFormDialog
+          open={addressFormOpen}
+          submitting={addressBook.create.isPending}
+          onClose={() => setAddressFormOpen(false)}
+          onSubmit={async (payload) => {
+            const created = await addressBook.create.mutateAsync(payload);
+            setSelectedAddressId(created.id);
+          }}
+        />
     </Modal>
   );
 }

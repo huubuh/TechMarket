@@ -11,7 +11,8 @@ import {
   RotateCcw,
   Smile,
 } from "lucide-react";
-import type { ListingSummary, Message } from "@/features/chat/types";
+import Link from "@/components/ui/Link";
+import type { ListingSummary, Message, MessageOrder } from "@/features/chat/types";
 import OfferMessageCard from "@/features/offer/components/OfferMessageCard";
 
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "😡"] as const;
@@ -84,11 +85,26 @@ function ReplySource({
   );
 }
 
-function MessageContent({ message }: { message: Message }) {
+// Mở đơn theo vai trò của người xem.
+function orderUrl(order: MessageOrder, currentUserId: string) {
+  return order.buyerId === currentUserId
+    ? `/my/orders?orderId=${order.orderId}`
+    : `/my/sales?scope=${order.listingScope}&orderId=${order.orderId}`;
+}
+
+function MessageContent({ message, currentUserId }: { message: Message; currentUserId: string }) {
   if (message.type === "SYSTEM") {
     return (
       <p className="italic text-slate-500">
         {message.content || "Tin nhắn đã được thu hồi"}
+        {message.order && (
+          <Link
+            href={orderUrl(message.order, currentUserId)}
+            className="ml-1.5 font-medium not-italic text-cyan-700 hover:underline"
+          >
+            Xem đơn
+          </Link>
+        )}
       </p>
     );
   }
@@ -313,7 +329,7 @@ export default function ChatMessageBubble({
         />
       )}
       <div className={bubbleClass}>
-        <MessageContent message={message} />
+        <MessageContent message={message} currentUserId={currentUserId} />
 
         {!recalled && (
           <div

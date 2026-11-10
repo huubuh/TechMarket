@@ -38,6 +38,7 @@ const LegacyShopRoute = lazy(() => import('@/features/shop/pages/LegacyShopRoute
 const ShopDetailPage = lazy(() => import('@/features/shop/pages/ShopDetailPage'));
 const ShopsPage = lazy(() => import('@/features/shop/pages/ShopsPage'));
 const OrdersPage = lazy(() => import('@/features/order/pages/OrdersPage'));
+const PaymentReturnPage = lazy(() => import('@/features/order/pages/PaymentReturnPage'));
 const FavoritesPage = lazy(() => import('@/features/favorite/pages/FavoritesPage'));
 
 export default function AppRoutes() {
@@ -86,6 +87,7 @@ export default function AppRoutes() {
         </Route>
         <Route element={<AppLayout />}>
           <Route path="/listings/create" element={<CreateListingPage />} />
+          <Route path="/payment/vnpay-return" element={<PaymentReturnPage />} />
           <Route path="/listings/:id/edit" element={<EditListingPage />} />
           <Route path="/seller/register" element={<SellerRegisterPage />} />
           {/* Giữ layout tài khoản khi đổi tab; các đường dẫn và guard vẫn như cũ. */}

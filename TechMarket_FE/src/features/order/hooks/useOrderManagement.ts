@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/features/auth/authStore';
+import { useConfirm } from '@/components/ui/useConfirm';
 import type { ScopeIssue } from '@/features/identity/scope';
-import { orderApi, type OrderItemData, type OrderMode, type OrderScope, type OrderStatus } from '@/features/order/services/orderApi';
+import { needsMeetup } from '@/features/order/utils/meetup';
+import { orderApi, type MeetupPayload, type OrderItemData, type OrderMode, type OrderScope, type OrderStatus } from '@/features/order/services/orderApi';
 import { ORDER_PAGE_SIZE } from '@/features/order/config/orderStatus';
 import { orderQueryKeys } from '@/features/order/queryKeys';
 import { listingQueryKeys } from '@/features/listing/queryKeys';
@@ -35,6 +37,7 @@ export function useOrderManagement({
 }: UseOrderManagementOptions) {
   const user = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const pendingOrderIdsRef = useRef(new Set<number>());
   const [pendingOrderIds, setPendingOrderIds] = useState<ReadonlySet<number>>(() => new Set());
   const [mutationError, setMutationError] = useState<string | null>(null);
@@ -60,35 +63,74 @@ export function useOrderManagement({
     },
   });
 
+  const countsQuery = useQuery({
+    queryKey: mode === 'bought'
+      ? [...orderQueryKeys.bought(userId), 'status-counts']
+      : [...orderQueryKeys.sold(userId, scope), 'status-counts'],
+    enabled: Boolean(user?.id) && scopeReady && !scopeIssue && (mode !== 'sold' || scope !== 'SHOP' || shopAvailable),
+    queryFn: async () => {
+      const response = mode === 'bought'
+        ? await orderApi.getBoughtStatusCounts()
+        : await orderApi.getSoldStatusCounts(scope);
+      const counts: Partial<Record<OrderStatus, number>> = {};
+      (response.data ?? []).forEach((item) => { counts[item.status] = item.count; });
+      return counts;
+    },
+  });
+
+  const fetchDetail = async (orderId: string) => {
+    const response = await orderApi.getOrder(Number(orderId), scope);
+    if (!response.data) throw new Error('Không tải được chi tiết đơn hàng.');
+    return response.data;
+  };
+
   const detailQuery = useQuery({
     queryKey: selectedOrderId
       ? orderQueryKeys.detail(userId, selectedOrderId, mode, scope)
       : [...orderQueryKeys.detail(userId, '', mode, scope)],
     enabled: Boolean(selectedOrderId) && scopeReady && !scopeIssue,
-    queryFn: async () => {
-      const response = await orderApi.getOrder(Number(selectedOrderId), scope);
-      if (!response.data) throw new Error('Không tải được chi tiết đơn hàng.');
-      return response.data;
-    },
+    queryFn: () => fetchDetail(selectedOrderId!),
   });
 
-  const updateOrder = async (order: OrderItemData, nextStatus: OrderStatus) => {
-    const action = {
-      CANCELLED: 'hủy đơn hàng',
-      CONFIRMED: 'xác nhận đơn hàng',
-      SHIPPING: 'chuyển đơn sang đang giao',
-      COMPLETED: 'xác nhận đã nhận hàng',
-      PENDING: 'cập nhật đơn hàng',
-    }[nextStatus];
+  // Tải sẵn chi tiết khi rê chuột vào đơn.
+  const prefetchDetail = (orderId: number) => {
+    if (!scopeReady || scopeIssue) return;
+    void queryClient.prefetchQuery({
+      queryKey: orderQueryKeys.detail(userId, String(orderId), mode, scope),
+      queryFn: () => fetchDetail(String(orderId)),
+      staleTime: 30_000,
+    });
+  };
+
+  const [cancelTarget, setCancelTarget] = useState<OrderItemData | null>(null);
+  const [meetupTarget, setMeetupTarget] = useState<OrderItemData | null>(null);
+
+  const updateOrder = async (order: OrderItemData, nextStatus: OrderStatus, reason?: string, meetup?: MeetupPayload) => {
     if (pendingOrderIdsRef.current.has(order.id)) return;
-    if (!window.confirm('Bạn muốn ' + action + ' #' + order.orderCode + '?')) return;
+    // Hủy thì mở hộp chọn lý do thay cho hộp xác nhận.
+    if (nextStatus === 'CANCELLED' && reason === undefined) {
+      setCancelTarget(order);
+      return;
+    }
+    // Xác nhận đơn gặp trực tiếp thì mở hộp nhập điểm hẹn.
+    if (nextStatus === 'CONFIRMED' && needsMeetup(order) && !meetup) {
+      setMeetupTarget(order);
+      return;
+    }
+    const prompt: Partial<Record<OrderStatus, { title: string; description?: string; confirmText?: string }>> = {
+      CONFIRMED: { title: 'Xác nhận đơn hàng?', description: 'Người mua sẽ được thông báo đơn đã được nhận.', confirmText: 'Xác nhận đơn' },
+      SHIPPING: { title: 'Tạo vận đơn và giao hàng?', description: 'Hệ thống sẽ tạo vận đơn với đơn vị vận chuyển.', confirmText: 'Tạo vận đơn' },
+      COMPLETED: { title: 'Bạn đã nhận được hàng?', description: 'Đơn sẽ hoàn tất và không thể hủy sau khi xác nhận.', confirmText: 'Đã nhận hàng' },
+    };
+    const question = meetup ? undefined : prompt[nextStatus];
+    if (question && !(await confirm({ ...question, title: `${question.title} #${order.orderCode}` }))) return;
 
     pendingOrderIdsRef.current.add(order.id);
     setPendingOrderIds(new Set(pendingOrderIdsRef.current));
     setMutationError(null);
 
     try {
-      const response = await orderApi.updateOrderStatus(order.id, nextStatus, scope);
+      const response = await orderApi.updateOrderStatus(order.id, nextStatus, scope, reason, meetup);
       if (!response.success) throw new Error(response.message || 'Không thể cập nhật đơn hàng.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: orderQueryKeys.all }),
@@ -102,5 +144,31 @@ export function useOrderManagement({
     }
   };
 
-  return { ordersQuery, detailQuery, pendingOrderIds, mutationError, updateOrder };
+  const submitCancel = async (reason: string) => {
+    const target = cancelTarget;
+    setCancelTarget(null);
+    if (target) await updateOrder(target, 'CANCELLED', reason);
+  };
+
+  const submitMeetup = async (meetup: MeetupPayload) => {
+    const target = meetupTarget;
+    setMeetupTarget(null);
+    if (target) await updateOrder(target, 'CONFIRMED', undefined, meetup);
+  };
+
+  return {
+    ordersQuery,
+    countsQuery,
+    detailQuery,
+    pendingOrderIds,
+    mutationError,
+    updateOrder,
+    prefetchDetail,
+    cancelTarget,
+    closeCancel: () => setCancelTarget(null),
+    submitCancel,
+    meetupTarget,
+    closeMeetup: () => setMeetupTarget(null),
+    submitMeetup,
+  };
 }
