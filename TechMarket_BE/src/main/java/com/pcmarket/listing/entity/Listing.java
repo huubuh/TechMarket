@@ -128,6 +128,15 @@ public class Listing {
         if (area != null) city = area;
     }
 
+    public String primaryImageUrl() {
+        return images.stream()
+                .filter(image -> Boolean.TRUE.equals(image.getIsPrimary()))
+                .findFirst()
+                .or(() -> images.stream().findFirst())
+                .map(ListingImage::getUrl)
+                .orElse(null);
+    }
+
     public boolean hasPackageSize() {
         return packageWeightGrams != null && packageLengthCm != null
                 && packageWidthCm != null && packageHeightCm != null;

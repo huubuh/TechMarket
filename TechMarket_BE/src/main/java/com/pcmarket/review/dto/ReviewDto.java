@@ -15,7 +15,7 @@ public class ReviewDto {
     private String targetScope;
     private String listingId;
     private String listingTitle;
-    private boolean verifiedPurchase;
+    private String listingImageUrl;
     private Integer rating;
     private String comment;
     private LocalDateTime createdAt;
