@@ -1,4 +1,5 @@
 import { Client } from "@stomp/stompjs";
+import { useQueryClient } from "@tanstack/react-query";
 import SockJS from "sockjs-client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -12,6 +13,7 @@ import {
 } from "./ChatRealtimeContext";
 import type { ChatEvent, Message } from "../types";
 import { chatApi } from "../services/chatApi";
+import { refreshForSignal, type UserSignalType } from "./userSignals";
 
 export function ChatRealtimeProvider({
   children,
@@ -21,6 +23,7 @@ export function ChatRealtimeProvider({
   const accessToken = useAuthStore((state) => state.accessToken);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
+  const queryClient = useQueryClient();
   const { pathname } = useLocation();
   const actorScope = useActiveIdentityStore((state) => state.scope);
   const listenersRef = useRef(new Set<(event: ChatEvent) => void>());
@@ -86,6 +89,7 @@ export function ChatRealtimeProvider({
     const wsUrl =
       import.meta.env.VITE_WS_URL || "http://localhost:8080/api/ws-chat";
     let heartbeatId: number | undefined;
+    let connectedBefore = false;
     const clearHeartbeat = () => {
       if (heartbeatId !== undefined) {
         window.clearInterval(heartbeatId);
@@ -134,6 +138,17 @@ export function ChatRealtimeProvider({
             // Ignore malformed events; the next REST refresh will reconcile state.
           }
         });
+        // Kênh riêng báo đơn hàng hoặc thông báo vừa đổi.
+        client.subscribe(`/topic/user/${user.id}`, (output) => {
+          try {
+            refreshForSignal(queryClient, (JSON.parse(output.body) as { type?: UserSignalType }).type);
+          } catch {
+            refreshForSignal(queryClient);
+          }
+        });
+        // Kết nối lại thì tải bù dữ liệu.
+        if (connectedBefore) refreshForSignal(queryClient);
+        connectedBefore = true;
         clearHeartbeat();
         heartbeatId = window.setInterval(() => {
           if (client.connected) {
@@ -151,7 +166,7 @@ export function ChatRealtimeProvider({
       clearHeartbeat();
       void client.deactivate();
     };
-  }, [accessToken, actorScope, isAuthenticated, refreshUnreadCount, user?.id]);
+  }, [accessToken, actorScope, isAuthenticated, queryClient, refreshUnreadCount, user?.id]);
 
   const sendTyping = useCallback((conversationId: string, typing: boolean) => {
     void chatApi.updateTyping(conversationId, typing, actorScope).catch(() => {

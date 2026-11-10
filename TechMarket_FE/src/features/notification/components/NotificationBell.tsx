@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 import {
   Bell,
   CheckCheck,
@@ -26,7 +25,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import firebaseApp from '@/features/auth/config/firebase';
 import { notificationApi, type NotificationItem } from '../services/notificationApi';
 import { notificationQueryKeys } from '../queryKeys';
 
@@ -64,7 +62,6 @@ export default function NotificationBell() {
   const unreadCountQuery = useQuery({
     queryKey: notificationQueryKeys.unreadCount(userId),
     enabled: isAuthenticated,
-    refetchInterval: 30_000,
     queryFn: async () => {
       const response = await notificationApi.getUnreadCount<{ unreadCount: number }>();
       return response.data?.unreadCount ?? 0;
@@ -144,43 +141,6 @@ export default function NotificationBell() {
       void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId) });
     },
   });
-
-  // Handle FCM Web Push setup
-  useEffect(() => {
-    if (!isAuthenticated || userId === 'anonymous') return;
-
-    let unsubscribeOnMessage: (() => void) | null = null;
-
-    const setupFcm = async () => {
-      try {
-        if (!('Notification' in window) || !('serviceWorker' in navigator)) return;
-
-        const permission = await Notification.requestPermission();
-        if (permission === 'granted') {
-          const messaging = getMessaging(firebaseApp);
-          const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
-
-          const currentToken = await getToken(messaging, { vapidKey });
-          if (currentToken) {
-            await notificationApi.updateFcmToken(currentToken);
-          }
-
-          // Foreground message listener
-          unsubscribeOnMessage = onMessage(messaging, () => {
-            void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount(userId) });
-            void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId) });
-          });
-        }
-      } catch {
-        // FCM setup log suppressed
-      }
-    };
-
-    void setupFcm();
-    return () => {
-      if (unsubscribeOnMessage) unsubscribeOnMessage();
-    };
-  }, [isAuthenticated, queryClient, userId]);
 
   const handleNotificationClick = async (item: NotificationItem) => {
     const isCurrentAction = beginRouteAction();
