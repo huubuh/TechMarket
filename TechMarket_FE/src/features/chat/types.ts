@@ -73,8 +73,15 @@ export interface Message {
   forwardedFrom?: MessageReference;
   reactions: MessageReaction[];
   offer?: ChatOffer;
+  order?: MessageOrder;
   createdAt: string;
   readByRecipient: boolean;
+}
+
+export interface MessageOrder {
+  orderId: number;
+  buyerId: string;
+  listingScope: "PERSONAL" | "SHOP";
 }
 
 export interface MessageReference {

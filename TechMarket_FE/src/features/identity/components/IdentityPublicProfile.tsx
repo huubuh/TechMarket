@@ -26,7 +26,8 @@ export interface PublicReviewCardData {
   rating: number;
   comment?: string;
   createdAt: string;
-  verifiedPurchase?: boolean;
+  listingTitle?: string;
+  listingImageUrl?: string;
 }
 
 export function IdentityPublicProfileCard({
@@ -181,7 +182,7 @@ export function IdentityPublicListingGrid({
           <Link
             key={listing.id}
             href={`/listings/${listing.id}`}
-            className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-cyan-200"
+            className="group overflow-hidden rounded-[12px] border border-slate-200 bg-white shadow-sm transition hover:border-cyan-200"
           >
             <div className="relative flex h-44 items-center justify-center overflow-hidden bg-slate-100 text-slate-400">
               {imageUrl ? (
@@ -248,7 +249,7 @@ export function IdentityPublicReviewCard({ review }: { review: PublicReviewCardD
             <Star
               key={index}
               className={`h-3.5 w-3.5 ${
-                index < review.rating ? 'fill-status-rating-fill text-status-rating' : 'text-slate-200'
+                index < review.rating ? 'fill-status-rating-fill text-status-rating-fill' : 'text-slate-200'
               }`}
               aria-hidden="true"
             />
@@ -258,10 +259,17 @@ export function IdentityPublicReviewCard({ review }: { review: PublicReviewCardD
         <p className="mt-3 text-sm leading-6 text-slate-700">
           {review.comment || 'Khách hàng không để lại nhận xét.'}
         </p>
-        {review.verifiedPurchase && (
-          <span className="mt-2 inline-flex rounded-full bg-status-success-soft px-2.5 py-1 text-xs font-medium text-status-success">
-            Đã mua hàng
-          </span>
+        {review.listingTitle && (
+          <div className="mt-3 flex min-w-0 items-center gap-2.5 rounded-xl bg-slate-50 p-2">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-200 text-slate-400">
+              {review.listingImageUrl ? (
+                <img src={review.listingImageUrl} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <Package className="h-4 w-4" aria-hidden="true" />
+              )}
+            </span>
+            <span className="truncate text-sm text-slate-700">{review.listingTitle}</span>
+          </div>
         )}
       <time dateTime={review.createdAt} className="mt-2 block text-xs text-slate-400">
         {new Date(review.createdAt).toLocaleDateString('vi-VN')}

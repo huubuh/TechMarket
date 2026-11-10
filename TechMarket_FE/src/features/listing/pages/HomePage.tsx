@@ -49,12 +49,14 @@ export default function HomePage() {
       return response.data?.content ?? [];
     },
   });
+  // Dùng chung dữ liệu với trang cửa hàng.
   const featuredShopsQuery = useQuery({
     queryKey: shopQueryKeys.shops(),
     queryFn: async () => {
       const response = await shopService.getShops<{ content: FeaturedShop[] }>();
-      return response.data?.content?.slice(0, 3) ?? [];
+      return response.data ?? { content: [] };
     },
+    select: (page) => page.content.slice(0, 3),
   });
 
   const categories = categoriesQuery.categories;
@@ -160,7 +162,7 @@ export default function HomePage() {
             {featuredShops.map((shop) => (
               <div
                 key={shop.id}
-                className="flex flex-col p-5 transition bg-white border rounded-2xl border-slate-200 hover:border-slate-300"
+                className="flex flex-col p-5 transition bg-white border rounded-[12px] border-slate-200 hover:border-slate-300"
               >
                 <div className="flex items-center gap-3">
                   <span className="flex items-center justify-center w-12 h-12 overflow-hidden font-semibold shrink-0 rounded-xl bg-cyan-50 text-cyan-700">
@@ -201,7 +203,7 @@ export default function HomePage() {
                     <Star
                       className={`h-3.5 w-3.5 ${
                         shop.totalReviews > 0
-                          ? "fill-cyan-600 text-cyan-600"
+                          ? "fill-status-rating-fill text-status-rating-fill"
                           : "text-slate-400"
                       }`}
                     />

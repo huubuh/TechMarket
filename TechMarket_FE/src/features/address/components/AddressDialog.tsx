@@ -5,6 +5,8 @@ import type { Province, Ward } from '@/features/address';
 interface AddressDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Xử lý khi bấm XONG; nếu không truyền thì chỉ đóng hộp thoại. */
+  onSubmit?: () => void;
   onRetry: () => void;
   onProvinceChange: (value: string) => void;
   onWardChange: (value: string) => void;
@@ -17,11 +19,14 @@ interface AddressDialogProps {
   setAddress?: (value: string) => void;
   loading: boolean;
   error: string | null;
+  submitError?: string | null;
+  submitting?: boolean;
 }
 
 export default function AddressDialog({
   open,
   onClose,
+  onSubmit,
   onRetry,
   onProvinceChange,
   onWardChange,
@@ -33,6 +38,8 @@ export default function AddressDialog({
   setAddress,
   loading,
   error,
+  submitError,
+  submitting = false,
 }: AddressDialogProps) {
   if (!open) return null;
 
@@ -49,7 +56,9 @@ export default function AddressDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          onClose();
+          // Bấm XONG chỉ lưu địa chỉ, không gửi cả biểu mẫu bên ngoài.
+          event.stopPropagation();
+          (onSubmit ?? onClose)();
         }}
         className="max-h-[75vh] overflow-y-auto"
       >
@@ -96,16 +105,22 @@ export default function AddressDialog({
           {setAddress && (
             <AntInput
               type="text"
+              required
+              maxLength={255}
               aria-label="Địa chỉ cụ thể"
               placeholder="Địa chỉ cụ thể"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
             />
           )}
+
+          {submitError && (
+            <p role="alert" className="text-xs text-status-danger-strong">{submitError}</p>
+          )}
         </div>
 
         <div className="border-t border-slate-100 p-4 sm:p-5">
-          <AntButton type="primary" htmlType="submit" block className="!h-12">
+          <AntButton type="primary" htmlType="submit" block loading={submitting} className="!h-12">
             XONG
           </AntButton>
         </div>

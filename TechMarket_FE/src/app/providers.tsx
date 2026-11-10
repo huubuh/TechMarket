@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { queryClient } from "./queryClient";
 import { ChatRealtimeProvider } from "@/features/chat/realtime/ChatRealtimeProvider";
+import ConfirmDialogProvider from "@/components/ui/ConfirmDialogProvider";
 import { useAuthStore } from "@/features/auth/authStore";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { activeScopeStorageKey, readStoredActiveScope } from "@/features/identity/activeIdentityStorage";
@@ -77,7 +78,9 @@ export default function AppProviders({
       <ActiveIdentitySync />
       <AuthVerifiedSync />
       <GoogleOAuthProvider clientId={googleClientId}>
-        <ChatRealtimeProvider>{children}</ChatRealtimeProvider>
+        <ChatRealtimeProvider>
+          <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
+        </ChatRealtimeProvider>
       </GoogleOAuthProvider>
     </QueryClientProvider>
   );

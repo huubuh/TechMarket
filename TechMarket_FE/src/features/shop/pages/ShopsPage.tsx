@@ -146,7 +146,7 @@ export default function ShopDirectoryPage() {
               {shops.map((shop) => (
                 <article
                   key={shop.id}
-                  className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                  className="flex flex-col rounded-[12px] border border-slate-200 bg-white p-5 shadow-sm"
                 >
                   <div className="flex items-center gap-3">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-cyan-50 font-semibold text-cyan-700">
@@ -195,7 +195,7 @@ export default function ShopDirectoryPage() {
                   <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-4 text-sm">
                     <div className="flex items-center gap-1.5 text-slate-600">
                       <Star
-                        className="h-4 w-4 fill-status-rating-fill text-status-rating"
+                        className="h-4 w-4 fill-status-rating-fill text-status-rating-fill"
                         aria-hidden="true"
                       />
                       <dt className="sr-only">Đánh giá</dt>

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useParams, useRouter } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
+import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import Link from "@/components/ui/Link";
 import PageHeader from "@/components/ui/PageHeader";
 import FavoriteButton from "@/features/favorite/components/FavoriteButton";
@@ -26,6 +27,8 @@ import { listingApi } from "@/features/listing/services/listingApi";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
 import CheckoutModal from "@/features/order/components/CheckoutModal";
+import OrderSuccessModal from "@/features/order/components/OrderSuccessModal";
+import type { OrderItemData } from "@/features/order/services/orderApi";
 import ListingOfferBox from "@/features/offer/components/ListingOfferBox";
 import type { Offer } from "@/features/offer/types";
 import { formatProvinceAndWard, useProvinceDetails } from "@/features/address";
@@ -106,11 +109,11 @@ const FALLBACK_SPEC_LABELS: Record<string, string> = {
   warrantyText: "Bảo hành",
   distributor: "Nhà phân phối",
   testDaysText: "Bao test",
-  allowInPersonTest: "Kiểm tra trực tiếp",
 };
 
 const HIDDEN_SPEC_KEYS = new Set([
   "contactPhone",
+  "allowInPersonTest",
   "warrantyMonths",
   "testDays",
   "allowCodShipping",
@@ -167,6 +170,9 @@ export default function ListingDetailPage() {
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
+  // Phải về tài khoản cá nhân mới mua được.
+  const actingAsShop = useActiveIdentityStore((state) => state.scope === "SHOP");
+  const setScope = useActiveIdentityStore((state) => state.setScope);
   const { openDock } = useChatRealtime();
   const listingQuery = useQuery({
     queryKey: listingQueryKeys.detail(id),
@@ -188,6 +194,7 @@ export default function ListingDetailPage() {
   const [reportSuccess, setReportSuccess] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutOffer, setCheckoutOffer] = useState<Offer | null>(null);
+  const [createdOrder, setCreatedOrder] = useState<OrderItemData | null>(null);
   const reportMutation = useMutation({
     mutationFn: (payload: {
       listingId: string;
@@ -402,7 +409,7 @@ export default function ListingDetailPage() {
   }
 
   const contactPhone = String(
-    listing.specifications?.contactPhone || (listing.listingScope === "SHOP" ? listing.shop?.contactPhone : listing.seller.phone) || "",
+    (listing.listingScope === "SHOP" ? listing.shop?.contactPhone : listing.seller.phone) || "",
   );
   const displayName = listing.listingScope === "SHOP" ? listing.shop?.shopName || listing.seller.fullName : listing.seller.fullName;
   const displayAvatar = listing.listingScope === "SHOP" ? listing.shop?.avatarUrl : listing.seller.avatarUrl;
@@ -589,7 +596,15 @@ export default function ListingDetailPage() {
               </div>
             ) : (
               <div className="mt-5 space-y-2.5">
-                {listing.status === "ACTIVE" &&
+                {actingAsShop ? (
+                  <button
+                    type="button"
+                    onClick={() => setScope("PERSONAL")}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-status-danger px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-status-danger-strong transition"
+                  >
+                    <ShoppingBag className="w-5 h-5" /> Chuyển sang cá nhân để mua
+                  </button>
+                ) : listing.status === "ACTIVE" &&
                 (listing.quantity === undefined || listing.quantity > 0) ? (
                   <>
                     <button
@@ -896,10 +911,16 @@ export default function ListingDetailPage() {
           onClose={closeCheckout}
           onSuccess={(createdOrder) => {
             closeCheckout();
-            router.push(
-              `/profile?tab=orders&createdOrder=${createdOrder.orderCode}`,
-            );
+            setCreatedOrder(createdOrder);
           }}
+        />
+      )}
+
+      {createdOrder && (
+        <OrderSuccessModal
+          order={createdOrder}
+          onClose={() => setCreatedOrder(null)}
+          onViewOrder={() => router.push(`/my/orders?orderId=${createdOrder.id}`)}
         />
       )}
     </div>

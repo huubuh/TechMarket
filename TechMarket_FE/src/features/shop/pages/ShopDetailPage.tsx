@@ -168,7 +168,7 @@ export default function ShopStorefrontPage() {
           metadata={
             <>
               <div className="flex items-center gap-1.5">
-                <Star className="h-4 w-4 fill-status-rating-fill text-status-rating" aria-hidden="true" />
+                <Star className="h-4 w-4 fill-status-rating-fill text-status-rating-fill" aria-hidden="true" />
                 <dt className="sr-only">Đánh giá</dt>
                 <dd>{shop.averageRating == null ? 'Chưa có đánh giá' : <>{shop.averageRating.toFixed(1)} <span className="text-slate-400">({shop.totalReviews} đánh giá)</span></>}</dd>
               </div>

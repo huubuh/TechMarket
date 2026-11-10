@@ -1,10 +1,11 @@
 import type { FormEventHandler } from 'react';
-import { ChevronDown, FileText, Loader2, MapPin, Save, UserCheck } from 'lucide-react';
+import { ChevronDown, FileText, Loader2, Save, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import IdentityAvatarUploadField from '@/features/identity/components/IdentityAvatarUploadField';
+import AddressBook from '@/features/address/components/AddressBook';
 
 interface ProfileInfoTabProps {
   avatarImageUrl: string;
@@ -31,7 +32,6 @@ interface ProfileInfoTabProps {
   setBio: (value: string) => void;
   updatingProfile: boolean;
   onSubmit: FormEventHandler<HTMLFormElement>;
-  onOpenAddress: () => void;
 }
 
 export default function ProfileInfoTab({
@@ -59,7 +59,6 @@ export default function ProfileInfoTab({
   setBio,
   updatingProfile,
   onSubmit,
-  onOpenAddress,
 }: ProfileInfoTabProps) {
   return (
     <div className="space-y-6">
@@ -105,12 +104,12 @@ export default function ProfileInfoTab({
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <label className="text-xs font-semibold text-slate-700">Giới tính</label>
               <Select value={gender} onValueChange={setGender}>
                 <SelectTrigger
                   aria-label="Giới tính"
-                  className="w-full rounded-xl border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-cyan-600"
+                  className="mt-0 h-10 w-full rounded-xl border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-cyan-600"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -122,7 +121,7 @@ export default function ProfileInfoTab({
               </Select>
             </div>
 
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <label className="text-xs font-semibold text-slate-700">Ngày tháng năm sinh</label>
               <Input
                 type="date"
@@ -133,19 +132,7 @@ export default function ProfileInfoTab({
             </div>
           </div>
 
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={onOpenAddress}
-            aria-label="Mở chọn địa chỉ"
-            className="flex w-full items-center justify-between gap-3 border-t border-slate-100 pt-4 text-left transition hover:bg-slate-50"
-          >
-            <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-slate-700">
-              <MapPin className="h-4 w-4 shrink-0 text-cyan-600" />
-              <span>Địa chỉ</span>
-            </span>
-            <ChevronDown className="h-5 w-5 shrink-0 text-cyan-700" />
-          </Button>
+          <AddressBook />
 
           <details className="group border-t border-slate-100 pt-4">
             <summary className="flex list-none cursor-pointer items-center gap-1.5 text-sm font-medium text-cyan-800 [&::-webkit-details-marker]:hidden">

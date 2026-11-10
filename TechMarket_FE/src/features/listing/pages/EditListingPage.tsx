@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useParams, useRouter } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
+import { useConfirm } from "@/components/ui/useConfirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ListingSelectField from "@/features/listing/components/ListingSelectField";
@@ -16,7 +17,7 @@ import { retainCompatibleSpecifications } from "@/features/listing/utils/listing
 import ListingStatusBadge from "@/features/listing/components/ListingStatusBadge";
 import ListingManagementActions from "@/features/listing/components/ListingManagementActions";
 import ListingContentPreview from "@/features/listing/components/ListingContentPreview";
-import { buildListingSpecifications } from '@/features/listing/utils/listingFormUtils';
+import { buildListingSpecifications, toPackageSizeInput, toPackageSizePayload } from '@/features/listing/utils/listingFormUtils';
 import { listingApi } from "@/features/listing/services/listingApi";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
@@ -28,15 +29,12 @@ import {
   type ManagedListingDetail,
 } from "@/features/listing/types";
 import {
-  getProvinceCodeFromLocation,
-  useAddressProvinces,
-} from "@/features/address";
-import AddressPickerField from "@/features/address/components/AddressPickerField";
-import {
   CONDITIONS,
+  EMPTY_PACKAGE_SIZE,
   NO_WARRANTY,
   TEST_POLICY_OPTIONS,
   WARRANTY_OPTIONS,
+  type PackageSizeInput,
   type SpecRow,
   type UploadedImage,
 } from "@/features/listing/config/listingFormConfig";
@@ -54,13 +52,10 @@ export default function EditListingPage() {
   const { id = "" } = useParams<{ id: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const setScope = useActiveIdentityStore((state) => state.setScope);
-  const {
-    provinceOptions,
-  } = useAddressProvinces();
-
   const categoriesQuery = useQuery({
     queryKey: listingQueryKeys.categories,
     queryFn: async () => {
@@ -107,6 +102,7 @@ export default function EditListingPage() {
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [quantity, setQuantity] = useState("1");
+  const [packageSize, setPackageSize] = useState<PackageSizeInput>(EMPTY_PACKAGE_SIZE);
   const initialQuantityRef = useRef<number | null>(null);
   const initialContentRef = useRef<Record<string, unknown>>({});
   const shouldHydrateListingRef = useRef(true);
@@ -121,12 +117,10 @@ export default function EditListingPage() {
   const [testPolicyOption, setTestPolicyOption] = useState("Bao test 7 ngày");
   const [customTestDaysText, setCustomTestDaysText] = useState("");
 
-  const [contactPhone, setContactPhone] = useState(user?.phone || "");
   const [distributor, setDistributor] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
-  const [allowInPersonTest, setAllowInPersonTest] = useState(true);
   const [specifications, setSpecifications] = useState<ListingSpecifications>({});
   const [specRows, setSpecRows] = useState<SpecRow[]>([]);
   const [images, setImages] = useState<UploadedImage[]>([]);
@@ -182,6 +176,7 @@ export default function EditListingPage() {
     setDescription(editContent.description ?? '');
     setPrice(listingData.price == null ? '' : String(listingData.price));
     setQuantity(String(listingData.quantity ?? 1));
+    setPackageSize(toPackageSizeInput(listingData));
     initialQuantityRef.current = listingData.quantity ?? 1;
     setImages(
       (editContent.images ?? []).map((img) => ({
@@ -216,9 +211,7 @@ export default function EditListingPage() {
     } else { setTestPolicyOption('Bao test 7 ngày'); setCustomTestDaysText(''); }
 
     setDistributor(String(specs.distributor || ""));
-    setContactPhone(String(specs.contactPhone || listingData.seller.phone || user?.phone || ""));
     setVideoUrl(String(specs.videoUrl || ""));
-    setAllowInPersonTest(Boolean(specs.allowInPersonTest ?? true));
 
     if (specs.customSpecs && typeof specs.customSpecs === "object") {
       const rows: SpecRow[] = Object.entries(
@@ -233,17 +226,19 @@ export default function EditListingPage() {
       itemCondition: editContent.itemCondition ?? 'GOOD', city: editContent.city ?? undefined,
       specifications: buildListingSpecifications(specs, {
         warrantyText: warrantyText || 'Còn BH 12 tháng (1 năm)', testDaysText: testDaysText || 'Bao test 7 ngày',
-        contactPhone: String(specs.contactPhone || listingData.seller.phone || user?.phone || ''),
         distributor: String(specs.distributor || ''), videoUrl: String(specs.videoUrl || ''),
         specRows: specs.customSpecs && typeof specs.customSpecs === 'object' ? Object.entries(specs.customSpecs).map(([key, value]) => ({ key, value: String(value) })) : [],
-        allowInPersonTest: Boolean(specs.allowInPersonTest ?? true),
       }),
       images: (editContent.images ?? []).map((image, index) => ({ url: image.url, publicId: image.publicId ?? '', sortOrder: index, isPrimary: image.isPrimary || index === 0 })),
     };
   }, [hydrationVersion, listingQuery.data, setScope, user]);
 
   const reloadListingAfterStockConflict = async (afterAction = false) => {
-    if (!afterAction && !window.confirm("Tải lại dữ liệu mới? Các thay đổi chưa lưu trong biểu mẫu sẽ bị thay thế.")) return;
+    if (!afterAction && !(await confirm({
+      title: "Tải lại dữ liệu mới?",
+      description: "Các thay đổi chưa lưu trong biểu mẫu sẽ bị thay thế.",
+      confirmText: "Tải lại",
+    }))) return;
     shouldHydrateListingRef.current = true;
     const result = await listingQuery.refetch();
     if (result.isSuccess && result.data) {
@@ -329,18 +324,11 @@ export default function EditListingPage() {
       setError("Vui lòng chọn danh mục.");
       return;
     }
-    // Khu vực phải kết thúc bằng tỉnh/thành để lọc tin theo tỉnh/thành hoạt động đúng.
-    if (!saveAsDraft && !stockOnly && listingScope === 'PERSONAL'
-        && !getProvinceCodeFromLocation(listingCity, provinceOptions)) {
-      setError("Vui lòng chọn tỉnh/thành cho địa chỉ.");
-      return;
-    }
-
     setError(null);
 
     const finalSpecifications = buildListingSpecifications(specifications, {
-      warrantyText: effectiveWarrantyText, testDaysText: effectiveTestDaysText, contactPhone,
-      distributor: warrantyOption === NO_WARRANTY ? '' : distributor, videoUrl, specRows, allowInPersonTest,
+      warrantyText: effectiveWarrantyText, testDaysText: effectiveTestDaysText,
+      distributor: warrantyOption === NO_WARRANTY ? '' : distributor, videoUrl, specRows,
     });
 
     const editedContent: Record<string, unknown> = {
@@ -361,6 +349,7 @@ export default function EditListingPage() {
         submit: !saveAsDraft && !stockOnly && (draftEditable || Object.keys(contentChanges).length > 0),
         payload: {
           ...(!stockOnly ? contentChanges : {}),
+          ...toPackageSizePayload(packageSize),
           price: price === '' ? undefined : Number(price),
           ...(quantity !== '' && Number(quantity) !== initialQuantityRef.current
             ? { quantity: Number(quantity), expectedQuantity: initialQuantityRef.current }
@@ -484,16 +473,15 @@ export default function EditListingPage() {
               </label>
             )}
             <label className={`${labelClass} sm:col-span-2`}>
-              Địa chỉ <span className="text-status-danger">*</span>
-              {listingScope === "PERSONAL" ? (
-                <AddressPickerField value={listingCity} onChange={setListingCity} disabled={contentLocked} />
-              ) : (
-                <p className="mt-1.5 flex min-h-11 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-normal text-slate-600">
-                  Lấy từ địa chỉ cửa hàng đã đăng ký
-                </p>
-              )}
+              Khu vực
+              <p className="mt-1.5 flex min-h-11 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-normal text-slate-600">
+                {listingScope === "PERSONAL"
+                  ? listingCity || "Theo địa chỉ mặc định trong hồ sơ"
+                  : "Lấy từ địa chỉ cửa hàng đã đăng ký"}
+              </p>
             </label>
           </>}
+          packageSize={{ value: packageSize, onChange: setPackageSize, disabled: primaryPending || saving }}
           ai={{ categoryId: selectedCategoryId, categories: availableCategories, onCategoryChange: handleCategoryChange,
             disabled: contentLocked || saving }}
           variant="edit"
@@ -526,10 +514,6 @@ export default function EditListingPage() {
             onCustomTestDaysTextChange: setCustomTestDaysText,
             distributor,
             onDistributorChange: setDistributor,
-            contactPhone,
-            onContactPhoneChange: setContactPhone,
-            allowInPersonTest,
-            onAllowInPersonTestChange: setAllowInPersonTest,
           }}
           media={{
             images,

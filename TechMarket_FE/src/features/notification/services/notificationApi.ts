@@ -33,11 +33,4 @@ export const notificationApi = {
       url: '/notifications/read-all',
       method: 'PATCH',
     }),
-
-  updateFcmToken: <T>(fcmToken: string) =>
-    apiRequest<T>({
-      url: '/notifications/fcm-token',
-      method: 'POST',
-      data: { fcmToken },
-    }),
 };

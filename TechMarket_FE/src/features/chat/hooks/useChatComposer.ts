@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { chatApi } from "../services/chatApi";
+import { useConfirm } from "@/components/ui/useConfirm";
 import type { ActiveScope } from "@/features/identity/activeIdentityStore";
 import type { ChatAttachmentUpload, Conversation, Message } from "../types";
 import { errorMessage } from "../utils/errorMessage";
@@ -30,6 +31,7 @@ export function useChatComposer({
   setMessages,
   setError,
 }: UseChatComposerOptions) {
+  const confirm = useConfirm();
   const [input, setInput] = useState("");
   const [uploads, setUploads] = useState<ChatAttachmentUpload[]>([]);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -212,9 +214,13 @@ export function useChatComposer({
   const handleRecall = useCallback(
     async (message: Message) => {
       if (recallingMessageId) return;
-      if (!window.confirm("Bạn có chắc muốn thu hồi tin nhắn này không?")) {
-        return;
-      }
+      const ok = await confirm({
+        title: "Thu hồi tin nhắn?",
+        description: "Tin nhắn sẽ bị thu hồi với tất cả mọi người trong cuộc trò chuyện.",
+        confirmText: "Thu hồi",
+        danger: true,
+      });
+      if (!ok) return;
 
       setRecallingMessageId(message.id);
       setError(null);
@@ -241,7 +247,7 @@ export function useChatComposer({
         if (isCurrentActorContext(actorScope, conversationId)) setRecallingMessageId(null);
       }
     },
-    [actorScope, conversationId, isCurrentActorContext, recallingMessageId, setError, setMessages],
+    [actorScope, confirm, conversationId, isCurrentActorContext, recallingMessageId, setError, setMessages],
   );
 
   const openForward = useCallback(

@@ -125,6 +125,10 @@ export interface ManagedListingDetail extends ListingContent {
   quantity: number;
   status: ListingStatus;
   listingScope: ListingScope;
+  packageWeightGrams?: number | null;
+  packageLengthCm?: number | null;
+  packageWidthCm?: number | null;
+  packageHeightCm?: number | null;
   category: { id: number; name: string; slug: string } | null;
   seller: { id: string; fullName?: string; phone?: string };
   pendingContent?: ListingContent | null;

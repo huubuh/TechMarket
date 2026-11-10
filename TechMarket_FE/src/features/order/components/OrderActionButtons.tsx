@@ -7,24 +7,25 @@ interface OrderActionButtonsProps {
   isSeller: boolean;
   isPending: boolean;
   onUpdate: (order: OrderItemData, status: OrderStatus) => Promise<void>;
+  inline?: boolean;
 }
 
-export default function OrderActionButtons({ order, isSeller, isPending, onUpdate }: OrderActionButtonsProps) {
-  const actions: Array<{ status: OrderStatus; label: string }> = [];
-  if (order.status === 'PENDING') actions.push({ status: 'CANCELLED', label: isSeller ? 'Từ chối đơn' : 'Hủy đơn' });
-  if (order.status === 'CONFIRMED') actions.push({ status: 'CANCELLED', label: 'Hủy đơn' });
-  if (isSeller && order.status === 'PENDING') actions.unshift({ status: 'CONFIRMED', label: 'Xác nhận đơn' });
-  if (isSeller && order.status === 'CONFIRMED' && order.shippingMethod !== 'IN_PERSON') {
-    actions.unshift({ status: 'SHIPPING', label: 'Đánh dấu đang giao' });
-  }
-  if (!isSeller && (order.status === 'SHIPPING'
-    || (order.status === 'CONFIRMED' && order.shippingMethod === 'IN_PERSON'))) {
-    actions.push({ status: 'COMPLETED', label: 'Đã nhận hàng' });
-  }
+export default function OrderActionButtons({ order, isSeller, isPending, onUpdate, inline = false }: OrderActionButtonsProps) {
+  // Backend quyết định thao tác nào hợp lệ; ở đây chỉ đặt tên nút.
+  const labels: Partial<Record<OrderStatus, string>> = {
+    CONFIRMED: 'Xác nhận đơn',
+    SHIPPING: 'Tạo vận đơn & giao hàng',
+    COMPLETED: 'Đã nhận hàng',
+    CANCELLED: isSeller && order.status === 'PENDING' ? 'Từ chối đơn' : 'Hủy đơn',
+  };
+  const allowed = order.allowedActions ?? [];
+  const actions = (Object.keys(labels) as OrderStatus[])
+    .filter((status) => allowed.includes(status))
+    .map((status) => ({ status, label: labels[status]! }));
   if (actions.length === 0) return null;
 
   return (
-    <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+    <div className={inline ? 'flex flex-wrap justify-end gap-2' : 'mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3'}>
       {actions.map((action) => (
         <Button
           key={action.status}
@@ -32,6 +33,7 @@ export default function OrderActionButtons({ order, isSeller, isPending, onUpdat
           variant={action.status === 'CANCELLED' ? 'destructive' : 'default'}
           disabled={isPending}
           onClick={() => void onUpdate(order, action.status)}
+          className="rounded-full px-5"
         >
           {isPending
             ? <Loader2 className="h-4 w-4 animate-spin" />

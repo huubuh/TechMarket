@@ -1,6 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { ShieldCheck } from "lucide-react";
-import { Checkbox } from "@/components/ui/checkbox";
 import ImageUpload from "@/components/ui/ImageUpload";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,10 +13,12 @@ import { Textarea } from "@/components/ui/textarea";
 import ListingSelectField from "@/features/listing/components/ListingSelectField";
 import ListingSpecificationsFields from "@/features/listing/components/ListingSpecificationsFields";
 import ListingAiAssistant from "@/features/listing/components/ListingAiAssistant";
+import ListingPackageFields from "@/features/listing/components/ListingPackageFields";
 import {
   NO_WARRANTY,
   TEST_POLICY_OPTIONS,
   WARRANTY_OPTIONS,
+  type PackageSizeInput,
   type SpecRow,
   type UploadedImage,
 } from "@/features/listing/config/listingFormConfig";
@@ -33,6 +33,12 @@ interface ListingEditorFormProps {
   details: ReactNode;
   /** Giá, số lượng, địa chỉ. */
   pricing: ReactNode;
+  /** Kích thước đóng gói không bị khóa khi chờ duyệt. */
+  packageSize: {
+    value: PackageSizeInput;
+    onChange: (value: PackageSizeInput) => void;
+    disabled?: boolean;
+  };
   /** Khóa nội dung (trừ giá) khi tin đang chờ duyệt. */
   locked?: boolean;
   ai: {
@@ -71,10 +77,6 @@ interface ListingEditorFormProps {
     onCustomTestDaysTextChange: (value: string) => void;
     distributor: string;
     onDistributorChange: (value: string) => void;
-    contactPhone: string;
-    onContactPhoneChange: (value: string) => void;
-    allowInPersonTest: boolean;
-    onAllowInPersonTestChange: (checked: boolean) => void;
   };
   media: {
     images: UploadedImage[];
@@ -90,6 +92,7 @@ const labelClass = "block text-sm font-medium text-slate-700";
 export default function ListingEditorForm({
   details,
   pricing,
+  packageSize,
   locked = false,
   variant,
   inputClass,
@@ -184,14 +187,16 @@ export default function ListingEditorForm({
         <div className="mt-5 grid gap-4 sm:grid-cols-2">{pricing}</div>
       </section>
 
+      <section className="rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
+        <h2 className="text-base font-semibold text-slate-900">Thông tin kiện hàng</h2>
+        <div className="mt-3">
+          <ListingPackageFields {...packageSize} inputClass={inputClass} />
+        </div>
+      </section>
+
       <fieldset disabled={locked} inert={locked} className="space-y-5">
       <section className="rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-cyan-600" />
-          <h2 className="text-base font-semibold text-slate-900">
-            Bảo hành & Giao dịch
-          </h2>
-        </div>
+        <h2 className="text-base font-semibold text-slate-900">Bảo hành</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className={labelClass}>
             Thông tin bảo hành
@@ -298,34 +303,6 @@ export default function ListingEditorForm({
               />
             </label>
           )}
-
-          <label className={labelClass}>
-            Số điện thoại / Zalo liên hệ
-            <Input
-              type="tel"
-              value={trade.contactPhone}
-              onChange={(event) =>
-                trade.onContactPhoneChange(event.target.value)
-              }
-              placeholder="Nhập số điện thoại liên hệ"
-              className={inputClass}
-            />
-          </label>
-        </div>
-
-        <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:gap-6">
-          <Label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
-            <Checkbox
-              className={
-                isCreate ? undefined : "h-4 w-4 rounded accent-cyan-600"
-              }
-              checked={trade.allowInPersonTest}
-              onCheckedChange={(checked) =>
-                trade.onAllowInPersonTestChange(checked === true)
-              }
-            />
-            Cho kiểm tra / cắm test trực tiếp
-          </Label>
         </div>
       </section>
 
