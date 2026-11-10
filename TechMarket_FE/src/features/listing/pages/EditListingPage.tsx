@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useParams, useRouter } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
+import { useConfirm } from "@/components/ui/useConfirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ListingSelectField from "@/features/listing/components/ListingSelectField";
@@ -54,6 +55,7 @@ export default function EditListingPage() {
   const { id = "" } = useParams<{ id: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const setScope = useActiveIdentityStore((state) => state.setScope);
@@ -243,7 +245,11 @@ export default function EditListingPage() {
   }, [hydrationVersion, listingQuery.data, setScope, user]);
 
   const reloadListingAfterStockConflict = async (afterAction = false) => {
-    if (!afterAction && !window.confirm("Tải lại dữ liệu mới? Các thay đổi chưa lưu trong biểu mẫu sẽ bị thay thế.")) return;
+    if (!afterAction && !(await confirm({
+      title: "Tải lại dữ liệu mới?",
+      description: "Các thay đổi chưa lưu trong biểu mẫu sẽ bị thay thế.",
+      confirmText: "Tải lại",
+    }))) return;
     shouldHydrateListingRef.current = true;
     const result = await listingQuery.refetch();
     if (result.isSuccess && result.data) {
