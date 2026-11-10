@@ -18,14 +18,8 @@ import {
 import { authApi } from "@/features/auth/services/authApi";
 import { uploadApi } from "@/features/upload/services/uploadApi";
 import { Button } from "@/components/ui/button";
-import {
-  findLocationByName,
-  useAddressProvinces,
-  useProvinceDetails,
-} from "@/features/address";
 import ProfileInfoTab from "@/features/auth/components/profile/ProfileInfoTab";
 import PasswordTab from "@/features/auth/components/profile/PasswordTab";
-import AddressDialog from "@/features/address/components/AddressDialog";
 import { authQueryKeys } from "@/features/auth/queryKeys";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { IdentityEditorHeader, IdentityEditorLayout } from "@/features/identity/components/IdentityEditorLayout";
@@ -97,7 +91,6 @@ function PersonalProfilePage() {
     },
   });
   const profile = profileQuery.data ?? null;
-  const [showAddressModal, setShowAddressModal] = useState(false);
   const profileLoadError = profileQuery.error instanceof Error
     ? profileQuery.error.message
     : profileQuery.isError
@@ -120,33 +113,6 @@ function PersonalProfilePage() {
   const [identityIssueDate, setIdentityIssueDate] = useState("");
   const [identityIssuePlace, setIdentityIssuePlace] = useState("");
 
-  // Address State
-  const [city, setCity] = useState("");
-  const [district, setDistrict] = useState("");
-  const [ward, setWard] = useState("");
-  const [address, setAddress] = useState("");
-
-  // Selection state belongs to the form; address data is shared through TanStack Query.
-  const [selectedProvinceCode, setSelectedProvinceCode] = useState<
-    number | null
-  >(null);
-  const [selectedWardCode, setSelectedWardCode] = useState<number | null>(null);
-  const provincesQuery = useAddressProvinces(showAddressModal);
-  const selectedProvinceQuery = useProvinceDetails(
-    selectedProvinceCode,
-    showAddressModal,
-  );
-  const provinces = provincesQuery.provinces;
-  const wards = selectedProvinceQuery.wards;
-  const addressOptionsLoading = showAddressModal && (
-    provincesQuery.isLoading ||
-    (Boolean(selectedProvinceCode) && selectedProvinceQuery.isLoading)
-  );
-  const addressOptionsError = showAddressModal && (
-    provincesQuery.isError || selectedProvinceQuery.isError
-  )
-    ? "Không thể tải dữ liệu địa chỉ. Vui lòng thử lại."
-    : null;
 
   // Password Change State
   const [oldPassword, setOldPassword] = useState("");
@@ -207,77 +173,6 @@ function PersonalProfilePage() {
     }
   }, []);
 
-  const handleOpenAddressModal = () => {
-    setShowAddressModal(true);
-  };
-
-  const handleCloseAddressModal = () => {
-    setShowAddressModal(false);
-  };
-
-  const handleProvinceChange = (value: string) => {
-    const code = value ? Number(value) : null;
-    const selectedProvince =
-      code === null ? undefined : provinces.find((item) => item.code === code);
-
-    setSelectedProvinceCode(code);
-    setCity(selectedProvince?.name ?? "");
-    setDistrict("");
-    setSelectedWardCode(null);
-    setWard("");
-  };
-
-  const handleWardChange = (value: string) => {
-    const code = value ? Number(value) : null;
-    const selectedWard = code === null ? undefined : wards.find((item) => item.code === code);
-    setDistrict("");
-    setSelectedWardCode(code);
-    setWard(selectedWard?.name ?? "");
-  };
-
-  const handleRetryAddressOptions = () => {
-    if (provincesQuery.isError || provinces.length === 0) {
-      void provincesQuery.refetch();
-      return;
-    }
-    if (selectedProvinceCode) void selectedProvinceQuery.refetch();
-  };
-
-  useEffect(() => {
-    if (!showAddressModal || provinces.length === 0) return;
-    const matchedProvince = findLocationByName(provinces, city);
-    if (!matchedProvince) {
-      setSelectedProvinceCode(null);
-      setSelectedWardCode(null);
-      return;
-    }
-    setSelectedProvinceCode(matchedProvince.code);
-    setCity(matchedProvince.name);
-  }, [showAddressModal, provinces, city]);
-
-  useEffect(() => {
-    const province = selectedProvinceQuery.province;
-    const provinceForCity = findLocationByName(provinces, city);
-    if (
-      !showAddressModal ||
-      !province ||
-      String(provinceForCity?.code) !== String(province.code) ||
-      String(province.code) !== String(selectedProvinceCode)
-    ) return;
-
-    const matchedWard = findLocationByName(province.wards ?? [], ward);
-    setSelectedWardCode(matchedWard?.code ?? null);
-    setWard(matchedWard?.name ?? "");
-    if (!matchedWard) setDistrict("");
-  }, [
-    showAddressModal,
-    provinces,
-    city,
-    selectedProvinceCode,
-    selectedProvinceQuery.province,
-    ward,
-  ]);
-
   useEffect(() => {
     if (!isAuthenticated) router.push("/login");
   }, [isAuthenticated, router]);
@@ -294,10 +189,6 @@ function PersonalProfilePage() {
     setIdentityNumber(data.identityNumber || "");
     setIdentityIssueDate(data.identityIssueDate || "");
     setIdentityIssuePlace(data.identityIssuePlace || "");
-    setCity(data.city || "");
-    setDistrict(data.district || "");
-    setWard(data.ward || "");
-    setAddress(data.address || "");
   }, [profileQuery.data]);
 
   const validateFormFields = () => {
@@ -333,10 +224,6 @@ function PersonalProfilePage() {
         identityNumber,
         identityIssueDate: identityIssueDate || null,
         identityIssuePlace,
-        city,
-        district,
-        ward,
-        address,
       };
 
       const res = await updateProfileMutation.mutateAsync(payload);
@@ -500,7 +387,6 @@ function PersonalProfilePage() {
             setBio={setBio}
             updatingProfile={updatingProfile}
             onSubmit={handleUpdateProfile}
-            onOpenAddress={handleOpenAddressModal}
           />
         )}
 
@@ -517,21 +403,6 @@ function PersonalProfilePage() {
           />
         )}
 
-        <AddressDialog
-        open={showAddressModal}
-        onClose={handleCloseAddressModal}
-        onRetry={handleRetryAddressOptions}
-        onProvinceChange={handleProvinceChange}
-        onWardChange={handleWardChange}
-        provinces={provinces}
-        wards={wards}
-        selectedProvinceCode={selectedProvinceCode}
-        selectedWardCode={selectedWardCode}
-        address={address}
-        setAddress={setAddress}
-        loading={addressOptionsLoading}
-        error={addressOptionsError}
-      />
     </IdentityEditorLayout>
   );
 }
