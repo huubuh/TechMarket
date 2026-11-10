@@ -182,7 +182,7 @@ export function IdentityPublicListingGrid({
           <Link
             key={listing.id}
             href={`/listings/${listing.id}`}
-            className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-cyan-200"
+            className="group overflow-hidden rounded-[12px] border border-slate-200 bg-white shadow-sm transition hover:border-cyan-200"
           >
             <div className="relative flex h-44 items-center justify-center overflow-hidden bg-slate-100 text-slate-400">
               {imageUrl ? (
@@ -249,7 +249,7 @@ export function IdentityPublicReviewCard({ review }: { review: PublicReviewCardD
             <Star
               key={index}
               className={`h-3.5 w-3.5 ${
-                index < review.rating ? 'fill-status-rating-fill text-status-rating' : 'text-slate-200'
+                index < review.rating ? 'fill-status-rating-fill text-status-rating-fill' : 'text-slate-200'
               }`}
               aria-hidden="true"
             />
