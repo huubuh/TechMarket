@@ -24,8 +24,6 @@ export interface User {
   address?: string;
   district?: string;
   ward?: string;
-  latitude?: number;
-  longitude?: number;
   city?: string;
   isVerified: boolean;
   createdAt?: string;

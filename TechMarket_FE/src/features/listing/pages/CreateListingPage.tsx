@@ -46,7 +46,6 @@ const EMPTY_CATEGORIES: CategoryOption[] = [];
 export default function CreateListingPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   // Thiếu thông tin liên hệ vẫn lưu nháp được.
   const { profile, hasContactInfo, isLoading: loadingProfile } = useMyProfile();
@@ -243,8 +242,6 @@ export default function CreateListingPage() {
           ...toPackageSizePayload(packageSize),
           listingScope,
           city: listingScope === "SHOP" ? shopCity || undefined : undefined,
-          latitude: listingScope === "PERSONAL" ? user?.latitude : undefined,
-          longitude: listingScope === "PERSONAL" ? user?.longitude : undefined,
           specifications: finalSpecifications,
           images: images.map((image, index) => ({
             url: image.url,

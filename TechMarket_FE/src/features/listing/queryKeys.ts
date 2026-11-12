@@ -5,7 +5,7 @@ export const listingQueryKeys = {
   list: (params: string) => ["listings", "list", params] as const,
   detail: (id: string) => ["listings", "detail", id] as const,
   nearby: (latitude: number, longitude: number, radiusKm: number) =>
-    ["listings", "nearby", latitude, longitude, radiusKm] as const,
+    ["listings", "nearby-shops", latitude, longitude, radiusKm] as const,
   mine: (userId: string, scope: 'PERSONAL' | 'SHOP') =>
     ["seller-dashboard-listings", userId, scope] as const,
 };

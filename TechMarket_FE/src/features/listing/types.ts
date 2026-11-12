@@ -1,11 +1,13 @@
-export interface NearbyListing {
+import type { ListingCardItem } from './components/ListingCard';
+
+export interface NearbyShop {
   id: string;
-  title: string;
-  price: number;
-  primaryImageUrl?: string;
-  city: string;
-  latitude?: number;
-  longitude?: number;
+  shopName: string;
+  avatarUrl?: string;
+  address?: string;
+  latitude: number;
+  longitude: number;
+  listings: ListingCardItem[];
 }
 
 export interface NearbySearch {
@@ -98,8 +100,6 @@ export interface ListingContent {
   description?: string | null;
   itemCondition?: string | null;
   specifications?: Record<string, unknown> | null;
-  latitude?: number | null;
-  longitude?: number | null;
   city?: string | null;
   images?: ListingImage[] | null;
 }
