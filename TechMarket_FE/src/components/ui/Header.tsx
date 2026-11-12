@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 
 import { useAuthStore } from "@/features/auth/authStore";
+import { useAuthModalStore } from "@/features/auth/authModalStore";
+import AuthModal from "@/features/auth/components/AuthModal";
 import { useActiveIdentity } from "@/features/identity/useActiveIdentity";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { useShopScopeAction } from "@/features/identity/hooks/useShopScopeAction";
@@ -53,6 +55,7 @@ export default function Header() {
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const logout = useAuthStore((state) => state.logout);
+  const openAuthModal = useAuthModalStore((state) => state.openAuthModal);
   const { unreadCount } = useChatRealtime();
   const {
     categories,
@@ -222,20 +225,15 @@ export default function Header() {
             )}
 
             {!isAuthenticated && (
-              <>
-                <Link
-                  href="/login"
-                  className="px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50"
-                >
-                  Đăng nhập
-                </Link>
-                <Link
-                  href="/register"
-                  className="rounded-lg bg-cyan-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
-                >
-                  Đăng ký
-                </Link>
-              </>
+              <button
+                type="button"
+                onClick={() => openAuthModal()}
+                aria-label="Đăng nhập hoặc đăng ký"
+                title="Đăng nhập hoặc đăng ký"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 hover:shadow-sm"
+              >
+                <UserIcon className="h-5 w-5" />
+              </button>
             )}
           </div>
 
@@ -517,26 +515,23 @@ export default function Header() {
 
                 </>
               ) : (
-                <>
-                  <Link
-                    href="/login"
-                    className="flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-center text-sm font-medium text-slate-700"
-                  >
-                    Đăng nhập
-                  </Link>
-
-                  <Link
-                    href="/register"
-                    className="flex-1 rounded-lg bg-cyan-600 px-3 py-2.5 text-center text-sm font-semibold text-white"
-                  >
-                    Đăng ký
-                  </Link>
-                </>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    openAuthModal();
+                  }}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-cyan-600 px-3 py-2.5 text-sm font-semibold text-white"
+                >
+                  <UserIcon className="h-4 w-4" />
+                  Đăng nhập / Đăng ký
+                </button>
               )}
             </div>
           </div>
         </div>
       )}
+      {!isAuthenticated && <AuthModal />}
     </header>
   );
 }

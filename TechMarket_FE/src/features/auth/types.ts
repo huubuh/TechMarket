@@ -42,7 +42,6 @@ export interface LoginPayload {
 
 export interface RegisterPayload extends LoginPayload {
   fullName: string;
-  phone: string;
 }
 
 export interface ResetPasswordPayload {
