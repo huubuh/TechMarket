@@ -187,7 +187,7 @@ export default function CheckoutModal({ listing, offer, onClose, onSuccess }: Ch
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-danger" />
               <span>
                 Cần có số điện thoại trong hồ sơ để đặt mua.{' '}
-                <Link href="/profile" className="font-semibold underline">Cập nhật hồ sơ</Link>
+                <Link href="/profile" className="font-semibold !text-inherit underline">Cập nhật hồ sơ</Link>
               </span>
             </div>
           )}
