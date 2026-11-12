@@ -2,8 +2,11 @@ package com.pcmarket.auth.service;
 
 import com.pcmarket.auth.dto.*;
 import com.pcmarket.auth.security.CustomUserDetails;
+import com.pcmarket.auth.security.GoogleTokenVerifier;
 import com.pcmarket.auth.security.JwtTokenProvider;
+import com.pcmarket.common.exception.AppException;
 import com.pcmarket.common.exception.DuplicateResourceException;
+import com.pcmarket.common.exception.ErrorCode;
 import com.pcmarket.common.exception.ResourceNotFoundException;
 import com.pcmarket.common.service.EmailService;
 import com.pcmarket.user.entity.User;
@@ -11,18 +14,16 @@ import com.pcmarket.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 import java.security.SecureRandom;
-import java.util.Map;
+import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -34,11 +35,14 @@ public class AuthService {
     private final JwtTokenProvider tokenProvider;
     private final EmailService emailService;
     private final RedisTemplate<String, Object> redisTemplate;
+    private final GoogleTokenVerifier googleTokenVerifier;
 
     private static final String OTP_PREFIX_FORGOT = "otp:forgot:";
     private static final String OTP_PREFIX_VERIFY = "otp:verify:";
+    private static final Duration OTP_TTL = Duration.ofMinutes(10);
+    private static final Duration OTP_RESEND_COOLDOWN = Duration.ofMinutes(1);
+    private static final int OTP_MAX_ATTEMPTS = 5;
     private final SecureRandom random = new SecureRandom();
-    private final RestTemplate restTemplate = new RestTemplate();
 
     @Transactional
     public String register(RegisterRequest request) {
@@ -50,36 +54,30 @@ public class AuthService {
                 .fullName(request.getFullName())
                 .email(request.getEmail())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
-                .phone(request.getPhone())
                 .role(User.Role.USER)
                 .provider(User.AuthProvider.LOCAL)
                 .isVerified(false)
                 .build();
 
         userRepository.save(user);
-
-        // Send Email Verification OTP
-        sendVerifyOtp(user.getEmail());
+        issueVerifyOtp(user.getEmail());
 
         return user.getEmail();
     }
 
+    // Kiểm mật khẩu trước, đúng mật khẩu mới báo chưa xác thực để không lộ trạng thái tài khoản.
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản với email: " + request.getEmail()));
-
-        // STRICT REQUIREMENT: Check if email is verified
-        if (!Boolean.TRUE.equals(user.getIsVerified())) {
-            // Re-send verification email OTP
-            sendVerifyOtp(user.getEmail());
-            throw new DisabledException("Tài khoản chưa xác thực Email. Chúng tôi đã gửi lại mã OTP kích hoạt đến " + user.getEmail());
-        }
-
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
         );
-
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+        User user = userRepository.findById(userDetails.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        if (!Boolean.TRUE.equals(user.getIsVerified())) {
+            issueVerifyOtp(user.getEmail());
+            throw new AppException(ErrorCode.EMAIL_NOT_VERIFIED);
+        }
 
         String accessToken = tokenProvider.generateAccessToken(authentication);
         String refreshToken = tokenProvider.generateRefreshToken(userDetails.getId());
@@ -89,54 +87,36 @@ public class AuthService {
 
     @Transactional
     public AuthResponse googleLogin(GoogleLoginRequest request) {
-        String url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + request.getIdToken();
-        try {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> googleInfo = restTemplate.getForObject(url, Map.class);
+        GoogleTokenVerifier.GoogleProfile profile = googleTokenVerifier.verify(request.getIdToken());
 
-            if (googleInfo == null || !googleInfo.containsKey("email")) {
-                throw new IllegalArgumentException("Google ID Token không hợp lệ hoặc đã hết hạn");
-            }
+        User user = userRepository.findByEmail(profile.email()).orElseGet(() -> userRepository.save(User.builder()
+                .fullName(profile.name())
+                .email(profile.email())
+                .avatarUrl(profile.picture())
+                .passwordHash(passwordEncoder.encode(UUID.randomUUID().toString()))
+                .role(User.Role.USER)
+                .provider(User.AuthProvider.GOOGLE)
+                .isVerified(true)
+                .build()));
 
-            String email = (String) googleInfo.get("email");
-            String name = (String) googleInfo.getOrDefault("name", email.split("@")[0]);
-            String picture = (String) googleInfo.get("picture");
-
-            // Find existing user or register new Google user
-            User user = userRepository.findByEmail(email).orElseGet(() -> {
-                User newUser = User.builder()
-                        .fullName(name)
-                        .email(email)
-                        .avatarUrl(picture)
-                        .passwordHash(passwordEncoder.encode(UUID.randomUUID().toString()))
-                        .role(User.Role.USER)
-                        .provider(User.AuthProvider.GOOGLE)
-                        .isVerified(true)
-                        .build();
-                return userRepository.save(newUser);
-            });
-
-            // Update avatar or verification status if needed
-            if (user.getAvatarUrl() == null && picture != null) {
-                user.setAvatarUrl(picture);
-            }
-            if (!Boolean.TRUE.equals(user.getIsVerified())) {
-                user.setIsVerified(true);
-            }
-            user = userRepository.save(user);
-
-            String accessToken = tokenProvider.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name());
-            String refreshToken = tokenProvider.generateRefreshToken(user.getId());
-
-            return buildAuthResponse(user, accessToken, refreshToken);
-        } catch (Exception e) {
-            throw new IllegalArgumentException("Xác thực Google OAuth2 thất bại: " + e.getMessage());
+        if (user.getAvatarUrl() == null && profile.picture() != null) {
+            user.setAvatarUrl(profile.picture());
         }
+        // Google đã xác minh email nên tài khoản cùng email được coi là đã xác thực.
+        if (!Boolean.TRUE.equals(user.getIsVerified())) {
+            user.setIsVerified(true);
+        }
+        user = userRepository.save(user);
+
+        String accessToken = tokenProvider.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name());
+        String refreshToken = tokenProvider.generateRefreshToken(user.getId());
+
+        return buildAuthResponse(user, accessToken, refreshToken);
     }
 
     public AuthResponse refreshToken(String refreshToken) {
-        if (!tokenProvider.validateToken(refreshToken)) {
-            throw new IllegalArgumentException("Refresh token không hợp lệ hoặc đã hết hạn");
+        if (refreshToken == null || !tokenProvider.validateRefreshToken(refreshToken)) {
+            throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
         }
 
         UUID userId = tokenProvider.getUserIdFromToken(refreshToken);
@@ -150,37 +130,26 @@ public class AuthService {
         return buildAuthResponse(user, newAccessToken, newRefreshToken);
     }
 
-    public void sendVerifyOtp(String email) {
-        String otp = generateOtpCode();
-
-        // Store OTP in Redis for 10 minutes
-        redisTemplate.opsForValue().set(OTP_PREFIX_VERIFY + email, otp, 10, TimeUnit.MINUTES);
-
-        emailService.sendOtpEmail(
-                email,
-                otp,
-                "TechMarket.AI - Mã OTP xác thực tài khoản",
-                "Xác thực Email tài khoản",
-                "Chào bạn, vui lòng sử dụng mã OTP 6 chữ số dưới đây để kích hoạt tài khoản TechMarket.AI:"
-        );
+    // Chỉ gửi lại cho tài khoản chưa xác thực, email lạ thì bỏ qua để không lộ tài khoản.
+    public void resendVerifyOtp(String email) {
+        boolean pending = userRepository.findByEmail(email)
+                .map(user -> !Boolean.TRUE.equals(user.getIsVerified()))
+                .orElse(false);
+        if (pending && !issueVerifyOtp(email)) {
+            throw new AppException(ErrorCode.OTP_RESEND_TOO_SOON);
+        }
     }
 
     @Transactional
     public AuthResponse verifyEmail(VerifyEmailRequest request) {
-        String cachedOtp = (String) redisTemplate.opsForValue().get(OTP_PREFIX_VERIFY + request.getEmail());
-
-        if (cachedOtp == null || !cachedOtp.equals(request.getOtpCode())) {
-            throw new IllegalArgumentException("Mã OTP xác thực không đúng hoặc đã hết hạn (sau 10 phút)");
-        }
+        checkOtp(OTP_PREFIX_VERIFY, request.getEmail(), request.getOtpCode());
 
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", request.getEmail()));
 
         user.setIsVerified(true);
         user = userRepository.save(user);
-        redisTemplate.delete(OTP_PREFIX_VERIFY + request.getEmail());
 
-        // Generate tokens & return AuthResponse for immediate login
         String accessToken = tokenProvider.generateAccessToken(user.getId(), user.getEmail(), user.getRole().name());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId());
 
@@ -191,32 +160,63 @@ public class AuthService {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản với email: " + request.getEmail()));
 
-        String otp = generateOtpCode();
-        redisTemplate.opsForValue().set(OTP_PREFIX_FORGOT + request.getEmail(), otp, 10, TimeUnit.MINUTES);
-
-        emailService.sendOtpEmail(
-                user.getEmail(),
-                otp,
+        boolean sent = issueOtp(OTP_PREFIX_FORGOT, user.getEmail(),
                 "TechMarket.AI - Mã OTP khôi phục mật khẩu",
                 "Khôi phục mật khẩu tài khoản",
-                "Bạn đã yêu cầu đặt lại mật khẩu. Vui lòng sử dụng mã OTP bên dưới để lấy lại mật khẩu:"
-        );
+                "Bạn đã yêu cầu đặt lại mật khẩu. Vui lòng sử dụng mã OTP bên dưới để lấy lại mật khẩu:");
+        if (!sent) throw new AppException(ErrorCode.OTP_RESEND_TOO_SOON);
     }
 
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
-        String cachedOtp = (String) redisTemplate.opsForValue().get(OTP_PREFIX_FORGOT + request.getEmail());
-        if (cachedOtp == null || !cachedOtp.equals(request.getOtpCode())) {
-            throw new IllegalArgumentException("Mã OTP khôi phục mật khẩu không đúng hoặc đã hết hạn");
-        }
+        checkOtp(OTP_PREFIX_FORGOT, request.getEmail(), request.getOtpCode());
 
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", request.getEmail()));
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
+    }
 
-        redisTemplate.delete(OTP_PREFIX_FORGOT + request.getEmail());
+    private boolean issueVerifyOtp(String email) {
+        return issueOtp(OTP_PREFIX_VERIFY, email,
+                "TechMarket.AI - Mã OTP xác thực tài khoản",
+                "Xác thực Email tài khoản",
+                "Chào bạn, vui lòng sử dụng mã OTP 6 chữ số dưới đây để kích hoạt tài khoản TechMarket.AI:");
+    }
+
+    // Gửi mã mới, chặn gửi dồn dập trong thời gian chờ.
+    private boolean issueOtp(String prefix, String email, String subject, String title, String description) {
+        Boolean allowed = redisTemplate.opsForValue()
+                .setIfAbsent(prefix + "cooldown:" + email, "1", OTP_RESEND_COOLDOWN);
+        if (!Boolean.TRUE.equals(allowed)) return false;
+
+        String otp = generateOtpCode();
+        redisTemplate.opsForValue().set(prefix + email, otp, OTP_TTL);
+        redisTemplate.delete(prefix + "attempts:" + email);
+        emailService.sendOtpEmail(email, otp, subject, title, description);
+        return true;
+    }
+
+    // Nhập sai quá số lần cho phép thì hủy mã để chống dò.
+    private void checkOtp(String prefix, String email, String otpCode) {
+        String otpKey = prefix + email;
+        String attemptsKey = prefix + "attempts:" + email;
+        Object cachedOtp = redisTemplate.opsForValue().get(otpKey);
+        if (cachedOtp == null) throw new AppException(ErrorCode.OTP_INVALID);
+
+        if (cachedOtp.equals(otpCode)) {
+            redisTemplate.delete(List.of(otpKey, attemptsKey));
+            return;
+        }
+
+        Long attempts = redisTemplate.opsForValue().increment(attemptsKey);
+        redisTemplate.expire(attemptsKey, OTP_TTL);
+        if (attempts != null && attempts >= OTP_MAX_ATTEMPTS) {
+            redisTemplate.delete(List.of(otpKey, attemptsKey));
+            throw new AppException(ErrorCode.OTP_TOO_MANY_ATTEMPTS);
+        }
+        throw new AppException(ErrorCode.OTP_INVALID);
     }
 
     private String generateOtpCode() {

@@ -42,7 +42,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                 throw new MessagingException("WebSocket cần access token");
             }
             String token = authorization.substring(7);
-            if (!tokenProvider.validateToken(token)) {
+            if (!tokenProvider.validateAccessToken(token)) {
                 throw new MessagingException("Access token WebSocket không hợp lệ");
             }
             UUID userId = tokenProvider.getUserIdFromToken(token);
