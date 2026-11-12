@@ -849,7 +849,7 @@ export default function ListingDetailPage() {
           ) : !isAuthenticated ? (
             <div className="p-4 mt-5 text-sm rounded-xl bg-slate-50 text-slate-600">
               Vui lòng{" "}
-              <Link href="/login" className="font-medium text-cyan-700">
+              <Link href="/login" className="font-medium !text-slate-900 underline underline-offset-2">
                 đăng nhập
               </Link>{" "}
               để gửi báo cáo.

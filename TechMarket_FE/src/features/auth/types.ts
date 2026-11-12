@@ -24,8 +24,6 @@ export interface User {
   address?: string;
   district?: string;
   ward?: string;
-  latitude?: number;
-  longitude?: number;
   city?: string;
   isVerified: boolean;
   createdAt?: string;
@@ -44,7 +42,6 @@ export interface LoginPayload {
 
 export interface RegisterPayload extends LoginPayload {
   fullName: string;
-  phone: string;
 }
 
 export interface ResetPasswordPayload {

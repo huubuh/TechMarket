@@ -1,5 +1,5 @@
 import { apiRequest } from '@/services/axiosClient';
-import type { NearbySearch } from '../types';
+import type { NearbySearch, NearbyShop } from '../types';
 
 type ActorScope = 'PERSONAL' | 'SHOP';
 
@@ -38,9 +38,11 @@ export const listingApi = {
     apiRequest<void>({ url: `/listings/${listingId}`, method: 'DELETE', actorScope }),
   reportListing: (payload: unknown) =>
     apiRequest<void>({ url: '/reports', method: 'POST', data: payload }),
-  getNearbyListings: <T>({ latitude, longitude, radiusKm }: NearbySearch) =>
-    apiRequest<T>({
-      url: '/geolocation/nearby',
+  getNearbyShops: ({ latitude, longitude, radiusKm }: NearbySearch) =>
+    apiRequest<NearbyShop[]>({
+      url: '/geolocation/nearby-shops',
       params: { lat: latitude, lng: longitude, radiusKm },
     }),
+  locateAddress: (addressId: string) =>
+    apiRequest<{ latitude: number; longitude: number } | null>({ url: `/geolocation/addresses/${addressId}` }),
 };
