@@ -56,7 +56,7 @@ public class AuthController {
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("Email không được để trống");
         }
-        authService.sendVerifyOtp(email);
+        authService.resendVerifyOtp(email);
         return ResponseEntity.ok(ApiResponse.success("Mã OTP mới đã được gửi đến email của bạn.", null));
     }
 

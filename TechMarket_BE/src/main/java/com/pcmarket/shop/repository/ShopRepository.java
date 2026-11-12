@@ -36,6 +36,10 @@ public interface ShopRepository extends JpaRepository<Shop, UUID> {
 
     boolean existsByIdAndStatus(UUID id, ShopStatus status);
 
+    List<Shop> findByStatusAndLatitudeIsNull(ShopStatus status);
+
+    List<Shop> findByStatusAndLatitudeIsNotNull(ShopStatus status);
+
     // Đếm cửa hàng theo trạng thái, dùng cho KPI cửa hàng hoạt động.
     long countByStatus(ShopStatus status);
 

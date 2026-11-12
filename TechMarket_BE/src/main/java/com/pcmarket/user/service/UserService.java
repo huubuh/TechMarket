@@ -47,8 +47,6 @@ public class UserService {
 
         if (request.getFullName() != null) user.setFullName(request.getFullName());
         if (request.getPhone() != null) user.setPhone(request.getPhone());
-        if (request.getLatitude() != null) user.setLatitude(request.getLatitude());
-        if (request.getLongitude() != null) user.setLongitude(request.getLongitude());
         if (request.getAvatarUrl() != null) user.setAvatarUrl(request.getAvatarUrl());
 
         // Identity verification (CCCD)
@@ -103,8 +101,6 @@ public class UserService {
                 .district(user.getDistrict())
                 .ward(user.getWard())
                 .address(user.getAddress())
-                .latitude(user.getLatitude())
-                .longitude(user.getLongitude())
 
                 // Identity (CCCD)
                 .identityNumber(user.getIdentityNumber())

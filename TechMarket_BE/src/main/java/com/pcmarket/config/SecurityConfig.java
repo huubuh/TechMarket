@@ -64,6 +64,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/listings/*/history").authenticated()
                 .requestMatchers(HttpMethod.GET, "/listings/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/categories/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/geolocation/nearby-shops").permitAll()
                 .requestMatchers("/shops/me").authenticated()
                 .requestMatchers(HttpMethod.GET, "/shops", "/shops/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/users/{id}").permitAll()

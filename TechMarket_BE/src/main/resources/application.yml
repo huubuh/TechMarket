@@ -97,6 +97,9 @@ app:
       token: ${GHN_TOKEN:}
       shop-id: ${GHN_SHOP_ID:}
       webhook-token: ${GHN_WEBHOOK_TOKEN:}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+
   # ===== JWT =====
   jwt:
     secret: ${JWT_SECRET}

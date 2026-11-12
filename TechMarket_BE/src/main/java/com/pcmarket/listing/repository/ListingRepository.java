@@ -28,6 +28,9 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
 
     long countBySellerIdAndListingScopeAndStatus(UUID sellerId, ListingScope listingScope, ListingStatus status);
 
+    List<Listing> findBySellerIdInAndListingScopeAndStatusAndAdminRestrictedFalseOrderByCreatedAtDesc(
+            Collection<UUID> sellerIds, ListingScope listingScope, ListingStatus status);
+
     long countBySellerIdAndListingScopeAndStatusIn(UUID sellerId, ListingScope listingScope,
                                                    Collection<ListingStatus> statuses);
 

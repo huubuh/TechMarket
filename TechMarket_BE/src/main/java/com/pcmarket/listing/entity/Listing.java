@@ -102,8 +102,6 @@ public class Listing {
     @Column(columnDefinition = "jsonb")
     private Map<String, Object> specifications;
 
-    private Double latitude;
-    private Double longitude;
     private String city;
 
     // Kích thước đóng gói; tin cũ có thể chưa khai.

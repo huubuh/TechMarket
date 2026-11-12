@@ -47,9 +47,6 @@ public class User {
     private String ward;
     private String address;
 
-    private Double latitude;
-    private Double longitude;
-
     // Identity Verification (CCCD)
     @Column(name = "identity_number")
     private String identityNumber;

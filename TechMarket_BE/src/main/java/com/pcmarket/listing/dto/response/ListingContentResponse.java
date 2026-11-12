@@ -7,5 +7,5 @@ import java.util.Map;
 
 public record ListingContentResponse(
         Long categoryId, String title, String description, ItemCondition itemCondition,
-        Map<String, Object> specifications, Double latitude, Double longitude, String city,
+        Map<String, Object> specifications, String city,
         List<ListingImageDto> images) {}

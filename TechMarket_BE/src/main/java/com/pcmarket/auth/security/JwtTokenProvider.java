@@ -16,6 +16,9 @@ import java.util.UUID;
 @Slf4j
 public class JwtTokenProvider {
 
+    private static final String TYPE_CLAIM = "type";
+    private static final String REFRESH_TYPE = "refresh";
+
     private final SecretKey key;
     private final long accessTokenExpiration;
     private final long refreshTokenExpiration;
@@ -55,7 +58,7 @@ public class JwtTokenProvider {
 
         return Jwts.builder()
                 .subject(userId.toString())
-                .claim("type", "refresh")
+                .claim(TYPE_CLAIM, REFRESH_TYPE)
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(key)
@@ -72,19 +75,23 @@ public class JwtTokenProvider {
         return UUID.fromString(claims.getSubject());
     }
 
-    public boolean validateToken(String token) {
+    // Refresh token không được dùng để gọi API.
+    public boolean validateAccessToken(String token) {
+        Claims claims = parseClaims(token);
+        return claims != null && !REFRESH_TYPE.equals(claims.get(TYPE_CLAIM));
+    }
+
+    public boolean validateRefreshToken(String token) {
+        Claims claims = parseClaims(token);
+        return claims != null && REFRESH_TYPE.equals(claims.get(TYPE_CLAIM));
+    }
+
+    private Claims parseClaims(String token) {
         try {
-            Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
-            return true;
-        } catch (MalformedJwtException ex) {
-            log.error("Invalid JWT token");
-        } catch (ExpiredJwtException ex) {
-            log.error("Expired JWT token");
-        } catch (UnsupportedJwtException ex) {
-            log.error("Unsupported JWT token");
-        } catch (IllegalArgumentException ex) {
-            log.error("JWT claims string is empty");
+            return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        } catch (JwtException | IllegalArgumentException ex) {
+            log.debug("Invalid JWT: {}", ex.getMessage());
+            return null;
         }
-        return false;
     }
 }

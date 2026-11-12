@@ -7,6 +7,7 @@ import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
 import com.pcmarket.review.repository.ReviewRepository;
 import com.pcmarket.review.entity.ReviewTargetScope;
+import com.pcmarket.geolocation.service.ShopGeocoder;
 import com.pcmarket.shop.dto.response.ShopResponse;
 import com.pcmarket.seller.repository.SellerRequestRepository;
 import com.pcmarket.shop.dto.request.ShopProfileRequest;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -41,6 +43,7 @@ public class ShopServiceImpl implements ShopService {
     private final ReviewRepository reviewRepository;
     private final CloudinaryService cloudinaryService;
     private final ShopMapper shopMapper;
+    private final ShopGeocoder shopGeocoder;
 
     @Override
     @Transactional(readOnly = true)
@@ -65,6 +68,9 @@ public class ShopServiceImpl implements ShopService {
             shop.setAvatarUrl(upload.get("url"));
             shop.setAvatarPublicId(upload.get("publicId"));
         }
+        boolean addressChanged = !Objects.equals(shop.getProvinceCode(), request.provinceCode())
+                || !Objects.equals(shop.getWardCode(), request.wardCode())
+                || !Objects.equals(shop.getAddressDetail(), request.addressDetail());
         shop.setShopName(request.shopName());
         shop.setDescription(request.description());
         shop.setProvinceCode(request.provinceCode());
@@ -73,6 +79,7 @@ public class ShopServiceImpl implements ShopService {
         shop.setAddressDetail(request.addressDetail());
         shop.setBusinessAddress(request.addressDetail());
         shop.setContactPhone(request.contactPhone());
+        if (addressChanged || shop.getLatitude() == null) shopGeocoder.locate(shop);
         ShopResponse updated = toShopDto(shopRepository.save(shop));
         deleteUnusedAvatar(replacedAvatarPublicId);
         return updated;

@@ -15,7 +15,7 @@ public record ListingDetailResponse(
         UUID id, String title, String description, BigDecimal price,
         ItemCondition itemCondition, Integer quantity, ListingStatus status,
         ListingScope listingScope, Map<String, Object> specifications,
-        Double latitude, Double longitude, String city, Integer viewCount,
+        String city, Integer viewCount,
         Integer packageWeightGrams, Integer packageLengthCm, Integer packageWidthCm, Integer packageHeightCm,
         LocalDateTime createdAt, LocalDateTime updatedAt,
         CategorySummary category, SellerSummary seller, ShopSummary shop,

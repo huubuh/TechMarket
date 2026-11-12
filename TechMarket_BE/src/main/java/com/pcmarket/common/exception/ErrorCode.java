@@ -9,6 +9,14 @@ import org.springframework.http.HttpStatus;
 @Getter
 @RequiredArgsConstructor
 public enum ErrorCode {
+    // ===== AUTH =====
+    EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "Tài khoản chưa xác thực Email. Vui lòng nhập mã OTP đã gửi tới email của bạn."),
+    OTP_INVALID(HttpStatus.BAD_REQUEST, "Mã OTP không đúng hoặc đã hết hạn."),
+    OTP_TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Nhập sai quá nhiều lần. Vui lòng gửi lại mã mới."),
+    OTP_RESEND_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS, "Vui lòng đợi 1 phút trước khi gửi lại mã."),
+    REFRESH_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại."),
+    GOOGLE_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "Đăng nhập Google thất bại."),
+
     // ===== USER =====
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy người dùng"),
     USER_HAS_HISTORY(HttpStatus.CONFLICT, "Không thể xóa tài khoản có đơn hàng hoặc đánh giá."),

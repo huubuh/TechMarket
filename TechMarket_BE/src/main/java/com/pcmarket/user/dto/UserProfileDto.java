@@ -23,8 +23,6 @@ public class UserProfileDto {
     private String district;
     private String ward;
     private String address;
-    private Double latitude;
-    private Double longitude;
 
     // Identity Verification (CCCD)
     private String identityNumber;

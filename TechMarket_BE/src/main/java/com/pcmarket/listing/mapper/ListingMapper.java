@@ -69,8 +69,6 @@ public interface ListingMapper {
     @Mapping(target = "description", source = "description")
     @Mapping(target = "itemCondition", source = "itemCondition")
     @Mapping(target = "specifications", source = "specifications")
-    @Mapping(target = "latitude", source = "latitude")
-    @Mapping(target = "longitude", source = "longitude")
     @Mapping(target = "city", source = "city")
     void applyContent(ListingContent content, @MappingTarget Listing listing);
 
