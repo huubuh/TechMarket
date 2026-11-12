@@ -49,7 +49,7 @@ public class AdministrativeAreaClient {
         JsonNode cached = provinces.get(code);
         if (cached != null) return cached;
         try {
-            JsonNode loaded = client.get().uri("/p/{code}/?depth=2", code).retrieve().body(JsonNode.class);
+            JsonNode loaded = client.get().uri("/p/{code}?depth=2", code).retrieve().body(JsonNode.class);
             if (loaded != null) provinces.put(code, loaded);
             return loaded;
         } catch (RestClientException exception) {
