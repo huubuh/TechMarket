@@ -8,6 +8,7 @@ import com.pcmarket.seller.dto.SellerRequestResponseDto;
 import com.pcmarket.seller.entity.SellerRequest;
 import com.pcmarket.seller.mapper.SellerRequestMapper;
 import com.pcmarket.seller.repository.SellerRequestRepository;
+import com.pcmarket.geolocation.service.ShopGeocoder;
 import com.pcmarket.shop.dto.request.ShopProfileRequest;
 import com.pcmarket.shop.entity.Shop;
 import com.pcmarket.shop.entity.ShopStatus;
@@ -35,6 +36,7 @@ public class SellerRequestServiceImpl implements SellerRequestService {
     private final ShopService shopService;
     private final NotificationService notificationService;
     private final SellerRequestMapper sellerRequestMapper;
+    private final ShopGeocoder shopGeocoder;
 
     // --- Người dùng ---
 
@@ -106,7 +108,7 @@ public class SellerRequestServiceImpl implements SellerRequestService {
         request = markReviewed(request, SellerRequest.RequestStatus.APPROVED, adminId);
         user.setRole(User.Role.SELLER);
         userRepository.save(user);
-        shopRepository.save(Shop.builder()
+        Shop shop = Shop.builder()
                 .owner(user)
                 .shopName(request.getShopName())
                 .avatarUrl(request.getAvatarUrl())
@@ -118,7 +120,9 @@ public class SellerRequestServiceImpl implements SellerRequestService {
                 .addressDetail(request.getAddressDetail())
                 .description(request.getDescription())
                 .status(ShopStatus.ACTIVE)
-                .build());
+                .build();
+        shopGeocoder.locate(shop);
+        shopRepository.save(shop);
 
         notificationService.createNotification(user,
                 "Hồ sơ mở cửa hàng đã được duyệt",

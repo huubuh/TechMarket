@@ -1,13 +1,17 @@
 package com.pcmarket.geolocation.controller;
 
+import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.common.dto.ApiResponse;
+import com.pcmarket.geolocation.dto.NearbyShopResponse;
 import com.pcmarket.geolocation.service.GeolocationService;
-import com.pcmarket.listing.dto.response.ListingResponse;
+import com.pcmarket.geolocation.service.NominatimClient.Coordinates;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/geolocation")
@@ -16,12 +20,19 @@ public class GeolocationController {
 
     private final GeolocationService geolocationService;
 
-    @GetMapping("/nearby")
-    public ResponseEntity<ApiResponse<List<ListingResponse>>> getNearbyListings(
+    @GetMapping("/nearby-shops")
+    public ResponseEntity<ApiResponse<List<NearbyShopResponse>>> getNearbyShops(
             @RequestParam("lat") double lat,
             @RequestParam("lng") double lng,
             @RequestParam(value = "radiusKm", defaultValue = "10.0") double radiusKm) {
-        List<ListingResponse> nearby = geolocationService.findNearbyListings(lat, lng, radiusKm);
-        return ResponseEntity.ok(ApiResponse.success(nearby));
+        return ResponseEntity.ok(ApiResponse.success(geolocationService.findNearbyShops(lat, lng, radiusKm)));
+    }
+
+    @GetMapping("/addresses/{addressId}")
+    public ResponseEntity<ApiResponse<Coordinates>> locateAddress(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable UUID addressId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                geolocationService.locateAddress(currentUser.getId(), addressId)));
     }
 }

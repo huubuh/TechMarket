@@ -68,6 +68,11 @@ public class Shop {
     @Column(name = "address_detail")
     private String addressDetail;
 
+    // Tọa độ tự đổi từ địa chỉ để ghim cửa hàng lên bản đồ.
+    private Double latitude;
+
+    private Double longitude;
+
     @Column(columnDefinition = "TEXT")
     private String description;
 

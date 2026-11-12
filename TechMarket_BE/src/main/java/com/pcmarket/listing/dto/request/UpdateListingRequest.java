@@ -4,7 +4,6 @@ import com.pcmarket.listing.dto.ListingImageDto;
 import com.pcmarket.listing.entity.ItemCondition;
 import com.pcmarket.listing.entity.ListingScope;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -27,8 +26,6 @@ public record UpdateListingRequest(
         @Min(0) Integer quantity,
         @Min(0) Integer expectedQuantity,
         Map<String, Object> specifications,
-        @DecimalMin("-90") @DecimalMax("90") Double latitude,
-        @DecimalMin("-180") @DecimalMax("180") Double longitude,
         @Size(max = 100) String city,
         @Min(ListingLimits.PACKAGE_WEIGHT_MIN_GRAMS) @Max(ListingLimits.PACKAGE_WEIGHT_MAX_GRAMS) Integer packageWeightGrams,
         @Min(1) @Max(ListingLimits.PACKAGE_SIDE_MAX_CM) Integer packageLengthCm,

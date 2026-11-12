@@ -11,8 +11,6 @@ public class UpdateProfileRequest {
     private String fullName;
 
     private String phone;
-    private Double latitude;
-    private Double longitude;
     private String avatarUrl;
 
     // Identity Verification (CCCD)
