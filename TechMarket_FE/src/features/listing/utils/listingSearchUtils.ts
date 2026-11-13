@@ -23,6 +23,7 @@ export function filtersFromParams(
     minPrice: params.get('minPrice') ?? '',
     maxPrice: params.get('maxPrice') ?? '',
     provinceCode: getProvinceCodeFromLocation(params.get('city'), provinceOptions) ?? '',
+    listingScope: params.get('listingScope') ?? '',
     sort: `${params.get('sortBy') ?? 'createdAt'},${params.get('sortDirection') ?? 'DESC'}`,
   };
 }
@@ -38,6 +39,19 @@ export function getCategoryIcon(slug: string) {
   if (s.includes('pc') || s.includes('may-tinh')) return Server;
   if (s.includes('mang') || s.includes('wifi')) return Wifi;
   return Package;
+}
+
+// Danh sách số trang cần hiện, chỗ bị lược bỏ là null.
+export function getPageItems(current: number, total: number): Array<number | null> {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index);
+  const pages = new Set([0, total - 1, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((page) => page >= 0 && page < total).sort((a, b) => a - b);
+  return sorted.flatMap((page, index) => (index > 0 && page - sorted[index - 1] > 1 ? [null, page] : [page]));
+}
+
+// Hiện số tiền có dấu chấm ngăn cách hàng nghìn.
+export function formatPriceInput(digits: string) {
+  return digits ? Number(digits).toLocaleString('vi-VN') : '';
 }
 
 export function formatPriceShort(numStr: string) {

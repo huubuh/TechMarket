@@ -94,7 +94,7 @@ export default function ListingCard({ item, knownFavorited }: ListingCardProps) 
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3.5 sm:p-4">
-        <h2 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-slate-900 transition-colors group-hover:text-cyan-700">
+        <h2 className="line-clamp-2 h-[2.5em] text-sm font-semibold leading-tight text-slate-900 transition-colors group-hover:text-cyan-700">
           {item.title}
         </h2>
         <p className="tm-price mt-2 text-base font-bold tracking-tight sm:text-lg">{formatPrice(item.price)}</p>

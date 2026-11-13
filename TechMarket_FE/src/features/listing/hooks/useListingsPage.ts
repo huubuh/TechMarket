@@ -7,8 +7,8 @@ import { findCategoryBySlug, flattenCategories, type FilterValues } from '../typ
 import { listingQueryKeys } from '../queryKeys';
 import { useCategoryTree } from './useCategoryTree';
 import { getProvinceCodeFromLocation, getProvinceName, useAddressProvinces } from '@/features/address';
-import { CONDITION_LABELS, EMPTY_FILTERS, PRICE_PRESETS } from '../config/listingSearchConfig';
-import { filtersFromParams, formatPriceShort } from '../utils/listingSearchUtils';
+import { EMPTY_FILTERS, PRICE_PRESETS } from '../config/listingSearchConfig';
+import { filtersFromParams } from '../utils/listingSearchUtils';
 
 interface PagedListings {
   content: ListingCardItem[];
@@ -17,6 +17,14 @@ interface PagedListings {
   totalElements: number;
   totalPages: number;
   last: boolean;
+}
+
+// Số tin mỗi trang, chia hết cho 2, 3 và 4 cột.
+const PAGE_SIZE = 24;
+
+// Đưa người dùng về đầu trang để thấy kết quả mới.
+function scrollToTop() {
+  if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 export function useListingsPage() {
@@ -28,7 +36,8 @@ export function useListingsPage() {
   } = useAddressProvinces();
   const paramsKey = searchParams.toString();
   const [filters, setFilters] = useState<FilterValues>(() => filtersFromParams(searchParams, provinceOptions));
-  const [searchInput, setSearchInput] = useState(filters.search);
+  // Giá đang gõ, chỉ lọc khi bấm Áp dụng.
+  const [priceDraft, setPriceDraft] = useState({ min: filters.minPrice, max: filters.maxPrice });
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const page = Math.max(0, Number(searchParams.get('page')) || 0);
 
@@ -38,7 +47,7 @@ export function useListingsPage() {
     const source = new URLSearchParams(paramsKey);
     const params = new URLSearchParams();
     const categorySlug = source.get('categorySlug') ?? source.get('category');
-    const allowed = ['search', 'itemCondition', 'minPrice', 'maxPrice', 'city', 'sortBy', 'sortDirection'];
+    const allowed = ['search', 'itemCondition', 'minPrice', 'maxPrice', 'city', 'listingScope', 'sortBy', 'sortDirection'];
     allowed.forEach((key) => {
       const value = source.get(key);
       if (value) params.set(key, value);
@@ -48,7 +57,7 @@ export function useListingsPage() {
     const provinceCode = getProvinceCodeFromLocation(source.get('city'), provinceOptions);
     if (provinceCode) params.set('provinceCode', provinceCode);
     params.set('page', String(Math.max(0, Number(source.get('page')) || 0)));
-    params.set('size', '12');
+    params.set('size', String(PAGE_SIZE));
     return params;
   }, [paramsKey, provinceOptions]);
 
@@ -59,7 +68,7 @@ export function useListingsPage() {
       return response.data ?? {
         content: [],
         page: 0,
-        size: 12,
+        size: PAGE_SIZE,
         totalElements: 0,
         totalPages: 0,
         last: true,
@@ -87,7 +96,7 @@ export function useListingsPage() {
     // Cần danh sách tỉnh để đổi tên tỉnh trong URL (city) sang mã tỉnh của ô chọn.
     const current = filtersFromParams(new URLSearchParams(paramsKey), provinceOptions);
     setFilters(current);
-    setSearchInput(current.search);
+    setPriceDraft({ min: current.minPrice, max: current.maxPrice });
   }, [paramsKey, provinceOptions]);
 
   // Sync state to URL searchParams
@@ -108,10 +117,12 @@ export function useListingsPage() {
       const currentCity = searchParams.get('city');
       if (currentCity) next.set('city', currentCity);
     }
+    if (newFilters.listingScope) next.set('listingScope', newFilters.listingScope);
     if (sortBy && sortBy !== 'createdAt') next.set('sortBy', sortBy);
     if (sortDirection && sortDirection !== 'DESC') next.set('sortDirection', sortDirection);
 
     setSearchParams(next);
+    scrollToTop();
   }, [setSearchParams, provinceOptions, searchParams]);
 
   const updateSingleFilter = (key: keyof FilterValues, value: string) => {
@@ -126,6 +137,13 @@ export function useListingsPage() {
     applyFilterParams(updated);
   };
 
+  const applyPriceDraft = (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
+    handlePricePreset(priceDraft.min.trim(), priceDraft.max.trim());
+  };
+
+  const priceDraftChanged = priceDraft.min !== filters.minPrice || priceDraft.max !== filters.maxPrice;
+
   const activePricePresetId = useMemo(() => {
     const preset = PRICE_PRESETS.find(
       (p) => p.min === filters.minPrice && p.max === filters.maxPrice,
@@ -133,62 +151,37 @@ export function useListingsPage() {
     return preset ? preset.id : 'CUSTOM';
   }, [filters.minPrice, filters.maxPrice]);
 
-  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    updateSingleFilter('search', searchInput);
-  };
-
   const clearSingleFilter = (key: keyof FilterValues) => {
     const updated = { ...filters, [key]: key === 'sort' ? 'createdAt,DESC' : '' };
     if (key === 'minPrice' || key === 'maxPrice') {
       updated.minPrice = '';
       updated.maxPrice = '';
     }
-    if (key === 'search') setSearchInput('');
     setFilters(updated);
     applyFilterParams(updated);
   };
 
   const resetAllFilters = () => {
     setFilters(EMPTY_FILTERS);
-    setSearchInput('');
     setSearchParams(new URLSearchParams());
+    scrollToTop();
   };
 
-  const activeFilterBadges = useMemo(() => {
-    const badges: Array<{ key: keyof FilterValues; label: string }> = [];
-
-    if (filters.search) {
-      badges.push({ key: 'search', label: `Từ khóa: "${filters.search}"` });
-    }
-    if (filters.categorySlug) {
-      const cat = findCategoryBySlug(categoriesData ?? [], filters.categorySlug);
-      badges.push({ key: 'categorySlug', label: `Danh mục: ${cat?.name || filters.categorySlug}` });
-    }
-    if (filters.itemCondition) {
-      badges.push({ key: 'itemCondition', label: `Tình trạng: ${CONDITION_LABELS[filters.itemCondition] || filters.itemCondition}` });
-    }
-    if (filters.minPrice || filters.maxPrice) {
-      const minText = filters.minPrice ? formatPriceShort(filters.minPrice) : '0';
-      const maxText = filters.maxPrice ? formatPriceShort(filters.maxPrice) : '∞';
-      badges.push({ key: 'minPrice', label: `Giá: ${minText} - ${maxText}` });
-    }
-    if (filters.provinceCode) {
-      badges.push({
-        key: 'provinceCode',
-        label: `Khu vực: ${getProvinceName(filters.provinceCode, provinceOptions) ?? filters.provinceCode}`,
-      });
-    }
-
-    return badges;
-  }, [filters, categoriesData, provinceOptions]);
+  // Số bộ lọc đang bật, hiện trên nút Bộ lọc.
+  const activeFilterCount = [
+    filters.search,
+    filters.categorySlug,
+    filters.itemCondition,
+    filters.minPrice || filters.maxPrice,
+    filters.provinceCode,
+  ].filter(Boolean).length;
 
   const changePage = (nextPage: number) => {
     const next = new URLSearchParams(searchParams);
     if (nextPage > 0) next.set('page', String(nextPage));
     else next.delete('page');
     setSearchParams(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTop();
   };
 
   const selectedCategoryName = useMemo(() => {
@@ -201,8 +194,6 @@ export function useListingsPage() {
     provinceOptionsLoading,
     provinceOptionsError,
     filters,
-    searchInput,
-    setSearchInput,
     categoriesError: categoriesQuery.isError,
     listings,
     totalElements,
@@ -216,11 +207,14 @@ export function useListingsPage() {
     availableCategories,
     updateSingleFilter,
     handlePricePreset,
+    priceDraft,
+    setPriceDraft,
+    applyPriceDraft,
+    priceDraftChanged,
     activePricePresetId,
-    handleSearchSubmit,
     clearSingleFilter,
     resetAllFilters,
-    activeFilterBadges,
+    activeFilterCount,
     changePage,
     selectedCategoryName,
   };

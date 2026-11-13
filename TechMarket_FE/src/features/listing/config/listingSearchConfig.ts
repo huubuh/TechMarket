@@ -7,8 +7,15 @@ export const EMPTY_FILTERS: FilterValues = {
   minPrice: '',
   maxPrice: '',
   provinceCode: '',
+  listingScope: '',
   sort: 'createdAt,DESC',
 };
+
+export const SCOPE_TABS = [
+  { value: '', label: 'Tất cả' },
+  { value: 'PERSONAL', label: 'Cá nhân' },
+  { value: 'SHOP', label: 'Cửa hàng' },
+];
 
 export const PRICE_PRESETS = [
   { id: 'ALL', label: 'Tất cả giá', min: '', max: '' },
@@ -20,11 +27,11 @@ export const PRICE_PRESETS = [
 ];
 
 export const CONDITIONS = [
-  { value: '', label: 'Tất cả tình trạng' },
-  { value: 'NEW', label: 'Mới 100%' },
-  { value: 'LIKE_NEW', label: 'Như mới (99%)' },
-  { value: 'GOOD', label: 'Tốt (90-95%)' },
-  { value: 'FAIR', label: 'Khá (Đã qua sử dụng)' },
+  { value: '', label: 'Tất cả tình trạng', description: '' },
+  { value: 'NEW', label: 'Mới 100%', description: 'Chưa qua sử dụng, còn nguyên hộp.' },
+  { value: 'LIKE_NEW', label: 'Như mới (99%)', description: 'Dùng rất ít, không trầy xước, đủ phụ kiện.' },
+  { value: 'GOOD', label: 'Tốt (90-95%)', description: 'Có vết dùng nhẹ, hoạt động bình thường.' },
+  { value: 'FAIR', label: 'Khá (Đã qua sử dụng)', description: 'Trầy xước rõ hoặc thiếu phụ kiện, vẫn dùng tốt.' },
 ];
 
 export const CONDITION_LABELS: Record<string, string> = {
@@ -35,9 +42,9 @@ export const CONDITION_LABELS: Record<string, string> = {
 };
 
 export const SORT_OPTIONS = [
-  { value: 'createdAt,DESC', label: 'Mới đăng nhất' },
-  { value: 'price,ASC', label: 'Giá: Thấp đến cao' },
-  { value: 'price,DESC', label: 'Giá: Cao đến thấp' },
-  { value: 'viewCount,DESC', label: 'Xem nhiều nhất' },
+  { value: 'createdAt,DESC', label: 'Mới nhất' },
+  { value: 'price,ASC', label: 'Giá thấp' },
+  { value: 'price,DESC', label: 'Giá cao' },
+  { value: 'viewCount,DESC', label: 'Xem nhiều' },
 ];
 

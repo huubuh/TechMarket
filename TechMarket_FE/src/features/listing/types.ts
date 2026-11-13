@@ -80,6 +80,7 @@ export interface FilterValues {
   minPrice: string;
   maxPrice: string;
   provinceCode: string;
+  listingScope: string;
   sort: string;
 }
 
