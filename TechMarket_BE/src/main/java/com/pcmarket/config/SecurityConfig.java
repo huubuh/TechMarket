@@ -68,6 +68,7 @@ public class SecurityConfig {
                 .requestMatchers("/shops/me").authenticated()
                 .requestMatchers(HttpMethod.GET, "/shops", "/shops/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/users/{id}").permitAll()
+                .requestMatchers(HttpMethod.GET, "/reviews/seller/*", "/reviews/seller/*/rating").permitAll()
                 .requestMatchers("/ws-chat/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/payments/vnpay/ipn").permitAll()
                 .requestMatchers(HttpMethod.POST, "/shipping/ghn/webhook").permitAll()
