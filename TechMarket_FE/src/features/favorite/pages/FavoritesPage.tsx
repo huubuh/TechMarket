@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Heart, ImageIcon, X } from 'lucide-react';
+import { Pagination } from '@/components/ui/pagination';
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Heart, ImageIcon, Loader2 } from 'lucide-react';
 
+import { Button } from '@/components/ui/button';
 import Link from '@/components/ui/Link';
-import { useFavoriteListings, useToggleFavorite } from '@/features/favorite/hooks/useFavorites';
+import { useFavoriteCounts, useFavoriteListings, useToggleFavorite } from '@/features/favorite/hooks/useFavorites';
 import type { FavoriteListing, FavoriteListingStatus } from '@/features/favorite/types';
-import ListingCard from '@/features/listing/components/ListingCard';
+import { CONDITION_OPTIONS } from '@/features/listing/config/listingSearchConfig';
+import { formatPrice } from '@/lib/format';
 
 const UNAVAILABLE_LABELS: Partial<Record<FavoriteListingStatus, string>> = {
   SOLD: 'Hết hàng',
@@ -12,103 +16,148 @@ const UNAVAILABLE_LABELS: Partial<Record<FavoriteListingStatus, string>> = {
   ADMIN_HIDDEN: 'Tin đã bị gỡ',
 };
 
-/** Thẻ cho tin không còn khả dụng: không điều hướng, chỉ cho phép bỏ yêu thích. */
-function UnavailableCard({ item }: { item: FavoriteListing }) {
-  const { listing } = item;
+const TABS = [
+  { label: 'Tất cả', value: '' },
+  { label: 'Đang bán', value: 'true' },
+  { label: 'Ngừng bán', value: 'false' },
+];
+
+const formatDate = (value: string) => new Date(value).toLocaleDateString('vi-VN');
+
+// Một dòng tin yêu thích.
+function FavoriteRow({ item }: { item: FavoriteListing }) {
+  const { listing, available } = item;
   const toggle = useToggleFavorite();
-  const label = UNAVAILABLE_LABELS[listing.status] ?? 'Không còn khả dụng';
+  const href = `/listings/${listing.id}`;
+  const condition = CONDITION_OPTIONS.find((option) => option.value === listing.itemCondition)?.label;
+  const meta = [condition, listing.sellerName, listing.city, `Lưu ngày ${formatDate(item.favoritedAt)}`]
+    .filter(Boolean).join(' · ');
+
+  const image = listing.primaryImageUrl
+    ? <img src={listing.primaryImageUrl} alt="" className={`h-20 w-20 rounded-[12px] object-cover ${available ? '' : 'grayscale'}`} />
+    : <div className="flex h-20 w-20 items-center justify-center rounded-[12px] bg-slate-100 text-slate-400"><ImageIcon className="h-6 w-6" /></div>;
 
   return (
-    <div className="flex h-[330px] w-full min-w-0 flex-col overflow-hidden rounded-[12px] border border-slate-200 bg-white opacity-80 shadow-sm">
-      <div className="relative flex h-[158px] shrink-0 items-center justify-center bg-slate-100 text-slate-400">
-        {listing.primaryImageUrl ? (
-          <img src={listing.primaryImageUrl} alt="" className="h-full w-full object-cover grayscale" />
-        ) : (
-          <ImageIcon className="h-8 w-8" strokeWidth={1.35} />
-        )}
-        <span className="absolute left-3 top-3 rounded-full bg-slate-800/90 px-2.5 py-1 text-[10px] font-bold text-white">
-          {label}
-        </span>
+    <li className="flex gap-4 py-4">
+      {available ? <Link href={href} className="shrink-0">{image}</Link> : <div className="shrink-0 opacity-70">{image}</div>}
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-4">
+          {available
+            ? <Link href={href} className="line-clamp-1 font-medium text-slate-900 hover:underline">{listing.title}</Link>
+            : <p className="line-clamp-1 font-medium text-slate-500">{listing.title}</p>}
+          <p className={`shrink-0 font-semibold ${available ? 'text-slate-900' : 'text-slate-400'}`}>{formatPrice(listing.price)}</p>
+        </div>
+        <p className="mt-1 truncate text-xs text-slate-500">{meta}</p>
+        <div className="mt-2">
+          {available
+            ? <span className="inline-flex rounded-full bg-status-success-soft px-2.5 py-1 text-xs font-medium text-status-success-strong">Đang bán</span>
+            : <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{UNAVAILABLE_LABELS[listing.status] ?? 'Không còn khả dụng'}</span>}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {available && <Button asChild variant="outline" size="sm"><Link href={href}>Xem tin</Link></Button>}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={toggle.isPending}
+            onClick={() => toggle.mutate({ listingId: listing.id, favorited: true })}
+          >
+            Bỏ yêu thích
+          </Button>
+        </div>
       </div>
-      <div className="flex flex-1 flex-col p-4">
-        <h2 className="line-clamp-2 text-sm font-semibold leading-5 text-slate-600">{listing.title}</h2>
-        <p className="mt-2 text-xs text-slate-500">Tin đăng này hiện không còn khả dụng.</p>
-        <button
-          type="button"
-          disabled={toggle.isPending}
-          onClick={() => toggle.mutate({ listingId: listing.id, favorited: true })}
-          className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-        >
-          <X className="h-4 w-4" aria-hidden="true" /> Bỏ yêu thích
-        </button>
-      </div>
-    </div>
+    </li>
   );
 }
 
 export default function FavoritesPage() {
-  const [page, setPage] = useState(0);
-  const query = useFavoriteListings(page);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const available = searchParams.get('available') ?? '';
+  const page = Math.max(0, Number(searchParams.get('page') ?? 0) || 0);
+  const query = useFavoriteListings(page, available);
+  const countsQuery = useFavoriteCounts();
   const data = query.data;
   const items = data?.content ?? [];
+  const counts = countsQuery.data;
+
+  const updateParams = (nextAvailable: string, nextPage: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextAvailable) next.set('available', nextAvailable);
+    else next.delete('available');
+    if (nextPage) next.set('page', String(nextPage));
+    else next.delete('page');
+    setSearchParams(next);
+  };
 
   // Xóa mục cuối của trang cuối làm trang hiện tại vượt giới hạn: lùi về trang cuối còn dữ liệu.
   useEffect(() => {
-    if (data && page > 0 && page >= data.totalPages) setPage(Math.max(0, data.totalPages - 1));
+    if (data && page > 0 && page >= data.totalPages) updateParams(available, Math.max(0, data.totalPages - 1));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, page]);
 
+  const countOf = (value: string) => {
+    if (!counts) return undefined;
+    return value === '' ? counts.total : value === 'true' ? counts.available : counts.total - counts.available;
+  };
+
   return (
-    <section className="space-y-4">
-      <h1 className="text-xl font-bold text-slate-900">Tin đăng yêu thích</h1>
+    <>
+      <h1 className="sr-only">Tin đăng yêu thích</h1>
 
-      {query.isLoading && <p className="text-sm text-slate-500">Đang tải...</p>}
-      {query.isError && <p className="text-sm text-status-danger">Không thể tải danh sách yêu thích. Vui lòng thử lại.</p>}
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <nav aria-label="Lọc tin yêu thích" className="-mx-5 -mt-5 overflow-x-auto rounded-t-2xl border-b border-slate-200 px-2">
+          <div role="tablist" className="flex min-w-max">
+            {TABS.map((tab) => {
+              const active = available === tab.value;
+              const count = countOf(tab.value);
+              return (
+                <button
+                  key={tab.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => updateParams(tab.value, 0)}
+                  className={`whitespace-nowrap border-b-2 px-4 py-3.5 text-sm transition-colors ${active ? 'border-cyan-600 font-semibold text-cyan-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
+                >
+                  {tab.label}
+                  {count ? <span className={`ml-1 ${active ? 'text-cyan-700' : 'text-slate-400'}`}>({count})</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
 
-      {data && data.totalElements === 0 && (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center">
-          <Heart className="h-10 w-10 text-slate-300" aria-hidden="true" />
-          <p className="text-sm text-slate-600">Bạn chưa yêu thích tin đăng nào.</p>
-          <Link href="/listings" className="text-sm font-semibold text-cyan-700 underline">
-            Khám phá tin đăng
-          </Link>
-        </div>
-      )}
-
-      {items.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {items.map((item) =>
-            item.available ? (
-              <ListingCard key={item.listing.id} item={item.listing} knownFavorited />
+        {query.isLoading ? (
+          <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-cyan-700" /></div>
+        ) : query.isError ? (
+          <p role="alert" className="rounded-xl bg-status-danger-soft p-4 text-sm text-status-danger-strong">
+            Không thể tải danh sách yêu thích. Vui lòng thử lại.
+          </p>
+        ) : items.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-14 text-center text-sm text-slate-500">
+            <Heart className="h-10 w-10 text-slate-300" aria-hidden="true" />
+            {available ? (
+              <p>Không có tin nào trong mục này.</p>
             ) : (
-              <UnavailableCard key={item.listing.id} item={item} />
-            ),
-          )}
-        </div>
-      )}
-
-      {data && data.totalPages > 1 && (
-        <div className="flex items-center justify-center gap-3 pt-2 text-sm">
-          <button
-            type="button"
-            disabled={page === 0}
-            onClick={() => setPage(page - 1)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 disabled:opacity-50"
-          >
-            Trước
-          </button>
-          <span className="text-slate-600">
-            Trang <strong className="text-slate-800">{page + 1}</strong> / {data.totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={data.last}
-            onClick={() => setPage(page + 1)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 disabled:opacity-50"
-          >
-            Sau
-          </button>
-        </div>
-      )}
-    </section>
+              <>
+                <p>Bạn chưa yêu thích tin đăng nào.</p>
+                <Link href="/listings" className="font-semibold text-cyan-700 hover:underline">Khám phá tin đăng</Link>
+              </>
+            )}
+          </div>
+        ) : (
+          <>
+            <p className="text-xs text-slate-500">{data?.totalElements ?? 0} tin yêu thích</p>
+            <ul className="-mt-2 divide-y divide-slate-100">
+              {items.map((item) => <FavoriteRow key={item.listing.id} item={item} />)}
+            </ul>
+            <Pagination page={page} totalPages={data?.totalPages ?? 0}
+              onPageChange={(nextPage) => updateParams(available, nextPage)}
+              disabled={query.isFetching} className="border-t border-slate-100 pt-4" />
+          </>
+        )}
+      </section>
+    </>
   );
 }

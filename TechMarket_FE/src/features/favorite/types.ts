@@ -10,6 +10,11 @@ export interface FavoriteListing {
   favoritedAt: string;
 }
 
+export interface FavoriteCounts {
+  total: number;
+  available: number;
+}
+
 export interface FavoritePage {
   content: FavoriteListing[];
   page: number;
