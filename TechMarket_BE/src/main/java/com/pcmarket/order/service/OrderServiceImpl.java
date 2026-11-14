@@ -8,6 +8,7 @@ import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
 import com.pcmarket.listing.repository.ListingRepository;
 import com.pcmarket.offer.service.OfferService;
+import com.pcmarket.order.dto.CompletedSale;
 import com.pcmarket.order.dto.CreateOrderRequest;
 import com.pcmarket.order.dto.HandoverRequest;
 import com.pcmarket.order.dto.OrderFilterRequest;
@@ -15,7 +16,7 @@ import com.pcmarket.order.dto.OrderResponse;
 import com.pcmarket.order.dto.OrderAmountTotal;
 import com.pcmarket.order.dto.OrderStatusAmount;
 import com.pcmarket.order.dto.OrderStatusCount;
-import com.pcmarket.order.dto.SellerOrderSummaryResponse;
+import com.pcmarket.order.dto.SellerDashboardResponse;
 import com.pcmarket.order.dto.ShippingQuoteResponse;
 import com.pcmarket.order.dto.UpdateMeetupRequest;
 import com.pcmarket.order.dto.UpdateOrderStatusRequest;
@@ -31,6 +32,7 @@ import com.pcmarket.order.repository.OrderRepository;
 import com.pcmarket.order.repository.OrderSpecification;
 import com.pcmarket.order.repository.OrderStatusHistoryRepository;
 import com.pcmarket.payment.service.PaymentService;
+import com.pcmarket.review.entity.ReviewTargetScope;
 import com.pcmarket.review.repository.ReviewRepository;
 import com.pcmarket.shipping.service.ShippingService;
 import com.pcmarket.shop.entity.ShopStatus;
@@ -54,8 +56,13 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -72,6 +79,8 @@ public class OrderServiceImpl implements OrderService {
     // Tin cửa hàng tính mốc nhắc từ lúc xác nhận.
     private static final Duration SHOP_PICKUP_WINDOW = Duration.ofDays(1);
     private static final int HANDOVER_MAX_ATTEMPTS = 5;
+    // Các khoảng thời gian trang thống kê người bán cho phép.
+    private static final Set<Integer> DASHBOARD_PERIODS = Set.of(7, 30, 90);
     private static final Duration HANDOVER_LOCK = Duration.ofMinutes(15);
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -261,11 +270,77 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public SellerOrderSummaryResponse getSoldSummary(UUID sellerId, ListingScope listingScope) {
-        List<OrderStatusAmount> totals = orderRepository.sumSellerAmountsByStatus(sellerId, listingScope);
-        return new SellerOrderSummaryResponse(
-                sumOf(totals, Set.of(OrderStatus.COMPLETED)),
-                sumOf(totals, Set.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.SHIPPING, OrderStatus.DELIVERED)));
+    public SellerDashboardResponse getSellerDashboard(UUID sellerId, ListingScope listingScope, int days, ShippingMethod shippingMethod) {
+        if (!DASHBOARD_PERIODS.contains(days)) throw new IllegalArgumentException("Khoảng thời gian không hợp lệ");
+        LocalDate to = LocalDate.now();
+        LocalDate from = to.minusDays(days - 1L);
+        LocalDate previousFrom = from.minusDays(days);
+        List<CompletedSale> sales = orderRepository.findSellerCompletedBetween(
+                sellerId, listingScope, OrderStatus.COMPLETED, previousFrom.atStartOfDay(), to.plusDays(1).atStartOfDay(), shippingMethod);
+
+        // Gom doanh thu theo ngày, ngày không có đơn vẫn hiện số 0.
+        Map<LocalDate, SellerDashboardResponse.DailyRevenue> daily = new LinkedHashMap<>();
+        for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
+            daily.put(day, new SellerDashboardResponse.DailyRevenue(day, BigDecimal.ZERO, 0));
+        }
+        // Gom theo tin đăng để tìm sản phẩm bán chạy, và theo danh mục.
+        Map<UUID, SellerDashboardResponse.TopListing> byListing = new HashMap<>();
+        Map<String, SellerDashboardResponse.CategoryRevenue> byCategory = new HashMap<>();
+        BigDecimal revenue = BigDecimal.ZERO;
+        BigDecimal previousRevenue = BigDecimal.ZERO;
+        long completedCount = 0;
+        for (CompletedSale sale : sales) {
+            BigDecimal amount = sale.amount();
+            if (sale.completedAt().toLocalDate().isBefore(from)) {
+                previousRevenue = previousRevenue.add(amount);
+                continue;
+            }
+            revenue = revenue.add(amount);
+            completedCount++;
+            daily.computeIfPresent(sale.completedAt().toLocalDate(),
+                    (day, row) -> new SellerDashboardResponse.DailyRevenue(day, row.amount().add(amount), row.orders() + 1));
+            byListing.merge(sale.listingId(),
+                    new SellerDashboardResponse.TopListing(sale.listingId(), sale.title(), sale.imageUrl(),
+                            sale.viewCount() == null ? 0 : sale.viewCount(), sale.quantity(), amount, 1),
+                    (a, b) -> new SellerDashboardResponse.TopListing(a.listingId(), a.title(), a.imageUrl(), a.viewCount(),
+                            a.quantity() + b.quantity(), a.amount().add(b.amount()), a.orders() + b.orders()));
+            String category = sale.categoryName() == null ? "Khác" : sale.categoryName();
+            byCategory.merge(category, new SellerDashboardResponse.CategoryRevenue(category, amount, 1),
+                    (a, b) -> new SellerDashboardResponse.CategoryRevenue(a.name(), a.amount().add(b.amount()), a.orders() + b.orders()));
+        }
+        List<SellerDashboardResponse.TopListing> topListings = byListing.values().stream()
+                .sorted(Comparator.comparing(SellerDashboardResponse.TopListing::amount).reversed())
+                .limit(10)
+                .toList();
+        List<SellerDashboardResponse.CategoryRevenue> categories = byCategory.values().stream()
+                .sorted(Comparator.comparing(SellerDashboardResponse.CategoryRevenue::amount).reversed())
+                .toList();
+        List<OrderStatusCount> statusCounts = orderRepository.countSellerCreatedBetween(
+                sellerId, listingScope, from.atStartOfDay(), to.plusDays(1).atStartOfDay(), shippingMethod);
+        OrderAmountTotal processing = sumOf(orderRepository.sumSellerAmountsByStatus(sellerId, listingScope, shippingMethod),
+                Set.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.SHIPPING, OrderStatus.DELIVERED));
+        return new SellerDashboardResponse(days, from, to,
+                new OrderAmountTotal(revenue, completedCount), previousRevenue, processing,
+                sellerRating(sellerId, listingScope),
+                List.copyOf(daily.values()), categories, statusCounts, topListings);
+    }
+
+    // Điểm đánh giá toàn thời gian của người bán theo danh tính.
+    private SellerDashboardResponse.Rating sellerRating(UUID sellerId, ListingScope listingScope) {
+        long[] stars = new long[5];
+        for (Object[] row : reviewRepository.countRatingsForSellerAndScope(
+                sellerId, ReviewTargetScope.valueOf(listingScope.name()))) {
+            int rating = ((Number) row[0]).intValue();
+            if (rating >= 1 && rating <= 5) stars[rating - 1] = ((Number) row[1]).longValue();
+        }
+        long count = 0;
+        long total = 0;
+        for (int i = 0; i < stars.length; i++) {
+            count += stars[i];
+            total += stars[i] * (i + 1);
+        }
+        double average = count == 0 ? 0 : Math.round(total * 10.0 / count) / 10.0;
+        return new SellerDashboardResponse.Rating(average, count, Arrays.stream(stars).boxed().toList());
     }
 
     private OrderAmountTotal sumOf(List<OrderStatusAmount> totals, Set<OrderStatus> statuses) {

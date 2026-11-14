@@ -1,11 +1,13 @@
 package com.pcmarket.order.repository;
 
 import com.pcmarket.listing.entity.ListingScope;
+import com.pcmarket.order.dto.CompletedSale;
 import com.pcmarket.order.dto.OrderStatusAmount;
 import com.pcmarket.order.dto.OrderStatusCount;
 import com.pcmarket.order.entity.Order;
 import com.pcmarket.order.entity.OrderStatus;
 import com.pcmarket.order.entity.PaymentStatus;
+import com.pcmarket.order.entity.ShippingMethod;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -51,10 +53,45 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             select new com.pcmarket.order.dto.OrderStatusAmount(o.status, sum(o.price * o.quantity), count(o))
             from Order o
             where o.seller.id = :sellerId and o.listing.listingScope = :scope
+              and (:shippingMethod is null or o.shippingMethod = :shippingMethod)
             group by o.status
             """)
     List<OrderStatusAmount> sumSellerAmountsByStatus(@Param("sellerId") UUID sellerId,
-                                                     @Param("scope") ListingScope scope);
+                                                     @Param("scope") ListingScope scope,
+                                                     @Param("shippingMethod") ShippingMethod shippingMethod);
+
+    // Các đơn hoàn tất trong khoảng thời gian, tính theo lúc đơn chuyển sang hoàn tất.
+    @Query("""
+            select new com.pcmarket.order.dto.CompletedSale(l.id, o.itemTitle, o.itemImageUrl, c.name, l.viewCount,
+                                                             o.price, o.quantity, h.createdAt)
+            from OrderStatusHistory h join h.order o join o.listing l left join l.category c
+            where o.seller.id = :sellerId and l.listingScope = :scope
+              and o.status = :completed and h.toStatus = :completed
+              and (h.fromStatus is null or h.fromStatus <> :completed)
+              and h.createdAt >= :since and h.createdAt < :until
+              and (:shippingMethod is null or o.shippingMethod = :shippingMethod)
+            """)
+    List<CompletedSale> findSellerCompletedBetween(@Param("sellerId") UUID sellerId,
+                                                 @Param("scope") ListingScope scope,
+                                                 @Param("completed") OrderStatus completed,
+                                                 @Param("since") LocalDateTime since,
+                                                 @Param("until") LocalDateTime until,
+                                                 @Param("shippingMethod") ShippingMethod shippingMethod);
+
+    // Đếm đơn đặt trong kỳ theo trạng thái hiện tại.
+    @Query("""
+            select new com.pcmarket.order.dto.OrderStatusCount(o.status, count(o))
+            from Order o
+            where o.seller.id = :sellerId and o.listing.listingScope = :scope
+              and o.createdAt >= :since and o.createdAt < :until
+              and (:shippingMethod is null or o.shippingMethod = :shippingMethod)
+            group by o.status
+            """)
+    List<OrderStatusCount> countSellerCreatedBetween(@Param("sellerId") UUID sellerId,
+                                                     @Param("scope") ListingScope scope,
+                                                     @Param("since") LocalDateTime since,
+                                                     @Param("until") LocalDateTime until,
+                                                     @Param("shippingMethod") ShippingMethod shippingMethod);
 
     @Query("""
             select new com.pcmarket.order.dto.OrderStatusCount(o.status, count(o))

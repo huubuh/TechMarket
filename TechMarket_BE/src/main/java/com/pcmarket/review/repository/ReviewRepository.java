@@ -23,6 +23,10 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     Double getAverageRatingForSellerAndScope(@Param("sellerId") UUID sellerId, @Param("targetScope") ReviewTargetScope targetScope);
 
     long countBySellerIdAndTargetScope(UUID sellerId, ReviewTargetScope targetScope);
+
+    // Số lượt đánh giá theo từng mức sao của người bán.
+    @Query("SELECT r.rating, COUNT(r) FROM Review r WHERE r.seller.id = :sellerId AND r.targetScope = :targetScope GROUP BY r.rating")
+    List<Object[]> countRatingsForSellerAndScope(@Param("sellerId") UUID sellerId, @Param("targetScope") ReviewTargetScope targetScope);
     boolean existsByReviewer_IdOrSeller_Id(UUID reviewerId, UUID sellerId);
     List<Review> findByPurchaseOrder_IdIn(Collection<Long> orderIds);
 }
