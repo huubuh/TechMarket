@@ -198,17 +198,6 @@ public class OrderWorkflow {
                 buyerOrdersUrl(order), NotificationType.ORDER_STATUS_CHANGED);
     }
 
-    // Quá lâu sau giờ hẹn thì tự hoàn tất.
-    @Transactional
-    public void autoCompleteHandover(Long orderId, LocalDateTime dueBefore) {
-        Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
-        if (order == null || order.getStatus() != CONFIRMED
-                || order.getHandoverDueAt() == null || order.getHandoverDueAt().isAfter(dueBefore)) {
-            return;
-        }
-        apply(order, COMPLETED, OrderActor.SYSTEM, "Tự hoàn tất vì hai bên không xác nhận giao nhận sau giờ hẹn");
-    }
-
     @Transactional
     public void autoComplete(Long orderId, LocalDateTime deliveredBefore) {
         Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
@@ -277,7 +266,7 @@ public class OrderWorkflow {
 
     private void notifyNewOrder(Order order) {
         notifySafely(order.getSeller(), "Đơn hàng mới #" + order.getOrderCode(),
-                order.getBuyer().getFullName() + " vừa đặt mua " + order.getListing().getTitle()
+                order.getBuyer().getFullName() + " vừa đặt mua " + order.displayTitle()
                         + " (x" + order.getQuantity() + ")",
                 salesUrl(order), NotificationType.ORDER_CREATED);
         // Chỉ báo đơn mới của tin cá nhân vào chat.

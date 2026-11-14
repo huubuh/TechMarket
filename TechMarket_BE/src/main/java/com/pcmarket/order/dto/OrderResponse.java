@@ -1,5 +1,7 @@
 package com.pcmarket.order.dto;
 
+import com.pcmarket.listing.entity.ItemCondition;
+import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.order.entity.Order;
 import com.pcmarket.order.entity.OrderStatus;
 import com.pcmarket.order.entity.PaymentMethod;
@@ -91,14 +93,10 @@ public class OrderResponse {
     }
 
     public static OrderResponse fromEntity(Order order) {
-        String primaryImage = null;
-        if (order.getListing().getImages() != null && !order.getListing().getImages().isEmpty()) {
-            primaryImage = order.getListing().getImages().stream()
-                    .filter(img -> Boolean.TRUE.equals(img.getIsPrimary()))
-                    .findFirst()
-                    .orElse(order.getListing().getImages().get(0))
-                    .getUrl();
-        }
+        // Ưu tiên thông tin sản phẩm đã lưu lúc đặt đơn.
+        Listing listing = order.getListing();
+        String primaryImage = order.getItemTitle() != null ? order.getItemImageUrl() : listing.primaryImageUrl();
+        ItemCondition condition = order.getItemCondition() != null ? order.getItemCondition() : listing.getItemCondition();
 
         return OrderResponse.builder()
                 .id(order.getId())
@@ -117,13 +115,12 @@ public class OrderResponse {
                         .avatarUrl(order.getSeller().getAvatarUrl())
                         .build())
                 .listing(ListingSummary.builder()
-                        .id(order.getListing().getId())
-                        .title(order.getListing().getTitle())
-                        .price(order.getListing().getPrice())
+                        .id(listing.getId())
+                        .title(order.displayTitle())
+                        .price(listing.getPrice())
                         .primaryImageUrl(primaryImage)
-                        .itemCondition(order.getListing().getItemCondition() != null
-                                ? order.getListing().getItemCondition().name() : null)
-                        .listingScope(order.getListing().getListingScope().name())
+                        .itemCondition(condition != null ? condition.name() : null)
+                        .listingScope(listing.getListingScope().name())
                         .build())
                 .quantity(order.getQuantity())
                 .price(order.getPrice())

@@ -361,7 +361,7 @@ public class OrderServiceImpl implements OrderService {
         boolean delivery = request.getShippingMethod() == ShippingMethod.DELIVERY;
         // Chép địa chỉ vào đơn để sửa sổ địa chỉ không ảnh hưởng đơn.
         UserAddress address = delivery ? userAddressService.getOwned(buyer.getId(), request.getAddressId()) : null;
-        return Order.builder()
+        Order order = Order.builder()
                 .orderCode(orderCode)
                 .buyer(buyer)
                 .seller(listing.getSeller())
@@ -380,6 +380,8 @@ public class OrderServiceImpl implements OrderService {
                 .buyerNote(trimToNull(request.getBuyerNote()))
                 .status(OrderStatus.PENDING)
                 .build();
+        order.captureItem(listing);
+        return order;
     }
 
     private OrderActorRole requireParticipant(Order order, UUID userId) {

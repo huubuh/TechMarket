@@ -1,6 +1,7 @@
 package com.pcmarket.order.entity;
 
 import com.pcmarket.user.entity.User;
+import com.pcmarket.listing.entity.ItemCondition;
 import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingScope;
 import jakarta.persistence.*;
@@ -40,6 +41,17 @@ public class Order {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "listing_id", nullable = false)
     private Listing listing;
+
+    // Thông tin sản phẩm lúc đặt đơn.
+    @Column(name = "item_title")
+    private String itemTitle;
+
+    @Column(name = "item_image_url")
+    private String itemImageUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "item_condition")
+    private ItemCondition itemCondition;
 
     @Column(nullable = false)
     private Integer quantity;
@@ -127,7 +139,7 @@ public class Order {
     @Column(name = "handover_locked_until")
     private LocalDateTime handoverLockedUntil;
 
-    // Mốc nhắc và tự hoàn tất đơn.
+    // Mốc nhắc giao nhận.
     @Column(name = "handover_due_at")
     private LocalDateTime handoverDueAt;
 
@@ -162,6 +174,18 @@ public class Order {
         this.paymentStatus = PaymentStatus.PAID;
         this.paidAt = LocalDateTime.now();
         if (transactionNo != null) this.paymentTransactionNo = transactionNo;
+    }
+
+    // Chép thông tin sản phẩm từ tin vào đơn.
+    public void captureItem(Listing source) {
+        this.itemTitle = source.getTitle();
+        this.itemImageUrl = source.primaryImageUrl();
+        this.itemCondition = source.getItemCondition();
+    }
+
+    // Tên sản phẩm trên đơn, đơn thiếu thì lấy theo tin.
+    public String displayTitle() {
+        return itemTitle != null ? itemTitle : listing.getTitle();
     }
 
     // Điểm hẹn của đơn gặp trực tiếp.

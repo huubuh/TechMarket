@@ -42,9 +42,6 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     @Query("select o.id from Order o where o.status = :status and o.handoverDueAt < :cutoff and o.handoverRemindedAt is null")
     List<Long> findIdsHandoverReminderDue(@Param("status") OrderStatus status, @Param("cutoff") LocalDateTime cutoff);
 
-    @Query("select o.id from Order o where o.status = :status and o.handoverDueAt < :cutoff")
-    List<Long> findIdsHandoverOverdue(@Param("status") OrderStatus status, @Param("cutoff") LocalDateTime cutoff);
-
     @Query("""
             select new com.pcmarket.order.dto.OrderStatusAmount(o.status, sum(o.price * o.quantity), count(o))
             from Order o
