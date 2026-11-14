@@ -1,9 +1,11 @@
+import { LoadingState } from '@/components/ui/loading-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import type { Dispatch, FormEventHandler, RefObject, SetStateAction } from 'react';
-import { ArrowLeft, Circle, Image as ImageIcon, Loader2, Menu, MessageCircle, Paperclip, Send, Tag, X } from 'lucide-react';
+import { ArrowLeft, Circle, Image as ImageIcon, Loader2, Menu, MessageCircle, Tag } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import ChatAvatar from '@/features/chat/components/ChatAvatar';
 import ChatMessageBubble from '@/features/chat/components/ChatMessageBubble';
-import PendingAttachments from '@/features/chat/components/PendingAttachments';
+import ChatComposer from '@/features/chat/components/ChatComposer';
 import TypingIndicator from '@/features/chat/components/TypingIndicator';
 import type { ChatAttachmentUpload, Conversation, Message } from '@/features/chat/types';
 import { formatLastSeen } from '@/features/chat/utils/chatFormatters';
@@ -143,11 +145,9 @@ export default function ChatPanel({
               <p className="text-center text-xs text-slate-400">Kéo lên để xem tin nhắn cũ</p>
             )}
             {loadingMessages ? (
-              <div className="flex items-center justify-center py-12 text-sm text-slate-500">
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Đang tải tin nhắn...
-              </div>
+              <LoadingState label="Đang tải tin nhắn..." />
             ) : messages.length === 0 ? (
-              <p className="py-12 text-center text-sm text-slate-500">Hãy gửi lời chào để bắt đầu trao đổi.</p>
+              <EmptyState>Hãy gửi lời chào để bắt đầu trao đổi.</EmptyState>
             ) : (
               messages.map((message) => {
                 const mine = message.senderId === currentUserId;
@@ -179,72 +179,24 @@ export default function ChatPanel({
             {typing && <TypingIndicator name={partner?.fullName} avatar={partner?.avatarUrl} />}
           </div>
 
-          {replyTo && (
-            <div className="flex items-center gap-3 border-t border-slate-100 bg-cyan-50/60 px-4 py-2 text-xs">
-              <div className="min-w-0 flex-1 border-l-2 border-cyan-500 pl-2">
-                <p className="font-semibold text-cyan-800">Đang trả lời tin nhắn</p>
-                <p className="truncate text-slate-600">{replyTo.content || '[Tệp đính kèm]'}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onReplyChange(null)}
-                aria-label="Hủy trả lời"
-                className="rounded-full p-1 text-slate-500 hover:bg-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-          <PendingAttachments uploads={uploads} onRemove={onRemoveUpload} />
-          <form onSubmit={onSend} className="flex items-end gap-2 border-t border-slate-100 bg-white p-3">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*,video/*,application/pdf,text/plain,application/zip,.docx,.xlsx"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void onUpload(file);
-                event.currentTarget.value = '';
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading || uploads.length >= 5}
-              aria-label="Đính kèm ảnh, video hoặc tệp"
-              className="rounded-lg p-2 text-slate-500 hover:bg-slate-50 disabled:opacity-40"
-            >
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
-            </button>
-            <textarea
-              value={input}
-              onChange={(event) => onInputChange(event.target.value)}
-              rows={1}
-              placeholder="Nhập tin nhắn..."
-              className="min-h-11 flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-cyan-400 focus:bg-white"
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault();
-                  event.currentTarget.form?.requestSubmit();
-                }
-              }}
-            />
-            <button
-              type="submit"
-              disabled={sending || (!input.trim() && uploads.length === 0)}
-              className="flex h-11 items-center gap-1.5 rounded-xl bg-cyan-600 px-4 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-40"
-            >
-              <Send className="h-4 w-4" />
-              <span className="hidden sm:inline">Gửi</span>
-            </button>
-          </form>
+          <ChatComposer
+            input={input}
+            onInputChange={onInputChange}
+            onSend={onSend}
+            sending={sending}
+            uploads={uploads}
+            uploading={uploading}
+            onUpload={onUpload}
+            onRemoveUpload={onRemoveUpload}
+            fileInputRef={fileInputRef}
+            replyTo={replyTo}
+            onCancelReply={() => onReplyChange(null)}
+          />
         </>
       ) : (
-        <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center text-slate-500">
-          <MessageCircle className="h-10 w-10 text-slate-300" />
-          <p className="text-sm">Chọn một cuộc trò chuyện để bắt đầu.</p>
-        </div>
+        <EmptyState className="h-full p-8" icon={<MessageCircle className="h-10 w-10" />}>
+          Chọn một cuộc trò chuyện để bắt đầu.
+        </EmptyState>
       )}
     </section>
   );

@@ -1,3 +1,5 @@
+import { LoadingState } from '@/components/ui/loading-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import { useEffect, useRef, useState } from "react";
 import {
   Circle,
@@ -5,8 +7,6 @@ import {
   Image as ImageIcon,
   Loader2,
   Minus,
-  Paperclip,
-  Send,
   X,
 } from "lucide-react";
 
@@ -31,7 +31,7 @@ import { useChatMessageHistory } from "@/features/chat/hooks/useChatMessageHisto
 import ChatAvatar from "./ChatAvatar";
 import ChatMessageBubble from "./ChatMessageBubble";
 import TypingIndicator from "./TypingIndicator";
-import PendingAttachments from "./PendingAttachments";
+import ChatComposer from "./ChatComposer";
 import { Button, Modal } from "@/components/ui/antd";
 import Link from "@/components/ui/Link";
 import { errorMessage } from "@/features/chat/utils/errorMessage";
@@ -440,14 +440,9 @@ export default function ChatDock() {
                 </p>
               )}
               {loading ? (
-                <div className="flex flex-1 items-center justify-center text-sm text-slate-500">
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Đang tải...
-                </div>
+                <LoadingState className="flex-1 py-0" />
               ) : messages.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500">
-                  Hãy gửi lời chào để bắt đầu.
-                </p>
+                <EmptyState className="text-xs">Hãy gửi lời chào để bắt đầu.</EmptyState>
               ) : (
                 messages.map((message) => {
                   const mine = message.senderId === user.id;
@@ -495,73 +490,21 @@ export default function ChatDock() {
                 {error}
               </p>
             )}
-            {replyTo && (
-              <div className="flex items-center gap-2 border-t border-slate-100 bg-cyan-50 px-3 py-2 text-xs">
-                <div className="min-w-0 flex-1 border-l-2 border-cyan-500 pl-2">
-                  <p className="font-semibold text-cyan-800">
-                    Đang trả lời tin nhắn
-                  </p>
-                  <p className="truncate text-slate-500">
-                    {replyTo.content || "[Tệp đính kèm]"}
-                  </p>
-                </div>
-                <button type="button" onClick={() => setReplyTo(null)}>
-                  <X className="h-4 w-4 text-slate-500" />
-                </button>
-              </div>
-            )}
-            <PendingAttachments uploads={uploads} onRemove={removeUpload} />
-            <form
-              onSubmit={handleSend}
-              className="flex items-end gap-2 rounded-b-2xl border-t border-slate-100 bg-white p-3"
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,video/*,application/pdf,text/plain,application/zip,.docx,.xlsx"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void handleUpload(file);
-                  event.currentTarget.value = "";
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading || uploads.length >= 5}
-                aria-label="Đính kèm ảnh, video hoặc tệp"
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-50 disabled:opacity-40"
-              >
-                {uploading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Paperclip className="h-4 w-4" />
-                )}
-              </button>
-              <textarea
-                value={input}
-                onFocus={engageRead}
-                onChange={(event) => handleInputChange(event.target.value)}
-                rows={1}
-                placeholder="Nhập tin nhắn..."
-                className="min-h-9 flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-cyan-400"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-              />
-              <button
-                type="submit"
-                disabled={sending || (!input.trim() && uploads.length === 0)}
-                aria-label="Gửi"
-                className="rounded-xl bg-cyan-600 p-2.5 text-white hover:bg-cyan-700 disabled:opacity-40"
-              >
-                <Send className="h-4 w-4" />
-              </button>
-            </form>
+            <ChatComposer
+              compact
+              input={input}
+              onInputChange={handleInputChange}
+              onSend={handleSend}
+              sending={sending}
+              uploads={uploads}
+              uploading={uploading}
+              onUpload={handleUpload}
+              onRemoveUpload={removeUpload}
+              fileInputRef={fileInputRef}
+              replyTo={replyTo}
+              onCancelReply={() => setReplyTo(null)}
+              onFocus={engageRead}
+            />
           </>
         )}
       </div>

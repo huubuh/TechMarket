@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, Image as ImageIcon, UserRound, Video } from 'lucide-react';
+import { ChevronDown, UserRound, Video } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import ChatAvatar from '@/features/chat/components/ChatAvatar';
 import type { ChatAttachment, Conversation } from '@/features/chat/types';
-import { formatPrice } from '@/lib/format';
 
 interface ConversationDetailsProps {
   conversation: Conversation | null;
@@ -18,7 +17,6 @@ export default function ConversationDetails({
 }: ConversationDetailsProps) {
   const [mediaOpen, setMediaOpen] = useState(false);
   const partner = conversation?.partner;
-  const listing = conversation?.listing;
   const partnerProfileUrl = partner?.profileUrl;
 
   useEffect(() => {
@@ -106,24 +104,6 @@ export default function ConversationDetails({
             )}
           </div>
 
-          {listing && (
-            <div className="rounded-2xl bg-white p-4 shadow-sm">
-              <h3 className="text-sm font-semibold text-slate-900">Tin đang trao đổi</h3>
-              <Link href={`/listings/${listing.id}`} className="mt-3 block overflow-hidden">
-                <div className="h-32 bg-slate-100">
-                  {listing.primaryImageUrl ? (
-                    <img src={listing.primaryImageUrl} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <ImageIcon className="m-auto h-8 w-8 translate-y-12 text-slate-300" />
-                  )}
-                </div>
-                <div className="p-3">
-                  <p className="line-clamp-2 text-xs font-medium text-slate-800">{listing.title}</p>
-                  <p className="tm-price mt-1 text-sm font-semibold">{formatPrice(listing.price)}</p>
-                </div>
-              </Link>
-            </div>
-          )}
         </div>
       )}
     </aside>
