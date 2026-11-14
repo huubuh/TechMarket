@@ -15,19 +15,16 @@ import com.pcmarket.listing.dto.request.SaveListingDraftRequest;
 import com.pcmarket.listing.dto.request.UpdateListingRequest;
 import com.pcmarket.listing.dto.response.ListingDetailResponse;
 import com.pcmarket.listing.dto.response.ListingResponse;
-import com.pcmarket.listing.dto.response.ListingHistoryResponse;
 import com.pcmarket.listing.dto.response.ListingModerationInput;
 import com.pcmarket.listing.entity.ItemCondition;
 import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingAction;
 import com.pcmarket.listing.entity.ListingContent;
-import com.pcmarket.listing.entity.ListingHistory;
 import com.pcmarket.listing.entity.ListingImage;
 import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
 import com.pcmarket.listing.event.ListingReviewRequestedEvent;
 import com.pcmarket.listing.mapper.ListingMapper;
-import com.pcmarket.listing.repository.ListingHistoryRepository;
 import com.pcmarket.listing.repository.ListingRepository;
 import com.pcmarket.listing.repository.ListingSearchCriteria;
 import com.pcmarket.listing.repository.ListingSpecification;
@@ -82,7 +79,6 @@ public class ListingServiceImpl implements ListingService {
             ListingStatus.MODERATION, ListingStatus.ACTIVE);
 
     private final ListingRepository listingRepository;
-    private final ListingHistoryRepository historyRepository;
     private final ShopRepository shopRepository;
     private final UserRepository userRepository;
     private final CategoryService categoryService;
@@ -266,7 +262,7 @@ public class ListingServiceImpl implements ListingService {
     public void deleteListing(UUID id, UUID userId) {
         Listing listing = ownedForUpdate(id, userId);
         if (listing.getStatus() == ListingStatus.ARCHIVED) return;
-        // Archive thay vì xóa để giữ đơn hàng, đánh giá và lịch sử.
+        // Lưu trữ thay vì xóa để giữ đơn hàng và đánh giá.
         listing.setStatus(ListingStatus.ARCHIVED);
         listing.clearRevision();
         listingRepository.save(listing);
@@ -370,8 +366,11 @@ public class ListingServiceImpl implements ListingService {
             }
         }
         String reason = String.join("; ", flags);
-        record(listing, null, ListingAction.AUTO_FLAGGED, reason.length() > ListingLimits.REASON_MAX_LENGTH
-                ? reason.substring(0, ListingLimits.REASON_MAX_LENGTH) : reason);
+        if (reason.length() > ListingLimits.REASON_MAX_LENGTH) reason = reason.substring(0, ListingLimits.REASON_MAX_LENGTH);
+        // Lưu lý do gắn cờ để admin xem khi duyệt.
+        listing.setReviewReason(reason);
+        listingRepository.save(listing);
+        record(listing, null, ListingAction.AUTO_FLAGGED, reason);
     }
 
     @Override
@@ -419,7 +418,6 @@ public class ListingServiceImpl implements ListingService {
         boolean revision = listing.hasPendingRevision();
         if (!revision) listing.setStatus(ListingStatus.REJECTED);
         listing.recordReviewResult(admin, reason);
-        // Ghi lịch sử trước khi bỏ bản sửa để giữ nội dung bị từ chối.
         record(listing, admin, ListingAction.REJECTED, reason);
         // Bản sửa bị từ chối thì bỏ; tin giữ nội dung đã duyệt, người bán sửa lại từ đó.
         if (revision) listing.clearRevision();
@@ -441,7 +439,6 @@ public class ListingServiceImpl implements ListingService {
         listing.setStatus(ListingStatus.ADMIN_HIDDEN);
         listing.setAdminRestricted(true);
         listing.recordReviewResult(admin, reason);
-        // Ghi lịch sử trước khi hủy bản sửa để không mất nội dung.
         record(listing, admin, ListingAction.ADMIN_HIDDEN, reason);
         listing.clearRevision();
         listingRepository.save(listing);
@@ -504,17 +501,6 @@ public class ListingServiceImpl implements ListingService {
     @Transactional(readOnly = true)
     public ListingDetailResponse getAdminListingDetail(UUID id) {
         return detail(findListing(id), true);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public PagedResponse<ListingHistoryResponse> getHistory(UUID id, UUID userId, int page, int size) {
-        Listing listing = findListing(id);
-        if (!listing.getSeller().getId().equals(userId)) requireAdmin(userId);
-        Page<ListingHistoryResponse> result = historyRepository
-                .findByListingIdOrderByCreatedAtDescIdDesc(id, pageRequest(page, size, Sort.unsorted()))
-                .map(listingMapper::toHistory);
-        return paged(result);
     }
 
     // Tin hết hàng vẫn xem được chi tiết nhưng không hiện trong danh sách.
@@ -703,12 +689,8 @@ public class ListingServiceImpl implements ListingService {
         }
     }
 
+    // Ghi log thao tác trên tin.
     private void record(Listing listing, User actor, ListingAction action, String reason) {
-        historyRepository.save(ListingHistory.builder()
-                .listing(listing).actor(actor).action(action).status(listing.getStatus())
-                .pendingStatus(listing.revisionStatus()).reviewId(listing.getReviewId()).reason(reason)
-                .content(listing.hasPendingRevision() ? listing.getPendingContent() : listingMapper.toContent(listing))
-                .build());
         log.info("Listing action: listingId={}, actorId={}, action={}", listing.getId(),
                 actor == null ? "system" : actor.getId(), action);
     }

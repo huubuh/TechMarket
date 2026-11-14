@@ -9,13 +9,11 @@ import com.pcmarket.listing.dto.request.SaveListingDraftRequest;
 import com.pcmarket.listing.dto.request.UpdateListingRequest;
 import com.pcmarket.listing.dto.response.ListingDetailResponse;
 import com.pcmarket.listing.dto.response.ListingResponse;
-import com.pcmarket.listing.dto.response.ListingHistoryResponse;
 import com.pcmarket.listing.service.ListingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -87,15 +85,6 @@ public class ListingController {
             @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser) {
         return ResponseEntity.ok(ApiResponse.success("Đã đánh dấu hết hàng",
                 listingService.markSold(id, currentUser.getId())));
-    }
-
-    @GetMapping("/{id}/history")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<PagedResponse<ListingHistoryResponse>>> getHistory(
-            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(
-                listingService.getHistory(id, currentUser.getId(), page, size)));
     }
 
     @GetMapping

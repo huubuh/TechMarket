@@ -61,7 +61,6 @@ public class SecurityConfig {
                 .requestMatchers("/ai/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers(HttpMethod.GET, "/listings/mine").authenticated()
-                .requestMatchers(HttpMethod.GET, "/listings/*/history").authenticated()
                 .requestMatchers(HttpMethod.GET, "/listings/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/categories/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/geolocation/nearby-shops").permitAll()
