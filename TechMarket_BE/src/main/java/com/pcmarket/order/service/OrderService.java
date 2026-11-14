@@ -10,6 +10,8 @@ import com.pcmarket.order.dto.SellerOrderSummaryResponse;
 import com.pcmarket.order.dto.ShippingQuoteResponse;
 import com.pcmarket.order.dto.UpdateMeetupRequest;
 import com.pcmarket.order.dto.UpdateOrderStatusRequest;
+import com.pcmarket.order.dto.OrderAddressRequest;
+import com.pcmarket.order.dto.UpdateOrderInfoRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -17,6 +19,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface OrderService {
+    ShippingQuoteResponse quoteOrderAddress(UUID buyerId, Long orderId, OrderAddressRequest request);
+    OrderResponse updateOrderInfo(UUID buyerId, Long orderId, UpdateOrderInfoRequest request);
     OrderResponse createOrder(UUID buyerId, CreateOrderRequest request, String idempotencyKey);
     ShippingQuoteResponse quoteShipping(UUID buyerId, CreateOrderRequest request);
     Page<OrderResponse> getBoughtOrders(UUID buyerId, OrderFilterRequest filter, Pageable pageable);

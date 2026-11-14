@@ -19,6 +19,8 @@ import com.pcmarket.order.dto.SellerOrderSummaryResponse;
 import com.pcmarket.order.dto.ShippingQuoteResponse;
 import com.pcmarket.order.dto.UpdateMeetupRequest;
 import com.pcmarket.order.dto.UpdateOrderStatusRequest;
+import com.pcmarket.order.dto.UpdateOrderInfoRequest;
+import com.pcmarket.order.dto.OrderAddressRequest;
 import com.pcmarket.order.entity.Order;
 import com.pcmarket.order.entity.OrderActor;
 import com.pcmarket.order.entity.OrderStatus;
@@ -57,6 +59,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -85,6 +88,77 @@ public class OrderServiceImpl implements OrderService {
     private final ShippingService shippingService;
     private final UserAddressService userAddressService;
     private final TransactionTemplate transactions;
+
+    @Override
+    @Transactional(readOnly = true)
+    public ShippingQuoteResponse quoteOrderAddress(UUID buyerId, Long orderId, OrderAddressRequest request) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
+        requireBuyerEditable(order, buyerId);
+        return new ShippingQuoteResponse(quoteAddress(order, buyerId, request.addressId()));
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse updateOrderInfo(UUID buyerId, Long orderId, UpdateOrderInfoRequest request) {
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
+        requireBuyerEditable(order, buyerId);
+        boolean addressChanged = false;
+        if (request.addressId() != null) {
+            BigDecimal fee = quoteAddress(order, buyerId, request.addressId());
+            if (request.expectedShippingFee() == null || fee.compareTo(request.expectedShippingFee()) != 0) {
+                throw new AppException(ErrorCode.ORDER_SHIPPING_QUOTE_CHANGED);
+            }
+            UserAddress address = userAddressService.getOwned(buyerId, request.addressId());
+            addressChanged = !Objects.equals(order.getShippingAddress(), address.getAddressDetail())
+                    || !Objects.equals(order.getShippingWard(), address.getWard())
+                    || !Objects.equals(order.getShippingCity(), address.getCity())
+                    || fee.compareTo(order.getShippingFee()) != 0;
+            applyAddress(order, address);
+            order.setShippingFee(fee);
+            order.setTotalAmount(order.getPrice().multiply(BigDecimal.valueOf(order.getQuantity())).add(fee));
+        }
+        String note = StringUtils.hasText(request.buyerNote()) ? request.buyerNote().trim() : null;
+        boolean noteChanged = !Objects.equals(note, order.getBuyerNote());
+        order.setBuyerNote(note);
+        if (addressChanged || noteChanged) {
+            String change = addressChanged && noteChanged ? "địa chỉ nhận hàng và ghi chú"
+                    : addressChanged ? "địa chỉ nhận hàng" : "ghi chú";
+            orderWorkflow.buyerUpdate(order, "Người mua đã cập nhật " + change
+                    + (addressChanged ? "; phí vận chuyển: " + order.getShippingFee().toPlainString() + " đ" : ""));
+        }
+        return toOrderResponse(order, true, findReviewId(order.getId()));
+    }
+
+    private void requireBuyerEditable(Order order, UUID buyerId) {
+        if (!order.getBuyer().getId().equals(buyerId)) throw new AppException(ErrorCode.ORDER_FORBIDDEN);
+        if ((order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.AWAITING_PAYMENT)
+                || StringUtils.hasText(order.getTrackingCode())
+                || (order.getStatus() == OrderStatus.AWAITING_PAYMENT && order.getPaymentDeadline() != null
+                    && !order.getPaymentDeadline().isAfter(LocalDateTime.now()))) {
+            throw new AppException(ErrorCode.ORDER_TRANSITION_INVALID);
+        }
+    }
+
+    private BigDecimal quoteAddress(Order order, UUID buyerId, UUID addressId) {
+        if (order.getShippingMethod() != ShippingMethod.DELIVERY) throw new AppException(ErrorCode.SHIPPING_ADDRESS_INVALID);
+        Order draft = orderMapper.copyForShippingQuote(order);
+        applyAddress(draft, userAddressService.getOwned(buyerId, addressId));
+        BigDecimal fee = shippingService.quoteFee(draft);
+        // Đơn đã tạo link thanh toán hoặc đã trả tiền thì không được đổi số tiền.
+        if (order.getPaymentMethod() == PaymentMethod.VNPAY && fee.compareTo(order.getShippingFee()) != 0) {
+            throw new AppException(ErrorCode.ORDER_ONLINE_AMOUNT_LOCKED);
+        }
+        return fee;
+    }
+
+    private void applyAddress(Order order, UserAddress address) {
+        order.setShippingAddress(address.getAddressDetail());
+        order.setShippingWard(address.getWard());
+        order.setShippingCity(address.getCity());
+        order.setShippingDistrict(null);
+    }
 
     @Override
     @Transactional(readOnly = true)

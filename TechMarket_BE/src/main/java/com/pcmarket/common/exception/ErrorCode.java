@@ -68,6 +68,8 @@ public enum ErrorCode {
     ORDER_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền thao tác đơn hàng này"),
     ORDER_SCOPE_MISMATCH(HttpStatus.FORBIDDEN, "Đơn hàng không thuộc chế độ quản lý hiện tại"),
     ORDER_TRANSITION_INVALID(HttpStatus.CONFLICT, "Trạng thái đơn hàng không cho phép thao tác này"),
+    ORDER_SHIPPING_QUOTE_CHANGED(HttpStatus.CONFLICT, "Phí vận chuyển đã thay đổi. Vui lòng tính lại phí trước khi lưu."),
+    ORDER_ONLINE_AMOUNT_LOCKED(HttpStatus.CONFLICT, "Đơn VNPay chỉ được đổi địa chỉ khi phí vận chuyển không đổi. Nếu phí thay đổi, vui lòng hủy và đặt lại đơn."),
     REFUND_NOT_PENDING(HttpStatus.CONFLICT, "Đơn hàng không ở trạng thái chờ hoàn tiền"),
     CANCEL_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Vui lòng chọn lý do hủy đơn."),
     HANDOVER_CODE_INVALID(HttpStatus.BAD_REQUEST, "Mã bàn giao không đúng. Hãy hỏi lại mã trong đơn của người mua."),

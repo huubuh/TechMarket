@@ -151,6 +151,14 @@ public class OrderWorkflow {
         noteOnce(order, actor, note, null);
     }
 
+    /** Người mua đổi thông tin trước khi xác nhận; ghi lịch sử và báo người bán. */
+    public void buyerUpdate(Order order, String note) {
+        orderRepository.save(order);
+        record(order, order.getStatus(), order.getStatus(), OrderActor.BUYER, note);
+        notifySafely(order.getSeller(), statusTitle(order), note + ".", salesUrl(order),
+                NotificationType.ORDER_STATUS_CHANGED);
+    }
+
     /** Người bán đổi thông tin đơn; ghi lịch sử và báo người mua. */
     public void sellerUpdate(Order order, String note) {
         orderRepository.save(order);
