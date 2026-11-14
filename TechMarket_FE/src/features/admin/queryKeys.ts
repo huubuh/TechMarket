@@ -1,5 +1,4 @@
 export const adminQueryKeys = {
-  all: ["admin"] as const,
   usersRoot: ["admin", "users"] as const,
   sellerRequestsRoot: ["admin", "seller-requests"] as const,
   forumThreadsRoot: ["admin", "forum-threads"] as const,

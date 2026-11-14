@@ -7,7 +7,6 @@ import type {
 } from '@/features/order/services/orderApi';
 
 export const ORDER_PAGE_SIZE = 20;
-export const ORDER_ANALYTICS_PAGE_SIZE = 50;
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   AWAITING_PAYMENT: 'Chờ thanh toán',
