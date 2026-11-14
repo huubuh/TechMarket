@@ -17,6 +17,7 @@ import { authQueryKeys } from "@/features/auth/queryKeys";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { listingApi } from "@/features/listing/services/listingApi";
 import { reviewService } from "@/features/review/services/reviewService";
+import SellerRatingSummary from "@/features/review/components/SellerRatingSummary";
 import { reviewQueryKeys } from "@/features/review/queryKeys";
 import {
   IdentityPublicListingGrid,
@@ -154,6 +155,10 @@ export default function PublicProfilePage() {
                 <MapPin className="h-4 w-4 text-slate-400" aria-hidden="true" />
                 <dt className="sr-only">Khu vực</dt>
                 <dd>{[profile.city, profile.district].filter(Boolean).join(", ") || "Chưa cập nhật khu vực"}</dd>
+              </div>
+              <div className="flex items-center">
+                <dt className="sr-only">Đánh giá</dt>
+                <dd><SellerRatingSummary sellerId={profile.id} scope="PERSONAL" /></dd>
               </div>
               {profile.createdAt && (
                 <div className="flex items-center gap-1.5">

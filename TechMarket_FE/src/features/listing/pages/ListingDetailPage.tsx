@@ -23,6 +23,7 @@ import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore"
 import Link from "@/components/ui/Link";
 import PageHeader from "@/components/ui/PageHeader";
 import FavoriteButton from "@/features/favorite/components/FavoriteButton";
+import SellerRatingSummary from "@/features/review/components/SellerRatingSummary";
 import { listingApi } from "@/features/listing/services/listingApi";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
@@ -696,6 +697,11 @@ export default function ListingDetailPage() {
                       "Thành viên TechMarket"}
                   </span>
                 </p>
+                <SellerRatingSummary
+                  sellerId={listing.seller.id}
+                  scope={listing.listingScope === "SHOP" ? "SHOP" : "PERSONAL"}
+                  className="mt-1 text-xs"
+                />
               </div>
             </div>
             <Link
