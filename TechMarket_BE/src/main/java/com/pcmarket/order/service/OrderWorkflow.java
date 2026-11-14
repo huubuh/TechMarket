@@ -122,7 +122,7 @@ public class OrderWorkflow {
 
     private Order markCancelled(Order order, OrderActor actor, String note) {
         OrderStatus from = order.getStatus();
-        if (order.getPaymentStatus() == PaymentStatus.PAID) order.setPaymentStatus(PaymentStatus.REFUND_PENDING);
+        if (order.getPaymentStatus() == PaymentStatus.PAID) order.requestRefund();
         Order saved = apply(order, CANCELLED, actor, note);
         postCancelToChat(saved, from, actor, note);
         return saved;
@@ -157,6 +157,21 @@ public class OrderWorkflow {
         record(order, order.getStatus(), order.getStatus(), OrderActor.SELLER, note);
         notifySafely(order.getBuyer(), statusTitle(order), note + ".", buyerOrdersUrl(order),
                 NotificationType.ORDER_STATUS_CHANGED);
+    }
+
+    /** Quản trị viên xác nhận đã hoàn tiền; báo hai bên. */
+    public Order refund(Order order, String reference) {
+        if (order.getPaymentStatus() != PaymentStatus.REFUND_PENDING) {
+            throw new AppException(ErrorCode.REFUND_NOT_PENDING);
+        }
+        order.markRefunded(reference);
+        Order saved = orderRepository.save(order);
+        String note = "Đã hoàn " + formatPrice(saved.getTotalAmount()) + ", mã đối chiếu " + reference;
+        record(saved, saved.getStatus(), saved.getStatus(), OrderActor.ADMIN, note);
+        String title = "Hoàn tiền đơn #" + saved.getOrderCode();
+        notifySafely(saved.getBuyer(), title, note + ".", buyerOrdersUrl(saved), NotificationType.ORDER_STATUS_CHANGED);
+        notifySafely(saved.getSeller(), title, note + ".", salesUrl(saved), NotificationType.ORDER_STATUS_CHANGED);
+        return saved;
     }
 
     public void carrierNote(Order order, String carrierStatus, String note) {

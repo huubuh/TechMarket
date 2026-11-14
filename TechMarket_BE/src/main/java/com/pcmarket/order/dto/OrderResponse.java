@@ -46,6 +46,9 @@ public class OrderResponse {
     private LocalDateTime paymentDeadline;
     private LocalDateTime paidAt;
     private String paymentTransactionNo;
+    private LocalDateTime refundRequestedAt;
+    private LocalDateTime refundedAt;
+    private String refundReference;
     private String shippingProvider;
     private String trackingCode;
     private LocalDateTime expectedDeliveryAt;
@@ -140,6 +143,9 @@ public class OrderResponse {
                 .paymentDeadline(order.getPaymentDeadline())
                 .paidAt(order.getPaidAt())
                 .paymentTransactionNo(order.getPaymentTransactionNo())
+                .refundRequestedAt(order.getRefundRequestedAt())
+                .refundedAt(order.getRefundedAt())
+                .refundReference(order.getRefundReference())
                 .shippingProvider(order.getShippingProvider())
                 .trackingCode(order.getTrackingCode())
                 .expectedDeliveryAt(order.getExpectedDeliveryAt())

@@ -111,6 +111,16 @@ public class Order {
     @Column(name = "payment_transaction_no")
     private String paymentTransactionNo;
 
+    // Thông tin hoàn tiền.
+    @Column(name = "refund_requested_at")
+    private LocalDateTime refundRequestedAt;
+
+    @Column(name = "refunded_at")
+    private LocalDateTime refundedAt;
+
+    @Column(name = "refund_reference")
+    private String refundReference;
+
     @Column(name = "shipping_provider")
     private String shippingProvider;
 
@@ -174,6 +184,19 @@ public class Order {
         this.paymentStatus = PaymentStatus.PAID;
         this.paidAt = LocalDateTime.now();
         if (transactionNo != null) this.paymentTransactionNo = transactionNo;
+    }
+
+    // Chuyển đơn sang chờ hoàn tiền.
+    public void requestRefund() {
+        this.paymentStatus = PaymentStatus.REFUND_PENDING;
+        this.refundRequestedAt = LocalDateTime.now();
+    }
+
+    // Ghi nhận đã hoàn tiền.
+    public void markRefunded(String reference) {
+        this.paymentStatus = PaymentStatus.REFUNDED;
+        this.refundedAt = LocalDateTime.now();
+        this.refundReference = reference;
     }
 
     // Chép thông tin sản phẩm từ tin vào đơn.

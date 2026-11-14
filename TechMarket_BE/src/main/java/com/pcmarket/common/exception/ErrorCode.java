@@ -68,6 +68,7 @@ public enum ErrorCode {
     ORDER_FORBIDDEN(HttpStatus.FORBIDDEN, "Bạn không có quyền thao tác đơn hàng này"),
     ORDER_SCOPE_MISMATCH(HttpStatus.FORBIDDEN, "Đơn hàng không thuộc chế độ quản lý hiện tại"),
     ORDER_TRANSITION_INVALID(HttpStatus.CONFLICT, "Trạng thái đơn hàng không cho phép thao tác này"),
+    REFUND_NOT_PENDING(HttpStatus.CONFLICT, "Đơn hàng không ở trạng thái chờ hoàn tiền"),
     CANCEL_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Vui lòng chọn lý do hủy đơn."),
     HANDOVER_CODE_INVALID(HttpStatus.BAD_REQUEST, "Mã bàn giao không đúng. Hãy hỏi lại mã trong đơn của người mua."),
     HANDOVER_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "Nhập sai mã quá nhiều lần. Vui lòng thử lại sau 15 phút."),

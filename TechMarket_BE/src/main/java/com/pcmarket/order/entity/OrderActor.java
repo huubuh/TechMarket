@@ -5,5 +5,6 @@ public enum OrderActor {
     SELLER,
     SYSTEM,
     PAYMENT_GATEWAY,
-    CARRIER
+    CARRIER,
+    ADMIN
 }

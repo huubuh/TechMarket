@@ -5,7 +5,10 @@ import com.pcmarket.order.dto.OrderStatusAmount;
 import com.pcmarket.order.dto.OrderStatusCount;
 import com.pcmarket.order.entity.Order;
 import com.pcmarket.order.entity.OrderStatus;
+import com.pcmarket.order.entity.PaymentStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -38,6 +41,8 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
 
     @Query("select o.id from Order o where o.status = :status and o.deliveredAt < :cutoff")
     List<Long> findIdsDeliveredBefore(@Param("status") OrderStatus status, @Param("cutoff") LocalDateTime cutoff);
+
+    Page<Order> findByPaymentStatus(PaymentStatus paymentStatus, Pageable pageable);
 
     @Query("select o.id from Order o where o.status = :status and o.handoverDueAt < :cutoff and o.handoverRemindedAt is null")
     List<Long> findIdsHandoverReminderDue(@Param("status") OrderStatus status, @Param("cutoff") LocalDateTime cutoff);
