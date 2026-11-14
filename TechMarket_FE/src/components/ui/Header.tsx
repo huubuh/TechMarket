@@ -94,6 +94,10 @@ export default function Header() {
   );
 
   useEffect(() => {
+    setSearchQuery(new URLSearchParams(location.search).get("search") ?? "");
+  }, [location.search]);
+
+  useEffect(() => {
     setIsMenuOpen(false);
     setShowUserMenu(false);
   }, [location.pathname, location.search]);
@@ -107,6 +111,14 @@ export default function Header() {
     event.preventDefault();
 
     const keyword = searchQuery.trim();
+
+    if (location.pathname === "/map") {
+      const params = new URLSearchParams(location.search);
+      if (keyword) params.set("search", keyword);
+      else params.delete("search");
+      navigate({ pathname: "/map", search: params.toString() });
+      return;
+    }
 
     navigate(
       keyword ? `/listings?search=${encodeURIComponent(keyword)}` : "/listings",

@@ -663,6 +663,9 @@ export default function AdminCategoryManager() {
                 ]
               : undefined,
           placeholder: field.placeholder?.trim() || undefined,
+          filterable: field.filterable,
+          unit: field.unit,
+          filterOptions: field.filterOptions,
         }))
       : [];
     const payload: CategoryUpsertPayload = {

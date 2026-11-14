@@ -4,6 +4,11 @@ import type { NearbySearch, NearbyShop } from '../types';
 type ActorScope = 'PERSONAL' | 'SHOP';
 
 export const listingApi = {
+  getFacets: <T>(params: URLSearchParams) =>
+    apiRequest<T>({
+      url: '/listings/facets',
+      params,
+    }),
   getListings: <T>(params?: URLSearchParams) =>
     apiRequest<T>({
       url: '/listings',
