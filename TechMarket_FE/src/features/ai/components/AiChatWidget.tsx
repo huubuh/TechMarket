@@ -281,11 +281,11 @@ export default function AiChatWidget() {
           <button
             type="button"
             onClick={() => setIsOpen(true)}
-            className="relative flex items-center justify-center text-white transition-all duration-300 border-2 rounded-full shadow-md group h-14 w-14 bg-cyan-600 hover:shadow-lg hover:scale-105 active:scale-95 border-white/80 focus:outline-none"
+            className="relative flex items-center justify-center transition-all duration-300 border-2 rounded-full shadow-md group h-14 w-14 bg-lavender-300 hover:shadow-lg hover:scale-105 active:scale-95 border-white/80 focus:outline-none"
             title="AI Tư vấn Nhu cầu & Ngân sách"
             aria-label="Mở Trợ lý AI Chatbot"
           >
-            <Bot className="text-white transition-transform duration-300 h-7 w-7 group-hover:rotate-12" />
+            <Bot className="text-lavender-900 transition-transform duration-300 h-7 w-7 group-hover:rotate-12" />
 
             {/* Sparkle badge */}
             <span className="absolute flex items-center justify-center w-5 h-5 text-xs font-extrabold rounded-full shadow-sm -top-1 -right-1 bg-status-warning-light text-slate-950 animate-pulse">

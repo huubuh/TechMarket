@@ -39,66 +39,69 @@ import {
 } from "@/features/listing/types";
 
 // Chỉ gán icon dự phòng và màu nền ở frontend; danh mục và ảnh lấy từ API.
+const GREEN_TONE = "bg-sage-100 text-sage-900";
+const PURPLE_TONE = "bg-lavender-100 text-lavender-900";
+
 const CATEGORY_PRESENTATION: Record<
   string,
   { icon: LucideIcon; tone: string }
 > = {
   cpu: {
     icon: Cpu,
-    tone: "bg-category-indigo/10 text-category-indigo",
+    tone: GREEN_TONE,
   },
   mainboard: {
     icon: HardDrive,
-    tone: "bg-category-sky/10 text-category-sky",
+    tone: PURPLE_TONE,
   },
   vga: {
     icon: Zap,
-    tone: "bg-category-rose/10 text-category-rose",
+    tone: GREEN_TONE,
   },
   ram: {
     icon: MemoryStick,
-    tone: "bg-category-emerald/10 text-category-emerald",
+    tone: PURPLE_TONE,
   },
   storage: {
     icon: Disc3,
-    tone: "bg-category-amber/10 text-category-amber",
+    tone: GREEN_TONE,
   },
   psu: {
     icon: Box,
-    tone: "bg-category-orange/10 text-category-orange",
+    tone: PURPLE_TONE,
   },
   "case-vo-may-tinh": {
     icon: Monitor,
-    tone: "bg-category-violet/10 text-category-violet",
+    tone: GREEN_TONE,
   },
-  "tan-nhiet-cpu": { icon: Snowflake, tone: "bg-cyan-50 text-cyan-700" },
-  laptop: { icon: Laptop, tone: "bg-category-blue/10 text-category-blue" },
-  "man-hinh": { icon: Monitor, tone: "bg-category-violet/10 text-category-violet" },
-  "ban-phim": { icon: Keyboard, tone: "bg-slate-100 text-slate-600" },
-  chuot: { icon: Mouse, tone: "bg-slate-100 text-slate-600" },
+  "tan-nhiet-cpu": { icon: Snowflake, tone: PURPLE_TONE },
+  laptop: { icon: Laptop, tone: GREEN_TONE },
+  "man-hinh": { icon: Monitor, tone: PURPLE_TONE },
+  "ban-phim": { icon: Keyboard, tone: GREEN_TONE },
+  chuot: { icon: Mouse, tone: PURPLE_TONE },
   "tai-nghe": {
     icon: Headphones,
-    tone: "bg-category-pink/10 text-category-pink",
+    tone: GREEN_TONE,
   },
   loa: {
     icon: Speaker,
-    tone: "bg-category-orange/10 text-category-orange",
+    tone: PURPLE_TONE,
   },
   webcam: {
     icon: Webcam,
-    tone: "bg-category-rose/10 text-category-rose",
+    tone: GREEN_TONE,
   },
   "thiet-bi-mang": {
     icon: Router,
-    tone: "bg-category-teal/10 text-category-teal",
+    tone: PURPLE_TONE,
   },
   "pc-nguyen-bo": {
     icon: PcCase,
-    tone: "bg-category-indigo/10 text-category-indigo",
+    tone: GREEN_TONE,
   },
   network: {
     icon: Network,
-    tone: "bg-category-teal/10 text-category-teal",
+    tone: PURPLE_TONE,
   },
 };
 
@@ -318,7 +321,7 @@ export default function CategoryCarousel({
               title="Tất cả linh kiện"
               className="group flex w-[132px] shrink-0 flex-col items-center gap-3 rounded-[12px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-600/30 lg:w-[140px]"
             >
-              <span className="flex h-[120px] w-full items-center justify-center rounded-[12px] bg-category-indigo/10 text-category-indigo transition-transform duration-[180ms] ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none lg:h-[128px]">
+              <span className="flex h-[120px] w-full items-center justify-center rounded-[12px] bg-lavender-200 text-lavender-900 transition-transform duration-[180ms] ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none lg:h-[128px]">
                 <Grid2X2 className="h-9 w-9" aria-hidden="true" />
               </span>
               <span className="line-clamp-2 min-h-10 w-full text-sm font-semibold leading-5 text-slate-700">

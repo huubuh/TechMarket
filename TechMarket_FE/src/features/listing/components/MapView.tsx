@@ -22,7 +22,7 @@ type PinState = 'normal' | 'hovered' | 'selected';
 
 const PIN_BORDER: Record<PinState, string> = {
   normal: 'border-cyan-600',
-  hovered: 'border-orange-500',
+  hovered: 'border-emerald-500 ring-4 ring-emerald-500/30',
   selected: 'border-emerald-500 ring-4 ring-emerald-500/30',
 };
 

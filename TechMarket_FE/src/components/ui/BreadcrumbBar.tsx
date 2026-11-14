@@ -17,7 +17,7 @@ export default function BreadcrumbBar({ items }: { items: BreadcrumbItem[] }) {
   const compact = items.length > 3;
 
   return (
-    <nav aria-label="Đường dẫn trang" className="border-b border-slate-200/70 bg-white">
+    <nav aria-label="Đường dẫn trang">
       <ol className="marketplace-container flex items-center gap-2 py-3 text-xs text-slate-600 sm:text-sm">
         {items.map((item, index) => {
           const current = index === items.length - 1;
