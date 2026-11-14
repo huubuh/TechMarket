@@ -26,10 +26,6 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
 
     boolean existsByEmail(String email);
 
-    Optional<User> findByProviderAndProviderId(User.AuthProvider provider, String providerId);
-
-    org.springframework.data.domain.Page<User> findByRoleIn(java.util.List<User.Role> roles, org.springframework.data.domain.Pageable pageable);
-
     // Đếm người dùng theo vai trò, xác thực và so sánh hai tuần gần nhất.
     @Query(value = """
             SELECT COUNT(*) AS "totalUsers",
