@@ -7,8 +7,13 @@ import com.pcmarket.listing.dto.request.CreateListingRequest;
 import com.pcmarket.listing.dto.request.ListingFilterRequest;
 import com.pcmarket.listing.dto.request.SaveListingDraftRequest;
 import com.pcmarket.listing.dto.request.UpdateListingRequest;
+import com.pcmarket.listing.dto.request.TrackListingViewRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import com.pcmarket.listing.dto.response.ListingDetailResponse;
+import com.pcmarket.listing.dto.response.ListingFacetsResponse;
 import com.pcmarket.listing.dto.response.ListingResponse;
+import com.pcmarket.listing.dto.response.ListingStatusCountsResponse;
+import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.service.ListingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -93,6 +98,12 @@ public class ListingController {
         return ResponseEntity.ok(ApiResponse.success(listingService.filterListings(filter)));
     }
 
+    @GetMapping("/facets")
+    public ResponseEntity<ApiResponse<ListingFacetsResponse>> getFacets(
+            @ModelAttribute ListingFilterRequest filter) {
+        return ResponseEntity.ok(ApiResponse.success(listingService.getFacets(filter)));
+    }
+
     @GetMapping("/mine")
     public ResponseEntity<ApiResponse<PagedResponse<ListingResponse>>> getMyListings(
             @AuthenticationPrincipal CustomUserDetails currentUser,
@@ -101,7 +112,25 @@ public class ListingController {
                 listingService.getMyListings(currentUser.getId(), filter)));
     }
 
+    @GetMapping("/mine/status-counts")
+    public ResponseEntity<ApiResponse<ListingStatusCountsResponse>> getMyStatusCounts(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(defaultValue = "PERSONAL") ListingScope listingScope) {
+        return ResponseEntity.ok(ApiResponse.success(
+                listingService.getMyStatusCounts(currentUser.getId(), listingScope)));
+    }
+
     // currentUser là null với khách chưa đăng nhập.
+    @PostMapping("/{id}/view")
+    public ResponseEntity<ApiResponse<Void>> trackListingView(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody(required = false) TrackListingViewRequest body,
+            HttpServletRequest request) {
+        listingService.trackListingView(id, currentUser == null ? null : currentUser.getId(),
+                body == null ? null : body.sessionId(), request.getRemoteAddr());
+        return ResponseEntity.ok(ApiResponse.success("Đã ghi nhận lượt xem", null));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<ListingDetailResponse>> getListingDetail(
             @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser) {

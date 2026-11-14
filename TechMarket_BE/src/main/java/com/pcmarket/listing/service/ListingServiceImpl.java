@@ -14,7 +14,9 @@ import com.pcmarket.listing.dto.request.ReviewListingRequest;
 import com.pcmarket.listing.dto.request.SaveListingDraftRequest;
 import com.pcmarket.listing.dto.request.UpdateListingRequest;
 import com.pcmarket.listing.dto.response.ListingDetailResponse;
+import com.pcmarket.listing.dto.response.ListingFacetsResponse;
 import com.pcmarket.listing.dto.response.ListingResponse;
+import com.pcmarket.listing.dto.response.ListingStatusCountsResponse;
 import com.pcmarket.listing.dto.response.ListingModerationInput;
 import com.pcmarket.listing.entity.ItemCondition;
 import com.pcmarket.listing.entity.Listing;
@@ -25,6 +27,7 @@ import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
 import com.pcmarket.listing.event.ListingReviewRequestedEvent;
 import com.pcmarket.listing.mapper.ListingMapper;
+import com.pcmarket.listing.repository.ListingFacetRepository;
 import com.pcmarket.listing.repository.ListingRepository;
 import com.pcmarket.listing.repository.ListingSearchCriteria;
 import com.pcmarket.listing.repository.ListingSpecification;
@@ -43,13 +46,24 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.HexFormat;
+import jakarta.persistence.Tuple;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -79,6 +93,7 @@ public class ListingServiceImpl implements ListingService {
             ListingStatus.MODERATION, ListingStatus.ACTIVE);
 
     private final ListingRepository listingRepository;
+    private final ListingFacetRepository facetRepository;
     private final ShopRepository shopRepository;
     private final UserRepository userRepository;
     private final CategoryService categoryService;
@@ -86,6 +101,7 @@ public class ListingServiceImpl implements ListingService {
     private final ListingMapper listingMapper;
     private final Validator validator;
     private final ApplicationEventPublisher events;
+    private final StringRedisTemplate redisTemplate;
 
     // ===== Người bán =====
 
@@ -474,6 +490,45 @@ public class ListingServiceImpl implements ListingService {
         return findListings(filter, publicCriteria(filter), false);
     }
 
+    // Đang chọn giá hay tình trạng thì vẫn hiện đủ các lựa chọn khác của bộ lọc đó.
+    @Override
+    @Transactional(readOnly = true)
+    public ListingFacetsResponse getFacets(ListingFilterRequest filter) {
+        ListingSearchCriteria criteria = publicCriteria(filter);
+        List<BigDecimal> prices = facetRepository.findPrices(ListingSpecification.filter(
+                criteria.toBuilder().minPrice(null).maxPrice(null).build()));
+        List<ItemCondition> conditions = facetRepository.findConditions(ListingSpecification.filter(
+                criteria.toBuilder().itemConditions(null).build()));
+
+        BigDecimal average = prices.isEmpty() ? null : prices.stream()
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(prices.size()), 0, RoundingMode.HALF_UP);
+        Map<ItemCondition, Long> conditionCounts = new EnumMap<>(ItemCondition.class);
+        conditions.stream().filter(Objects::nonNull)
+                .forEach(condition -> conditionCounts.merge(condition, 1L, Long::sum));
+        return new ListingFacetsResponse(
+                new ListingFacetsResponse.PriceFacet(average, PriceBuckets.of(prices)), conditionCounts,
+                specFacets(filter, criteria));
+    }
+
+    // Đang chọn một thông số thì vẫn hiện đủ các giá trị khác của thông số đó.
+    private Map<String, ListingFacetsResponse.SpecFacet> specFacets(
+            ListingFilterRequest filter, ListingSearchCriteria criteria) {
+        Map<String, ListingFacetsResponse.SpecFacet> result = new HashMap<>();
+        for (String key : categoryService.getFilterableSpecKeys(filter.getCategorySlug())) {
+            Map<String, String> otherSpecs = criteria.specs() == null ? null : new HashMap<>(criteria.specs());
+            if (otherSpecs != null) otherSpecs.remove(key);
+            List<String> values = facetRepository.findSpecValues(ListingSpecification.filter(
+                    criteria.toBuilder().specs(otherSpecs == null || otherSpecs.isEmpty() ? null : otherSpecs).build()), key);
+            Map<String, Long> counts = new HashMap<>();
+            values.stream().filter(Objects::nonNull)
+                    .map(value -> value.trim().toLowerCase(Locale.ROOT))
+                    .forEach(value -> counts.merge(value, 1L, Long::sum));
+            result.put(key, new ListingFacetsResponse.SpecFacet(values.size(), counts));
+        }
+        return result;
+    }
+
     @Override
     @Transactional(readOnly = true)
     public PagedResponse<ListingResponse> getMyListings(UUID sellerId, ListingFilterRequest filter) {
@@ -482,19 +537,64 @@ public class ListingServiceImpl implements ListingService {
 
     @Override
     @Transactional(readOnly = true)
+    public ListingStatusCountsResponse getMyStatusCounts(UUID sellerId, ListingScope listingScope) {
+        ListingSearchCriteria criteria = ListingSearchCriteria.builder()
+                .sellerId(sellerId).listingScope(listingScope)
+                .includePendingRevisions(true).includeSuspendedShops(true).excludeArchived(true).build();
+        Map<ListingStatus, Long> counts = new EnumMap<>(ListingStatus.class);
+        List<Tuple> rows = facetRepository.findStatuses(ListingSpecification.filter(criteria));
+        for (Tuple row : rows) {
+            ListingStatus status = row.get("status", ListingStatus.class);
+            counts.merge(status, 1L, Long::sum);
+            // Tin đang hiển thị có bản sửa chờ duyệt cũng nằm trong tab chờ duyệt.
+            if (Boolean.TRUE.equals(row.get("pending", Boolean.class)) && status != ListingStatus.MODERATION) {
+                counts.merge(ListingStatus.MODERATION, 1L, Long::sum);
+            }
+        }
+        return new ListingStatusCountsResponse(rows.size(), counts);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public PagedResponse<ListingResponse> getAdminListings(ListingFilterRequest filter) {
         return findListings(filter, adminCriteria(filter), true);
     }
 
-    // Có ghi (tăng lượt xem) nên không readOnly.
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public ListingDetailResponse getListingDetail(UUID id, UUID viewerId) {
         Listing listing = findListing(id);
         boolean owner = viewerId != null && listing.getSeller().getId().equals(viewerId);
         if (!owner && !isPubliclyVisible(listing)) throw new AppException(ErrorCode.LISTING_NOT_FOUND);
-        if (!owner) listingRepository.incrementViewCount(id);
         return detail(listing, owner);
+    }
+
+    @Override
+    @Transactional
+    public void trackListingView(UUID id, UUID viewerId, UUID sessionId, String ipAddress) {
+        Listing listing = findListing(id);
+        if (viewerId != null && listing.getSeller().getId().equals(viewerId)) return;
+        if (!isPubliclyVisible(listing)) throw new AppException(ErrorCode.LISTING_NOT_FOUND);
+
+        String viewer = viewerId != null ? "u:" + viewerId
+                : sessionId != null ? "s:" + sessionId : "ip:" + hashViewerIp(ipAddress);
+        String key = "listing:view:v1:" + id + ":" + viewer;
+        try {
+            // Mỗi người xem chỉ được tính một lượt cho mỗi tin trong 1 giờ.
+            if (!Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, "1", Duration.ofHours(1)))) return;
+        } catch (org.springframework.dao.DataAccessException e) {
+            log.warn("View deduplication unavailable; recording view directly for listing {}", id);
+        }
+        listingRepository.incrementViewCount(id);
+    }
+
+    private String hashViewerIp(String ipAddress) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(ipAddress.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
     }
 
     @Override
@@ -519,9 +619,11 @@ public class ListingServiceImpl implements ListingService {
     // Chủ tin: gồm tin ẩn, bị hạn chế và bản sửa chờ duyệt.
     private ListingSearchCriteria ownerCriteria(UUID sellerId, ListingFilterRequest filter) {
         ListingStatus status = filter.isAllStatuses() ? null : filter.getStatus();
-        return baseCriteria(filter).status(status).sellerId(sellerId)
+        Set<ListingStatus> statuses = filter.isAllStatuses() || filter.getStatuses() == null
+                || filter.getStatuses().isEmpty() ? null : filter.getStatuses();
+        return baseCriteria(filter).status(status).statuses(statuses).sellerId(sellerId)
                 .includePendingRevisions(true).includeSuspendedShops(true)
-                .excludeArchived(status == null && !filter.isAllStatuses()).build();
+                .excludeArchived(status == null && statuses == null && !filter.isAllStatuses()).build();
     }
 
     // Admin: mặc định lọc hàng chờ duyệt.
@@ -538,9 +640,26 @@ public class ListingServiceImpl implements ListingService {
                 .search(filter.getSearch()).categoryId(filter.getCategoryId()).categorySlug(filter.getCategorySlug())
                 .categoryIds(bySlug
                         ? categoryService.getCategoryIdsIncludingDescendants(filter.getCategorySlug()) : null)
-                .itemCondition(filter.getItemCondition()).listingScope(filter.getListingScope())
+                .itemConditions(filter.getConditions() == null || filter.getConditions().isEmpty() ? null : filter.getConditions())
+                .listingScope(filter.getListingScope())
                 .minPrice(filter.getMinPrice()).maxPrice(filter.getMaxPrice())
-                .city(filter.getCity()).provinceCode(filter.getProvinceCode());
+                .city(filter.getCity()).provinceCode(filter.getProvinceCode())
+                .specs(allowedSpecs(filter));
+    }
+
+    // Chỉ giữ các thông số được phép lọc của danh mục đang chọn.
+    private Map<String, String> allowedSpecs(ListingFilterRequest filter) {
+        if (filter.getSpecs() == null || filter.getSpecs().isEmpty()) {
+            return null;
+        }
+        Set<String> allowedKeys = categoryService.getFilterableSpecKeys(filter.getCategorySlug());
+        Map<String, String> specs = new HashMap<>();
+        filter.getSpecs().forEach((key, value) -> {
+            if (allowedKeys.contains(key) && value != null && !value.isBlank() && value.length() <= 500) {
+                specs.put(key, value.trim());
+            }
+        });
+        return specs.isEmpty() ? null : specs;
     }
 
     private PagedResponse<ListingResponse> findListings(ListingFilterRequest filter, ListingSearchCriteria criteria,

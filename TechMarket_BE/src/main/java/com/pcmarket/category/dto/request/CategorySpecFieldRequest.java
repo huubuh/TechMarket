@@ -26,6 +26,14 @@ public record CategorySpecFieldRequest(
                 @Size(max = 255, message = "Option không được vượt quá 255 ký tự") String> options,
 
         @Size(max = 255, message = "Placeholder không được vượt quá 255 ký tự")
-        String placeholder
+        String placeholder,
+
+        Boolean filterable,
+
+        @Size(max = 20, message = "Đơn vị không được vượt quá 20 ký tự")
+        String unit,
+
+        List<@NotBlank(message = "Giá trị lọc không được để trống")
+                @Size(max = 100, message = "Giá trị lọc không được vượt quá 100 ký tự") String> filterOptions
 ) {
 }
