@@ -44,7 +44,7 @@ export default function OrderCard({
         }
       }}
       onMouseEnter={() => onPrefetch(order.id)}
-      className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600/30 sm:p-5"
+      className="-mx-3 cursor-pointer rounded-[12px] px-3 py-4 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600/30"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 gap-4">

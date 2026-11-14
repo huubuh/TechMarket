@@ -34,9 +34,49 @@ export interface OrderAmountTotal {
   count: number;
 }
 
-export interface SellerOrderSummary {
+export type SellerDashboardPeriod = 7 | 30 | 90;
+
+export interface SellerDailyRevenue {
+  date: string;
+  amount: number;
+  orders: number;
+}
+
+export interface SellerTopListing {
+  listingId: string;
+  title: string | null;
+  imageUrl: string | null;
+  viewCount: number;
+  quantity: number;
+  amount: number;
+  orders: number;
+}
+
+export interface SellerCategoryRevenue {
+  name: string;
+  amount: number;
+  orders: number;
+}
+
+export interface SellerRating {
+  average: number;
+  count: number;
+  /** Số lượt theo mức sao, phần tử đầu là 1 sao. */
+  stars: number[];
+}
+
+export interface SellerDashboard {
+  days: SellerDashboardPeriod;
+  from: string;
+  to: string;
   completed: OrderAmountTotal;
+  previousRevenue: number;
   processing: OrderAmountTotal;
+  rating: SellerRating;
+  daily: SellerDailyRevenue[];
+  categories: SellerCategoryRevenue[];
+  statusCounts: OrderStatusCount[];
+  topListings: SellerTopListing[];
 }
 
 export interface PaymentResult {
@@ -181,10 +221,10 @@ export const orderApi = {
       actorScope: scope,
     }),
 
-  getSoldSummary: (scope: OrderScope) =>
-    apiRequest<SellerOrderSummary>({
-      url: '/orders/sold/summary',
-      params: { listingScope: scope },
+  getSellerDashboard: (scope: OrderScope, days: SellerDashboardPeriod, shippingMethod?: ShippingMethod) =>
+    apiRequest<SellerDashboard>({
+      url: '/orders/sold/dashboard',
+      params: { listingScope: scope, days, shippingMethod },
       actorScope: scope,
     }),
 
