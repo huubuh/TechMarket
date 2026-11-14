@@ -18,6 +18,7 @@ export {
   Segmented,
   Select,
   Skeleton,
+  Slider,
   Table,
   Tabs,
   Tree,
