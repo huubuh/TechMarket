@@ -119,11 +119,17 @@ export interface ManagedListing {
   listingScope: ListingScope;
   pendingStatus?: ListingStatus | null;
   quantity?: number;
+  viewCount?: number;
   primaryImageUrl?: string;
   categoryName?: string;
   sellerName?: string;
   city?: string;
   createdAt?: string;
+}
+
+export interface ListingStatusCounts {
+  total: number;
+  counts: Partial<Record<ListingStatus, number>>;
 }
 
 export interface ManagedListingDetail extends ListingContent {
@@ -153,20 +159,6 @@ export interface ListingPage<T = ManagedListing> {
   totalElements: number;
   totalPages: number;
   last: boolean;
-}
-
-export type ListingAction = 'DRAFT_SAVED' | 'SUBMITTED' | 'PUBLISHED' | 'WITHDRAWN' | 'UPDATED' | 'APPROVED' | 'REJECTED' | 'HIDDEN' | 'RESTORED' | 'ADMIN_HIDDEN' | 'SOLD' | 'ARCHIVED' | 'AUTO_APPROVED' | 'AUTO_FLAGGED';
-
-export interface ListingHistoryItem {
-  id: string;
-  actorId?: string;
-  actorName?: string;
-  action: ListingAction;
-  status: ListingStatus;
-  pendingStatus?: ListingStatus | null;
-  reason?: string;
-  content?: ListingContent;
-  createdAt: string;
 }
 
 export interface PriceBucket {

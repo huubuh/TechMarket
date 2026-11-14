@@ -39,8 +39,6 @@ export const adminApi = {
     }),
   getListings: <T>(params: URLSearchParams) => apiRequest<T>({ url: '/admin/listings', params }),
   getListing: <T>(listingId: string) => apiRequest<T>({ url: `/admin/listings/${listingId}` }),
-  getListingHistory: <T>(listingId: string, page = 0) =>
-    apiRequest<T>({ url: `/admin/listings/${listingId}/history`, params: { page, size: 10 } }),
   approveListing: <T>(listingId: string, reviewId: string) =>
     apiRequest<T>({ url: `/admin/listings/${listingId}/approve`, method: 'PUT', data: { reviewId } }),
   rejectListing: <T>(listingId: string, reviewId: string, reason: string) =>

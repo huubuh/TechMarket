@@ -3,6 +3,21 @@ import type { NearbySearch, NearbyShop } from '../types';
 
 type ActorScope = 'PERSONAL' | 'SHOP';
 
+function getViewSessionId() {
+  try {
+    const key = 'techmarket_view_session_id';
+    let sessionId = localStorage.getItem(key);
+    if (!sessionId) {
+      sessionId = crypto.randomUUID();
+      localStorage.setItem(key, sessionId);
+    }
+    return sessionId;
+  } catch {
+    // Không lưu được mã phiên thì máy chủ nhận diện người xem theo IP.
+    return undefined;
+  }
+}
+
 export const listingApi = {
   getFacets: <T>(params: URLSearchParams) =>
     apiRequest<T>({
@@ -16,8 +31,12 @@ export const listingApi = {
     }),
   getMyListings: <T>(params?: URLSearchParams, actorScope?: ActorScope) =>
     apiRequest<T>({ url: '/listings/mine', params, actorScope }),
+  getMyStatusCounts: <T>(listingScope: ActorScope) =>
+    apiRequest<T>({ url: '/listings/mine/status-counts', params: { listingScope }, actorScope: listingScope }),
   getListing: <T>(listingId: string) =>
     apiRequest<T>({ url: `/listings/${listingId}` }),
+  trackView: (listingId: string) =>
+    apiRequest<void>({ url: `/listings/${listingId}/view`, method: 'POST', data: { sessionId: getViewSessionId() } }),
   getCategories: <T>() => apiRequest<T>({ url: '/categories' }),
   createListing: <T>(payload: unknown, actorScope?: ActorScope) =>
     apiRequest<T>({ url: '/listings', method: 'POST', data: payload, actorScope }),
@@ -37,8 +56,6 @@ export const listingApi = {
     apiRequest<T>({ url: `/listings/${listingId}/restore`, method: 'POST', actorScope }),
   markSold: <T>(listingId: string, actorScope?: ActorScope) =>
     apiRequest<T>({ url: `/listings/${listingId}/sold`, method: 'POST', actorScope }),
-  getHistory: <T>(listingId: string, page = 0) =>
-    apiRequest<T>({ url: `/listings/${listingId}/history`, params: { page, size: 10 } }),
   archiveListing: (listingId: string, actorScope?: ActorScope) =>
     apiRequest<void>({ url: `/listings/${listingId}`, method: 'DELETE', actorScope }),
   reportListing: (payload: unknown) =>

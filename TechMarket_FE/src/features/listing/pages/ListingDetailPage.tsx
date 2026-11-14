@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate } from 'react-router-dom';
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -181,6 +181,18 @@ export default function ListingDetailPage() {
     },
   });
   const listing = listingQuery.data ?? null;
+  const trackedView = useRef<string | null>(null);
+  const viewedListingId = listing?.id;
+  const sellerId = listing?.seller.id;
+  const viewerId = user?.id;
+  useEffect(() => {
+    if (!viewedListingId || sellerId === viewerId) return;
+    const key = `${viewedListingId}:${viewerId ?? 'guest'}`;
+    if (trackedView.current === key) return;
+    trackedView.current = key;
+    // Lỗi thống kê không cản trở việc xem tin hoặc mua hàng.
+    void listingApi.trackView(viewedListingId).catch(() => undefined);
+  }, [viewedListingId, sellerId, viewerId]);
   const [activeImage, setActiveImage] = useState("");
   const [previewImage, setPreviewImage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -564,12 +576,14 @@ export default function ListingDetailPage() {
                   {new Date(listing.createdAt).toLocaleDateString("vi-VN")}
                 </dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Lượt xem</dt>
-                <dd className="font-medium text-slate-800">
-                  {listing.viewCount || 0}
-                </dd>
-              </div>
+              {isOwnListing && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Lượt xem</dt>
+                  <dd className="font-medium text-slate-800">
+                    {(listing.viewCount ?? 0).toLocaleString('vi-VN')}
+                  </dd>
+                </div>
+              )}
               {listing.quantity !== undefined && (
                 <div className="flex justify-between gap-4">
                   <dt className="text-slate-500">Số lượng</dt>
