@@ -15,6 +15,7 @@ const AdminListingsPage = lazy(() => import('@/features/admin/pages/AdminListing
 const AdminCategoriesPage = lazy(() => import('@/features/admin/pages/AdminCategoriesPage'));
 const AdminCommunityPage = lazy(() => import('@/features/admin/pages/AdminCommunityPage'));
 const AdminReportsPage = lazy(() => import('@/features/admin/pages/AdminReportsPage'));
+const AdminRefundsPage = lazy(() => import('@/features/admin/pages/AdminRefundsPage'));
 const ChatPage = lazy(() => import('@/features/chat/pages/ChatPage'));
 const CommunityPage = lazy(() => import('@/features/community/pages/CommunityPage'));
 const CommunityThreadPage = lazy(
@@ -80,6 +81,7 @@ export default function AppRoutes() {
           <Route path="categories" element={<AdminCategoriesPage />} />
           <Route path="community" element={<AdminCommunityPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
+          <Route path="refunds" element={<AdminRefundsPage />} />
           <Route path="*" element={<p className="text-sm text-slate-500">Không tìm thấy trang quản trị. <Link to="/admin" className="font-semibold text-cyan-700 underline">Về Tổng quan</Link></p>} />
         </Route>
         <Route element={<PublicLayout fullScreen />}>

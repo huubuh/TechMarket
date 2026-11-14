@@ -1,7 +1,7 @@
 import { FileText, MapPin, Package, Truck } from 'lucide-react';
 
 import { useAuthStore } from '@/features/auth/authStore';
-import OrderHistoryCard from '@/features/order/components/OrderHistoryCard';
+import OrderProgressDetails from '@/features/order/components/OrderProgressDetails';
 import OrderPaymentCard from '@/features/order/components/OrderPaymentCard';
 import OrderReviewCard from '@/features/order/components/OrderReviewCard';
 import OrderSectionCard from '@/features/order/components/OrderSectionCard';
@@ -84,6 +84,7 @@ export default function OrderDetails({ order, isLoading, error }: OrderDetailsPr
             Cập nhật lần cuối: {ORDER_STATUS_LABELS[lastUpdate.toStatus]} · {formatTime(lastUpdate.createdAt)}
           </p>
         )}
+        {order.history && order.history.length > 0 && <OrderProgressDetails key={order.id} history={order.history} />}
       </OrderSectionCard>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -119,8 +120,6 @@ export default function OrderDetails({ order, isLoading, error }: OrderDetailsPr
               <p className="text-sm text-slate-700">{order.buyerNote}</p>
             </OrderSectionCard>
           )}
-
-          {order.history && order.history.length > 0 && <OrderHistoryCard history={order.history} />}
 
           <OrderReviewCard order={order} />
         </div>

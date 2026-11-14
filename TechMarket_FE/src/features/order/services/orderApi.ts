@@ -12,8 +12,8 @@ export type OrderStatus =
   | 'CANCELLED';
 export type ShippingMethod = 'DELIVERY' | 'IN_PERSON';
 export type PaymentMethod = 'COD' | 'VNPAY';
-export type PaymentStatus = 'UNPAID' | 'PAID' | 'REFUND_PENDING';
-export type OrderActor = 'BUYER' | 'SELLER' | 'SYSTEM' | 'PAYMENT_GATEWAY' | 'CARRIER';
+export type PaymentStatus = 'UNPAID' | 'PAID' | 'REFUND_PENDING' | 'REFUNDED';
+export type OrderActor = 'BUYER' | 'SELLER' | 'SYSTEM' | 'PAYMENT_GATEWAY' | 'CARRIER' | 'ADMIN';
 export type SimulatedShippingStatus = 'picking' | 'delivering' | 'delivered' | 'returned';
 
 export interface OrderHistoryEntry {
@@ -111,6 +111,9 @@ export interface OrderItemData {
   paymentDeadline?: string | null;
   paidAt?: string | null;
   paymentTransactionNo?: string | null;
+  refundRequestedAt?: string | null;
+  refundedAt?: string | null;
+  refundReference?: string | null;
   shippingProvider?: string | null;
   trackingCode?: string | null;
   expectedDeliveryAt?: string | null;

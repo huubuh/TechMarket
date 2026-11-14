@@ -57,6 +57,7 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   UNPAID: 'Chưa thanh toán',
   PAID: 'Đã thanh toán',
   REFUND_PENDING: 'Chờ hoàn tiền',
+  REFUNDED: 'Đã hoàn tiền',
 };
 
 export const ORDER_ACTOR_LABELS: Record<OrderActor, string> = {
@@ -65,6 +66,7 @@ export const ORDER_ACTOR_LABELS: Record<OrderActor, string> = {
   SYSTEM: 'Hệ thống',
   PAYMENT_GATEWAY: 'VNPay',
   CARRIER: 'Đơn vị vận chuyển',
+  ADMIN: 'Quản trị viên',
 };
 
 export const SHIPPING_PROVIDER_LABELS: Record<string, string> = {

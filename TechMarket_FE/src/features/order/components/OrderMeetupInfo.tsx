@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, MessageCircle } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 
-import Link from '@/components/ui/Link';
 import { Button } from '@/components/ui/button';
 import HandoverDialog from '@/features/order/components/HandoverDialog';
 import MeetupDialog from '@/features/order/components/MeetupDialog';
 import { orderQueryKeys } from '@/features/order/queryKeys';
 import { orderApi, type MeetupPayload, type OrderItemData } from '@/features/order/services/orderApi';
-import { needsMeetup } from '@/features/order/utils/meetup';
+import { isMeetupOverdue, needsMeetup } from '@/features/order/utils/meetup';
 import { formatTime } from '@/features/order/utils/orderFormatters';
 
 export default function OrderMeetupInfo({ order, isSeller }: { order: OrderItemData; isSeller: boolean }) {
@@ -41,7 +40,7 @@ export default function OrderMeetupInfo({ order, isSeller }: { order: OrderItemD
   const meetup = needsMeetup(order);
   const confirmed = order.status === 'CONFIRMED';
   const waitingForSeller = order.status === 'PENDING' || order.status === 'AWAITING_PAYMENT';
-  const canChat = meetup && !isSeller && order.status !== 'CANCELLED' && order.status !== 'COMPLETED';
+  const overdue = meetup && isMeetupOverdue(order);
 
   return (
     <>
@@ -62,6 +61,14 @@ export default function OrderMeetupInfo({ order, isSeller }: { order: OrderItemD
         </p>
       )}
 
+      {overdue && (
+        <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          {isSeller
+            ? 'Đã quá giờ hẹn. Nhập mã bàn giao nếu đã giao, đổi điểm hẹn hoặc hủy đơn nếu chưa gặp được người mua.'
+            : 'Đã quá giờ hẹn. Bấm "Đã nhận hàng" nếu đã nhận, hoặc nhắn người bán để hẹn lại.'}
+        </p>
+      )}
+
       {/* Người mua giữ mã, chỉ đưa khi đã kiểm tra hàng. */}
       {!isSeller && confirmed && order.handoverCode && (
         <div className="mt-3 rounded-lg border border-cyan-100 bg-cyan-50/60 px-3 py-2.5">
@@ -75,16 +82,8 @@ export default function OrderMeetupInfo({ order, isSeller }: { order: OrderItemD
         </div>
       )}
 
-      {((isSeller && confirmed) || canChat) && (
+      {isSeller && confirmed && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {canChat && (
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/chat?sellerId=${order.seller.id}&listingId=${order.listing.id}&scope=PERSONAL`}>
-                <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                Nhắn người bán
-              </Link>
-            </Button>
-          )}
           {isSeller && confirmed && (
             <Button size="sm" onClick={() => { handoverMutation.reset(); setEnteringCode(true); }}>
               <KeyRound className="h-4 w-4" aria-hidden="true" />
