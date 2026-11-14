@@ -37,10 +37,12 @@ export const adminApi = {
       method: 'PUT',
       data: { status },
     }),
+  getRefunds: <T>(status: string, page: number) =>
+    apiRequest<T>({ url: '/admin/refunds', params: { status, page, size: 20 } }),
+  confirmRefund: <T>(orderId: number, reference: string) =>
+    apiRequest<T>({ url: `/admin/refunds/${orderId}`, method: 'PUT', data: { reference } }),
   getListings: <T>(params: URLSearchParams) => apiRequest<T>({ url: '/admin/listings', params }),
   getListing: <T>(listingId: string) => apiRequest<T>({ url: `/admin/listings/${listingId}` }),
-  getListingHistory: <T>(listingId: string, page = 0) =>
-    apiRequest<T>({ url: `/admin/listings/${listingId}/history`, params: { page, size: 10 } }),
   approveListing: <T>(listingId: string, reviewId: string) =>
     apiRequest<T>({ url: `/admin/listings/${listingId}/approve`, method: 'PUT', data: { reviewId } }),
   rejectListing: <T>(listingId: string, reviewId: string, reason: string) =>

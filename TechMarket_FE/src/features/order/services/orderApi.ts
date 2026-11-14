@@ -12,8 +12,8 @@ export type OrderStatus =
   | 'CANCELLED';
 export type ShippingMethod = 'DELIVERY' | 'IN_PERSON';
 export type PaymentMethod = 'COD' | 'VNPAY';
-export type PaymentStatus = 'UNPAID' | 'PAID' | 'REFUND_PENDING';
-export type OrderActor = 'BUYER' | 'SELLER' | 'SYSTEM' | 'PAYMENT_GATEWAY' | 'CARRIER';
+export type PaymentStatus = 'UNPAID' | 'PAID' | 'REFUND_PENDING' | 'REFUNDED';
+export type OrderActor = 'BUYER' | 'SELLER' | 'SYSTEM' | 'PAYMENT_GATEWAY' | 'CARRIER' | 'ADMIN';
 export type SimulatedShippingStatus = 'picking' | 'delivering' | 'delivered' | 'returned';
 
 export interface OrderHistoryEntry {
@@ -34,9 +34,49 @@ export interface OrderAmountTotal {
   count: number;
 }
 
-export interface SellerOrderSummary {
+export type SellerDashboardPeriod = 7 | 30 | 90;
+
+export interface SellerDailyRevenue {
+  date: string;
+  amount: number;
+  orders: number;
+}
+
+export interface SellerTopListing {
+  listingId: string;
+  title: string | null;
+  imageUrl: string | null;
+  viewCount: number;
+  quantity: number;
+  amount: number;
+  orders: number;
+}
+
+export interface SellerCategoryRevenue {
+  name: string;
+  amount: number;
+  orders: number;
+}
+
+export interface SellerRating {
+  average: number;
+  count: number;
+  /** Số lượt theo mức sao, phần tử đầu là 1 sao. */
+  stars: number[];
+}
+
+export interface SellerDashboard {
+  days: SellerDashboardPeriod;
+  from: string;
+  to: string;
   completed: OrderAmountTotal;
+  previousRevenue: number;
   processing: OrderAmountTotal;
+  rating: SellerRating;
+  daily: SellerDailyRevenue[];
+  categories: SellerCategoryRevenue[];
+  statusCounts: OrderStatusCount[];
+  topListings: SellerTopListing[];
 }
 
 export interface PaymentResult {
@@ -111,6 +151,9 @@ export interface OrderItemData {
   paymentDeadline?: string | null;
   paidAt?: string | null;
   paymentTransactionNo?: string | null;
+  refundRequestedAt?: string | null;
+  refundedAt?: string | null;
+  refundReference?: string | null;
   shippingProvider?: string | null;
   trackingCode?: string | null;
   expectedDeliveryAt?: string | null;
@@ -128,6 +171,14 @@ export interface OrderItemData {
 }
 
 export const orderApi = {
+  quoteOrderAddress: (id: number, addressId: string) =>
+    apiRequest<{ shippingFee: number }>({
+      url: `/orders/${id}/address-quote`, method: 'POST', data: { addressId }, actorScope: 'PERSONAL',
+    }),
+  updateOrderInfo: (id: number, data: { addressId?: string; buyerNote: string; expectedShippingFee?: number }) =>
+    apiRequest<OrderItemData>({
+      url: `/orders/${id}/info`, method: 'PATCH', data, actorScope: 'PERSONAL',
+    }),
   createOrder: (payload: CreateOrderPayload, idempotencyKey: string) =>
     apiRequest<OrderItemData>({
       url: '/orders',
@@ -170,10 +221,10 @@ export const orderApi = {
       actorScope: scope,
     }),
 
-  getSoldSummary: (scope: OrderScope) =>
-    apiRequest<SellerOrderSummary>({
-      url: '/orders/sold/summary',
-      params: { listingScope: scope },
+  getSellerDashboard: (scope: OrderScope, days: SellerDashboardPeriod, shippingMethod?: ShippingMethod) =>
+    apiRequest<SellerDashboard>({
+      url: '/orders/sold/dashboard',
+      params: { listingScope: scope, days, shippingMethod },
       actorScope: scope,
     }),
 

@@ -1,8 +1,6 @@
 import type { SellerRequestData } from "@/features/shop/types";
 import type { CategorySpecField } from "@/features/listing/types";
 
-export type AdminRole = "USER" | "SELLER" | "ADMIN";
-export type ReportStatus = "PENDING" | "RESOLVED" | "DISMISSED";
 
 export interface AdminStats {
   totalUsers: number;

@@ -68,13 +68,23 @@ export function useToggleFavorite() {
   });
 }
 
-/** Danh sách yêu thích phân trang cho trang `/favorites`. */
-export function useFavoriteListings(page: number) {
+/** Danh sách tin yêu thích, lọc theo còn bán hay không. */
+export function useFavoriteListings(page: number, available = '') {
   const userId = useAuthStore((state) => state.user?.id);
   return useQuery({
-    queryKey: favoriteQueryKeys.list(userId ?? "", page),
+    queryKey: favoriteQueryKeys.list(userId ?? "", available, page),
     queryFn: async () =>
-      (await favoriteService.getFavorites(page, FAVORITE_PAGE_SIZE)).data,
+      (await favoriteService.getFavorites(page, FAVORITE_PAGE_SIZE, available)).data,
+    enabled: Boolean(userId),
+  });
+}
+
+/** Số tin yêu thích để hiện trên tab. */
+export function useFavoriteCounts() {
+  const userId = useAuthStore((state) => state.user?.id);
+  return useQuery({
+    queryKey: favoriteQueryKeys.counts(userId ?? ""),
+    queryFn: async () => (await favoriteService.getCounts()).data,
     enabled: Boolean(userId),
   });
 }

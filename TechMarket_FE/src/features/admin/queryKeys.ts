@@ -1,5 +1,4 @@
 export const adminQueryKeys = {
-  all: ["admin"] as const,
   usersRoot: ["admin", "users"] as const,
   sellerRequestsRoot: ["admin", "seller-requests"] as const,
   forumThreadsRoot: ["admin", "forum-threads"] as const,
@@ -14,6 +13,8 @@ export const adminQueryKeys = {
   sellerRequest: (requestId: string) =>
     ["admin", "seller-request", requestId] as const,
   reports: () => ["admin", "reports"] as const,
+  refundsRoot: ["admin", "refunds"] as const,
+  refunds: (status: string, page: number) => ["admin", "refunds", status, page] as const,
   forumChannels: () => ["admin", "forum-channels"] as const,
   forumThreads: (channelId: string) =>
     ["admin", "forum-threads", channelId] as const,

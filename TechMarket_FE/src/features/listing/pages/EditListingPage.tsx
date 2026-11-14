@@ -410,7 +410,7 @@ export default function EditListingPage() {
 
       <section className="mt-4 space-y-3 border-b border-slate-200 pb-4">
         <div className="flex flex-wrap gap-2"><ListingStatusBadge status={currentListing.status} />{currentListing.pendingStatus && <ListingStatusBadge status={currentListing.pendingStatus} revision />}</div>
-        {currentListing.reviewReason && <p className="whitespace-pre-wrap break-words text-sm text-status-danger-strong">Lý do xử lý: {currentListing.reviewReason}</p>}
+        {currentListing.reviewReason && currentListing.reviewedBy && <p className="whitespace-pre-wrap break-words text-sm text-status-danger-strong">Lý do xử lý: {currentListing.reviewReason}</p>}
         {currentListing.adminRestricted && <p className="text-sm text-status-warning-strong">Tin bị admin hạn chế. Sau khi chỉnh sửa, bạn phải gửi duyệt lại.</p>}
         {contentLocked && <p className="text-sm text-slate-600">{revisionPending ? 'Bản sửa đang chờ duyệt. Bạn vẫn có thể cập nhật giá và tồn kho; muốn sửa nội dung thì rút bản sửa rồi sửa lại.' : 'Tin đang chờ duyệt. Hãy rút về nháp trước khi chỉnh sửa.'}</p>}
         {currentListing.pendingContent && <>

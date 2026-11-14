@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useListingActions, type OwnerListingAction } from '../hooks/useListingActions';
 import type { ListingScope, ListingStatus } from '../types';
-import ListingHistoryPanel from './ListingHistoryPanel';
 
 const ACTION_LABELS: Record<OwnerListingAction, string> = {
   submit: 'Gửi duyệt', withdraw: 'Rút về nháp', hide: 'Ẩn tin', restore: 'Hiển thị lại', sold: 'Hết hàng', archive: 'Gỡ tin',
@@ -13,7 +12,7 @@ const DONE_TEXT: Partial<Record<OwnerListingAction, string>> = { submit: 'Đã g
 const CONFIRM_TEXT: Partial<Record<OwnerListingAction, string>> = {
   hide: 'Tin tạm ngừng hiển thị và nhận đơn mới. Bạn có thể hiển thị lại sau.',
   sold: 'Tồn kho sẽ về 0 và tin ngừng nhận đơn mới.',
-  archive: 'Tin được gỡ và không thể hiển thị lại. Đơn hàng, đánh giá và lịch sử vẫn được giữ.',
+  archive: 'Tin được gỡ và không thể hiển thị lại. Đơn hàng và đánh giá vẫn được giữ.',
 };
 // Rút bản sửa là bỏ bản sửa nên phải xác nhận; rút tin mới gửi duyệt chỉ đưa tin về nháp.
 const WITHDRAW_REVISION_LABEL = 'Rút bản sửa';
@@ -25,7 +24,6 @@ export default function ListingManagementActions({ id, status, pendingStatus, sc
 }) {
   const mutation = useListingActions(id, scope);
   const [confirm, setConfirm] = useState<OwnerListingAction | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
   const revisionPending = pendingStatus === 'MODERATION';
   const published = ['ACTIVE', 'SOLD', 'HIDDEN'].includes(status);
@@ -59,7 +57,6 @@ export default function ListingManagementActions({ id, status, pendingStatus, sc
         onClick={() => { mutation.reset(); setFeedback(''); if (confirmTextOf(action)) setConfirm(action); else void perform(action); }}>
         {mutation.isPending && mutation.variables === action ? 'Đang xử lý…' : labelOf(action)}
       </Button>)}
-      <Button type="button" variant="ghost" size="sm" onClick={() => setHistoryOpen(true)}>Lịch sử</Button>
     </div>
     {mutation.isError && <p role="alert" className="text-sm text-status-danger-strong">{mutation.error.message}</p>}
     {feedback && <p role="status" className="text-sm text-status-success-strong">{feedback}</p>}
@@ -67,11 +64,6 @@ export default function ListingManagementActions({ id, status, pendingStatus, sc
       <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{confirm ? CONFIRM_TITLES[confirm] ?? `${labelOf(confirm)}?` : ''}</AlertDialogTitle><AlertDialogDescription>{confirm ? confirmTextOf(confirm) : ''}</AlertDialogDescription></AlertDialogHeader>
         {mutation.isError && <p role="alert" className="text-sm text-status-danger-strong">{mutation.error.message}</p>}
         <AlertDialogFooter><AlertDialogCancel disabled={mutation.isPending}>Hủy</AlertDialogCancel><AlertDialogAction disabled={mutation.isPending} onClick={(event) => { event.preventDefault(); if (confirm) void perform(confirm); }}>{mutation.isPending ? 'Đang xử lý…' : 'Xác nhận'}</AlertDialogAction></AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-    <AlertDialog open={historyOpen} onOpenChange={setHistoryOpen}>
-      <AlertDialogContent className="max-h-[85vh] overflow-y-auto"><AlertDialogHeader><AlertDialogTitle>Lịch sử tin đăng</AlertDialogTitle><AlertDialogDescription>Các lần cập nhật và xử lý tin.</AlertDialogDescription></AlertDialogHeader>
-        {historyOpen && <ListingHistoryPanel listingId={id} />}<AlertDialogFooter><AlertDialogCancel>Đóng</AlertDialogCancel></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </div>;

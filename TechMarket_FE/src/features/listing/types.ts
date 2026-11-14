@@ -22,6 +22,9 @@ export interface CategorySpecField {
   type: 'text' | 'number' | 'select' | 'boolean';
   options?: string[];
   placeholder?: string;
+  filterable?: boolean;
+  unit?: string;
+  filterOptions?: string[];
 }
 
 export interface CategoryOption {
@@ -76,10 +79,14 @@ export type ListingSpecifications = Record<
 export interface FilterValues {
   search: string;
   categorySlug: string;
-  itemCondition: string;
+  // Các tình trạng được chọn.
+  conditions: string[];
   minPrice: string;
   maxPrice: string;
   provinceCode: string;
+  listingScope: string;
+  // Lọc theo thông số của danh mục đang chọn, key là mã trường.
+  specs: Record<string, string[]>;
   sort: string;
 }
 
@@ -112,11 +119,17 @@ export interface ManagedListing {
   listingScope: ListingScope;
   pendingStatus?: ListingStatus | null;
   quantity?: number;
+  viewCount?: number;
   primaryImageUrl?: string;
   categoryName?: string;
   sellerName?: string;
   city?: string;
   createdAt?: string;
+}
+
+export interface ListingStatusCounts {
+  total: number;
+  counts: Partial<Record<ListingStatus, number>>;
 }
 
 export interface ManagedListingDetail extends ListingContent {
@@ -148,16 +161,15 @@ export interface ListingPage<T = ManagedListing> {
   last: boolean;
 }
 
-export type ListingAction = 'DRAFT_SAVED' | 'SUBMITTED' | 'PUBLISHED' | 'WITHDRAWN' | 'UPDATED' | 'APPROVED' | 'REJECTED' | 'HIDDEN' | 'RESTORED' | 'ADMIN_HIDDEN' | 'SOLD' | 'ARCHIVED' | 'AUTO_APPROVED' | 'AUTO_FLAGGED';
+export interface PriceBucket {
+  from: number;
+  to: number;
+  count: number;
+}
 
-export interface ListingHistoryItem {
-  id: string;
-  actorId?: string;
-  actorName?: string;
-  action: ListingAction;
-  status: ListingStatus;
-  pendingStatus?: ListingStatus | null;
-  reason?: string;
-  content?: ListingContent;
-  createdAt: string;
+export interface ListingFacets {
+  price: { average: number | null; buckets: PriceBucket[] };
+  conditionCounts: Partial<Record<string, number>>;
+  // Số tin theo từng giá trị của mỗi thông số.
+  specs: Record<string, { total: number; counts: Record<string, number> }>;
 }

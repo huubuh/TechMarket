@@ -12,6 +12,12 @@ type ActorScope = 'PERSONAL' | 'SHOP';
 const scopeConfig = (actorScope?: ActorScope) => actorScope ? { actorScope } : {};
 
 export const chatApi = {
+  openOrderConversation: (orderId: number, actorScope: ActorScope) =>
+    apiRequest<Conversation>({
+      url: `/chat/orders/${orderId}/conversation`,
+      method: 'POST',
+      actorScope,
+    }),
   createConversation: (payload: CreateConversationPayload, actorScope?: ActorScope) =>
     apiRequest<Conversation>({
       url: "/chat/conversations",

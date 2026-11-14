@@ -1,3 +1,7 @@
+import { SearchInput } from '@/components/ui/search-input';
+import { Button as UiButton } from '@/components/ui/button';
+import { LoadingState } from '@/components/ui/loading-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@/app/hooks';
@@ -9,7 +13,6 @@ import {
   MessageCircle,
   Pin,
   PlusCircle,
-  Search,
 } from 'lucide-react';
 import ImageUpload from '@/components/ui/ImageUpload';
 import { communityApi } from '@/features/community/services/communityApi';
@@ -163,14 +166,10 @@ export default function VozCommunityPage() {
               Hỏi đáp, chia sẻ kinh nghiệm và trao đổi về linh kiện máy tính.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleOpenCreateModal}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2"
-          >
+          <UiButton type="button" onClick={handleOpenCreateModal} className="shrink-0 rounded-xl">
             <PlusCircle className="h-4 w-4" aria-hidden="true" />
             Tạo bài viết
-          </button>
+          </UiButton>
         </header>
 
         {actionSuccess && (
@@ -229,23 +228,13 @@ export default function VozCommunityPage() {
               )}
             </div>
 
-            <div className="relative">
-              <label htmlFor="community-search" className="sr-only">
-                Tìm kiếm bài viết
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                aria-hidden="true"
-              />
-              <input
-                id="community-search"
-                type="search"
-                placeholder="Tìm theo tiêu đề hoặc nội dung..."
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-              />
-            </div>
+            <SearchInput
+              id="community-search"
+              aria-label="Tìm kiếm bài viết"
+              placeholder="Tìm theo tiêu đề hoặc nội dung..."
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+            />
 
             <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Lọc bài viết theo nhãn">
               <button
@@ -279,15 +268,12 @@ export default function VozCommunityPage() {
           </div>
 
           {loadingThreads ? (
-            <div className="flex items-center justify-center gap-2 px-4 py-14 text-sm text-slate-500">
-              <Loader2 className="h-5 w-5 animate-spin text-cyan-600" aria-hidden="true" />
-              Đang tải bài viết...
-            </div>
+            <LoadingState label="Đang tải bài viết..." className="px-4 py-14" />
           ) : filteredThreads.length === 0 ? (
-            <div className="px-4 py-14 text-center">
+            <EmptyState className="px-4 py-14">
               <p className="text-sm font-medium text-slate-700">Chưa có bài viết phù hợp.</p>
               <p className="mt-1 text-sm text-slate-500">Bạn có thể đổi bộ lọc hoặc tạo bài viết mới.</p>
-            </div>
+            </EmptyState>
           ) : (
             <div className="divide-y divide-slate-100">
               {filteredThreads.map((thread) => (

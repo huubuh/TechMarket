@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import OrderSectionCard from '@/features/order/components/OrderSectionCard';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '@/features/order/config/orderStatus';
 import { orderApi, type OrderItemData } from '@/features/order/services/orderApi';
-import { formatPrice, formatTime } from '@/features/order/utils/orderFormatters';
+import { formatTime } from '@/features/order/utils/orderFormatters';
+import { formatPrice } from '@/lib/format';
 
 export default function OrderPaymentCard({ order, isBuyer }: { order: OrderItemData; isBuyer: boolean }) {
   const payMutation = useMutation({
@@ -46,6 +47,16 @@ export default function OrderPaymentCard({ order, isBuyer }: { order: OrderItemD
       </dl>
       {order.paidAt && <p className="mt-3 text-xs text-slate-500">Đã trả lúc {formatTime(order.paidAt)}</p>}
       {order.paymentTransactionNo && <p className="text-xs text-slate-500">Mã giao dịch VNPay: {order.paymentTransactionNo}</p>}
+      {order.paymentStatus === 'REFUND_PENDING' && (
+        <p className="mt-2 text-xs text-status-warning-strong">
+          Quản trị viên sẽ hoàn {formatPrice(order.totalAmount)} cho người mua.
+        </p>
+      )}
+      {order.paymentStatus === 'REFUNDED' && order.refundedAt && (
+        <p className="mt-2 text-xs text-status-success-strong">
+          Đã hoàn tiền lúc {formatTime(order.refundedAt)}, mã đối chiếu: {order.refundReference}
+        </p>
+      )}
       {canPay && (
         <div className="mt-3 space-y-2">
           <p className="text-xs text-status-warning-strong">Hạn thanh toán: {formatTime(order.paymentDeadline)}</p>

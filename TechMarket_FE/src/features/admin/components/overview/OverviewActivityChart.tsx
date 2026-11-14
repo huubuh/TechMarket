@@ -1,21 +1,14 @@
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Button, Segmented, Select, Skeleton } from "@/components/ui/antd";
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
+import { TrendChart } from "@/components/ui/trend-chart";
 import {
   overviewChartConfig,
   overviewSeriesOptions,
 } from "../../config/overviewChartConfig";
 import type { AdminStats, OverviewPeriod, OverviewSeries } from "../../types";
-import {
-  formatOverviewCount,
-  formatOverviewDate,
-} from "../../utils/overviewMetrics";
+import { formatShortDate } from "@/lib/stats";
+import { formatOverviewCount } from "../../utils/overviewMetrics";
 
 interface Props {
   stats: AdminStats | null;
@@ -89,64 +82,18 @@ export function OverviewActivityChart({
           </div>
         ) : data?.length ? (
           <>
-            <ChartContainer
+            <TrendChart
+              data={data}
+              dataKey={series}
               config={overviewChartConfig}
               className="h-70 w-full"
               aria-label={`${overviewChartConfig[series].label} trong ${period} ngày`}
-            >
-              <LineChart
-                accessibilityLayer
-                data={data}
-                margin={{ top: 10, right: 10, left: -20, bottom: 4 }}
-              >
-                <CartesianGrid
-                  vertical={false}
-                  stroke="var(--tm-border-light)"
-                />
-                <XAxis
-                  dataKey="date"
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={12}
-                  minTickGap={24}
-                  tickFormatter={(value) => formatOverviewDate(String(value))}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  allowDecimals={false}
-                  domain={[0, "auto"]}
-                  width={48}
-                />
-                <ChartTooltip
-                  cursor={{
-                    stroke: "var(--tm-border)",
-                    strokeDasharray: "4 4",
-                  }}
-                  content={
-                    <ChartTooltipContent
-                      labelFormatter={(value) =>
-                        formatOverviewDate(String(value), true)
-                      }
-                    />
-                  }
-                />
-                <Line
-                  key={series}
-                  type="linear"
-                  dataKey={series}
-                  stroke={`var(--color-${series})`}
-                  strokeWidth={2.5}
-                  dot={period === 7 ? { r: 3, strokeWidth: 0 } : false}
-                  activeDot={{ r: 5 }}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ChartContainer>
+              showDots={period === 7}
+            />
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span>
                 {stats?.from && stats.to
-                  ? `${formatOverviewDate(stats.from, true)} – ${formatOverviewDate(stats.to, true)}`
+                  ? `${formatShortDate(stats.from, true)} – ${formatShortDate(stats.to, true)}`
                   : ""}
               </span>
               <span>
@@ -174,7 +121,7 @@ export function OverviewActivityChart({
                     {data.map((day) => (
                       <tr key={day.date}>
                         <td className="py-1">
-                          {formatOverviewDate(day.date, true)}
+                          {formatShortDate(day.date, true)}
                         </td>
                         <td className="py-1 text-right tabular-nums">
                           {formatOverviewCount(day[series])}

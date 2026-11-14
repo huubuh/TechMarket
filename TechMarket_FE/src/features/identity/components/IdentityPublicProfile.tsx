@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react';
 import { MapPin, Package, ShieldCheck, Star } from 'lucide-react';
 import Link from '@/components/ui/Link';
-
-const priceFormatter = new Intl.NumberFormat('vi-VN', {
-  style: 'currency',
-  currency: 'VND',
-});
+import { formatPrice } from '@/lib/format';
 
 export interface PublicListingCardData {
   id: string;
@@ -202,7 +198,7 @@ export function IdentityPublicListingGrid({
             </div>
             <div className="space-y-2 p-4">
               <h2 className="line-clamp-2 min-h-10 text-sm font-medium text-slate-900">{listing.title}</h2>
-              <p className="tm-price font-semibold">{priceFormatter.format(listing.price)}</p>
+              <p className="tm-price font-semibold">{formatPrice(listing.price)}</p>
               <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
                 <span className="truncate">{listing.itemCondition}</span>
                 {listing.city && (

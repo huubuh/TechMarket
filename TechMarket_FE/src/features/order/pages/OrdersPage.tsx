@@ -1,6 +1,7 @@
+import { Pagination } from '@/components/ui/pagination';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, ChevronLeft, ChevronRight, Loader2, RefreshCw, Search, ShoppingBag, X } from 'lucide-react';
+import { AlertCircle, BarChart3, Loader2, RefreshCw, Search, ShoppingBag, X } from 'lucide-react';
 
 import { useAuthStore } from '@/features/auth/authStore';
 import { Button } from '@/components/ui/button';
@@ -16,10 +17,8 @@ import MeetupDialog from '@/features/order/components/MeetupDialog';
 import OrderCard from '@/features/order/components/OrderCard';
 import OrderCardSkeleton from '@/features/order/components/OrderCardSkeleton';
 import OrderDetailsModal from '@/features/order/components/OrderDetailsModal';
-import SellerIncomeSummary from '@/features/order/components/SellerIncomeSummary';
 import { useOrderManagement } from '@/features/order/hooks/useOrderManagement';
 import {
-  ORDER_PAGE_SIZE,
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TABS,
   SHIPPING_METHOD_LABELS,
@@ -109,7 +108,6 @@ export default function OrdersPage({ mode }: { mode: OrderMode }) {
   const loadingScope = mode === 'sold' && requestedScope === 'SHOP' && !scopeReady;
   const filtered = Boolean(status || shippingMethod || search);
   const totalElements = ordersQuery.data?.totalElements ?? rows.length;
-  const firstIndex = (ordersQuery.data?.number ?? page) * ORDER_PAGE_SIZE + 1;
 
   const updateFilter = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -182,11 +180,10 @@ export default function OrdersPage({ mode }: { mode: OrderMode }) {
           </p>
         )}
 
-        {mode === 'sold' && scopeReady && !scopeIssue && !loadingScope && <SellerIncomeSummary scope={scope} />}
-
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <nav aria-label="Lọc theo trạng thái" className="-mx-5 -mt-5 overflow-x-auto rounded-t-2xl border-b border-slate-200 px-2">
-            <div role="tablist" className="flex min-w-max">
+            <div className="flex w-max min-w-full items-center">
+            <div role="tablist" className="flex">
               {ORDER_STATUS_TABS.map((tab) => {
                 const value = tab.statuses.join(',');
                 const active = status === value;
@@ -205,6 +202,17 @@ export default function OrdersPage({ mode }: { mode: OrderMode }) {
                   </button>
                 );
               })}
+            </div>
+            {/* Mở trang thống kê bán hàng. */}
+            {mode === 'sold' && (
+              <Link
+                href={`/my/sales/dashboard?scope=${scope}`}
+                className="ml-auto mr-2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              >
+                <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                Thống kê
+              </Link>
+            )}
             </div>
           </nav>
 
@@ -278,12 +286,12 @@ export default function OrdersPage({ mode }: { mode: OrderMode }) {
             </div>
           ) : (
             <>
-              <p className="flex items-center gap-2 text-sm text-slate-500">
+              <p className="flex items-center gap-2 text-xs text-slate-500">
                 {totalElements} đơn hàng
                 {/* Đang tải lại ngầm thì vẫn giữ danh sách cũ. */}
                 {ordersQuery.isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Đang cập nhật" />}
               </p>
-              <div className="space-y-3">
+              <div className="-mt-2 divide-y divide-slate-100">
                 {rows.map((order) => (
                   <OrderCard
                     key={order.id}
@@ -297,10 +305,9 @@ export default function OrdersPage({ mode }: { mode: OrderMode }) {
                   />
                 ))}
               </div>
-              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-sm text-slate-500">
-                <span>Hiển thị {firstIndex}–{firstIndex + rows.length - 1} trên {totalElements} đơn</span>
-                <div className="flex gap-2"><Button variant="outline" size="sm" disabled={page <= 0} onClick={() => updateFilter('page', String(page - 1))}><ChevronLeft className="h-4 w-4" />Trước</Button><Button variant="outline" size="sm" disabled={ordersQuery.data?.last ?? true} onClick={() => updateFilter('page', String(page + 1))}>Sau<ChevronRight className="h-4 w-4" /></Button></div>
-              </footer>
+              <Pagination page={page} totalPages={ordersQuery.data?.totalPages ?? 0}
+                onPageChange={(nextPage) => updateFilter('page', String(nextPage))}
+                disabled={ordersQuery.isFetching} className="border-t border-slate-100 pt-4" />
             </>
           )}
         </section>

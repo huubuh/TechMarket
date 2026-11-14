@@ -5,6 +5,7 @@ import {
   Package,
   ShieldAlert,
   Store,
+  Undo2,
   Users,
 } from "lucide-react";
 
@@ -45,6 +46,12 @@ export const adminNavigation = [
     label: "Cộng đồng",
     description: "Quản lý chuyên mục và kiểm duyệt nội dung thảo luận.",
     icon: MessageCircle,
+  },
+  {
+    path: "/admin/refunds",
+    label: "Hoàn tiền",
+    description: "Xác nhận hoàn tiền cho đơn đã thanh toán bị hủy.",
+    icon: Undo2,
   },
   {
     path: "/admin/reports",

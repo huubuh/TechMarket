@@ -1,5 +1,8 @@
+import { SearchInput } from '@/components/ui/search-input';
+import { LoadingState } from '@/components/ui/loading-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import type { RefObject } from 'react';
-import { Loader2, Search, Tag } from 'lucide-react';
+import { Loader2, Tag } from 'lucide-react';
 import ChatAvatar from '@/features/chat/components/ChatAvatar';
 import type { Conversation } from '@/features/chat/types';
 import { formatTime } from '@/features/chat/utils/chatFormatters';
@@ -35,13 +38,12 @@ export default function ConversationList({
     >
       <div className="border-b border-slate-100 p-4">
         <h1 className="text-lg font-semibold text-slate-900">Tin nhắn</h1>
-        <div className="relative mt-3">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
+        <div className="mt-3">
+          <SearchInput
+            aria-label="Tìm cuộc trò chuyện"
             value={keyword}
             onChange={(event) => onKeywordChange(event.target.value)}
             placeholder="Nhập từ khóa để tìm kiếm"
-            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none focus:border-cyan-400 focus:bg-white"
           />
         </div>
       </div>
@@ -57,11 +59,9 @@ export default function ConversationList({
         }}
       >
         {loading ? (
-          <div className="flex items-center justify-center gap-2 p-8 text-sm text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin" /> Đang tải...
-          </div>
+          <LoadingState className="p-8" />
         ) : conversations.length === 0 ? (
-          <p className="p-8 text-center text-sm text-slate-500">Chưa có cuộc trò chuyện nào.</p>
+          <EmptyState className="p-8">Chưa có cuộc trò chuyện nào.</EmptyState>
         ) : (
           conversations.map((conversation) => {
             const selected = activeConversationId === conversation.id;

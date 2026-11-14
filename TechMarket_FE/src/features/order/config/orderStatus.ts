@@ -7,7 +7,6 @@ import type {
 } from '@/features/order/services/orderApi';
 
 export const ORDER_PAGE_SIZE = 20;
-export const ORDER_ANALYTICS_PAGE_SIZE = 50;
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   AWAITING_PAYMENT: 'Chờ thanh toán',
@@ -57,6 +56,7 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   UNPAID: 'Chưa thanh toán',
   PAID: 'Đã thanh toán',
   REFUND_PENDING: 'Chờ hoàn tiền',
+  REFUNDED: 'Đã hoàn tiền',
 };
 
 export const ORDER_ACTOR_LABELS: Record<OrderActor, string> = {
@@ -65,6 +65,7 @@ export const ORDER_ACTOR_LABELS: Record<OrderActor, string> = {
   SYSTEM: 'Hệ thống',
   PAYMENT_GATEWAY: 'VNPay',
   CARRIER: 'Đơn vị vận chuyển',
+  ADMIN: 'Quản trị viên',
 };
 
 export const SHIPPING_PROVIDER_LABELS: Record<string, string> = {

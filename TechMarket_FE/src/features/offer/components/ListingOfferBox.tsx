@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from '@/app/hooks';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useChatRealtime } from '@/features/chat/realtime/ChatRealtimeContext';
 import { useActiveIdentityStore } from '@/features/identity/activeIdentityStore';
-import { formatPrice } from '@/features/chat/utils/chatFormatters';
+import { formatPrice } from '@/lib/format';
 import { errorMessage } from '@/features/chat/utils/errorMessage';
 import { offerService } from '../services/offerService';
 import type { Offer } from '../types';

@@ -22,6 +22,9 @@ export default function AccountAreaLayout() {
     { label: 'Yêu thích', path: '/favorites', href: '/favorites' },
   ];
 
+  // Trang con như thống kê đơn bán vẫn đánh dấu tab cha.
+  const isActive = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+
   return (
     <main className="marketplace-container min-h-screen bg-slate-50 py-6 text-slate-900">
       <div className="space-y-6">
@@ -33,15 +36,15 @@ export default function AccountAreaLayout() {
                 <Link
                   key={tab.path}
                   href={tab.href}
-                  aria-current={pathname === tab.path ? 'page' : undefined}
+                  aria-current={isActive(tab.path) ? 'page' : undefined}
                   className={`relative inline-flex border-b-2 border-transparent px-1 py-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-offset-4 ${
-                    pathname === tab.path
+                    isActive(tab.path)
                       ? 'text-slate-900'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {tab.label}
-                  {pathname === tab.path && (
+                  {isActive(tab.path) && (
                     shouldReduceMotion ? (
                       <span aria-hidden="true" className="pointer-events-none absolute -bottom-0.5 inset-x-0 h-0.5 bg-slate-900" />
                     ) : (

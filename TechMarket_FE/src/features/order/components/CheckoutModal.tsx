@@ -19,7 +19,7 @@ import { orderQueryKeys } from '@/features/order/queryKeys';
 import CheckoutAddressPicker from '@/features/order/components/CheckoutAddressPicker';
 import CheckoutPriceSummary from '@/features/order/components/CheckoutPriceSummary';
 import { useShippingQuote } from '@/features/order/hooks/useShippingQuote';
-import { formatPrice } from '@/features/order/utils/orderFormatters';
+import { formatPrice } from '@/lib/format';
 import { Button, Input, Modal } from '@/components/ui/antd';
 
 interface CheckoutModalProps {

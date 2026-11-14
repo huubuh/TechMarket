@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Drawer, Input, Modal, Tabs } from '@/components/ui/antd';
 import { useAuthStore } from '@/features/auth/authStore';
 import ListingContentPreview from '@/features/listing/components/ListingContentPreview';
-import ListingHistoryPanel from '@/features/listing/components/ListingHistoryPanel';
 import ListingStatusBadge from '@/features/listing/components/ListingStatusBadge';
 import { listingApi } from '@/features/listing/services/listingApi';
 import { listingQueryKeys } from '@/features/listing/queryKeys';
@@ -44,7 +43,7 @@ export default function AdminListingReviewDrawer({ listingId, onClose }: { listi
         <p>Người đăng: {detail.seller.fullName || detail.seller.id} · {detail.listingScope === 'SHOP' ? 'Cửa hàng' : 'Cá nhân'}</p>
         <p className="mt-1">Giá: {detail.price == null ? 'Chưa nhập' : `${new Intl.NumberFormat('vi-VN').format(detail.price)} ₫`} · Tồn kho: {detail.quantity}</p>
       </div>
-      {detail.reviewReason && <p className="whitespace-pre-wrap break-words text-sm text-status-danger-strong">Lý do xử lý: {detail.reviewReason}</p>}
+      {detail.reviewReason && <p className="whitespace-pre-wrap break-words text-sm text-status-danger-strong">{detail.reviewedBy ? 'Lý do xử lý' : 'Hệ thống gắn cờ'}: {detail.reviewReason}</p>}
       {detail.adminRestricted && <p className="text-sm text-status-warning-strong">Tin đang bị admin hạn chế; cần duyệt lại để gỡ hạn chế.</p>}
       {staleReview && <div role="alert" className="space-y-2 rounded-xl bg-status-warning-soft p-3 text-sm text-status-warning-strong"><p>Yêu cầu duyệt đã thay đổi. Nội dung mới được tải lại; hãy xem lại trước khi xử lý.</p><Button disabled={detailQuery.isFetching} onClick={() => { setAction(null); acknowledgeReview(); }}>Đã xem lại nội dung mới</Button></div>}
       {mutation.isError && !action && <p role="alert" className="text-sm text-status-danger-strong">{mutation.error.message}</p>}
@@ -57,7 +56,6 @@ export default function AdminListingReviewDrawer({ listingId, onClose }: { listi
       <Tabs items={[
         { key: 'content', label: detail.pendingContent ? 'Bản sửa gửi duyệt' : 'Nội dung tin', children: <ListingContentPreview content={detail.pendingContent ?? { ...detail, categoryId: detail.category?.id }} categoryName={candidateCategory?.name ?? (!detail.pendingContent ? detail.category?.name : undefined)} fields={candidateCategory?.specTemplate?.fields} /> },
         ...(detail.pendingContent ? [{ key: 'published', label: 'Bản đã duyệt', children: <ListingContentPreview content={{ ...detail, categoryId: detail.category?.id }} categoryName={detail.category?.name} fields={publishedCategory?.specTemplate?.fields} /> }] : []),
-        { key: 'history', label: 'Lịch sử', children: <ListingHistoryPanel listingId={listingId} admin /> },
       ]} />
     </div>}
     <Modal open={Boolean(action)} title={action === 'approve' ? 'Duyệt tin đăng?' : action === 'reject' ? 'Từ chối tin đăng' : 'Ẩn tin vi phạm'}

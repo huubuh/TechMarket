@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate } from 'react-router-dom';
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -23,6 +23,7 @@ import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore"
 import Link from "@/components/ui/Link";
 import PageHeader from "@/components/ui/PageHeader";
 import FavoriteButton from "@/features/favorite/components/FavoriteButton";
+import SellerRatingSummary from "@/features/review/components/SellerRatingSummary";
 import { listingApi } from "@/features/listing/services/listingApi";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
@@ -33,6 +34,7 @@ import ListingOfferBox from "@/features/offer/components/ListingOfferBox";
 import type { Offer } from "@/features/offer/types";
 import { formatProvinceAndWard, useProvinceDetails } from "@/features/address";
 import { Button, Input, Modal, Select } from "@/components/ui/antd";
+import { formatPrice } from '@/lib/format';
 
 interface SpecField {
   key: string;
@@ -119,10 +121,6 @@ const HIDDEN_SPEC_KEYS = new Set([
   "allowCodShipping",
 ]);
 
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("vi-VN").format(Number(price) || 0) + " ₫";
-}
-
 function formatSpecValue(value: unknown) {
   if (typeof value === "boolean") return value ? "Có" : "Không";
   return String(value);
@@ -184,6 +182,18 @@ export default function ListingDetailPage() {
     },
   });
   const listing = listingQuery.data ?? null;
+  const trackedView = useRef<string | null>(null);
+  const viewedListingId = listing?.id;
+  const sellerId = listing?.seller.id;
+  const viewerId = user?.id;
+  useEffect(() => {
+    if (!viewedListingId || sellerId === viewerId) return;
+    const key = `${viewedListingId}:${viewerId ?? 'guest'}`;
+    if (trackedView.current === key) return;
+    trackedView.current = key;
+    // Lỗi thống kê không cản trở việc xem tin hoặc mua hàng.
+    void listingApi.trackView(viewedListingId).catch(() => undefined);
+  }, [viewedListingId, sellerId, viewerId]);
   const [activeImage, setActiveImage] = useState("");
   const [previewImage, setPreviewImage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -567,12 +577,14 @@ export default function ListingDetailPage() {
                   {new Date(listing.createdAt).toLocaleDateString("vi-VN")}
                 </dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Lượt xem</dt>
-                <dd className="font-medium text-slate-800">
-                  {listing.viewCount || 0}
-                </dd>
-              </div>
+              {isOwnListing && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Lượt xem</dt>
+                  <dd className="font-medium text-slate-800">
+                    {(listing.viewCount ?? 0).toLocaleString('vi-VN')}
+                  </dd>
+                </div>
+              )}
               {listing.quantity !== undefined && (
                 <div className="flex justify-between gap-4">
                   <dt className="text-slate-500">Số lượng</dt>
@@ -685,6 +697,11 @@ export default function ListingDetailPage() {
                       "Thành viên TechMarket"}
                   </span>
                 </p>
+                <SellerRatingSummary
+                  sellerId={listing.seller.id}
+                  scope={listing.listingScope === "SHOP" ? "SHOP" : "PERSONAL"}
+                  className="mt-1 text-xs"
+                />
               </div>
             </div>
             <Link

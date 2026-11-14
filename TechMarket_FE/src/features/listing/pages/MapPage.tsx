@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Compass, Loader2, MapPin, Navigation, SearchX, Store, X } from 'lucide-react';
+import { ArrowUpRight, MapPin, Navigation, SearchX, Store, X } from 'lucide-react';
 import dynamic from '@/components/ui/Dynamic';
+import { Button } from '@/components/ui/button';
+import { LoadingState } from '@/components/ui/loading-state';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useUserAddresses } from '@/features/address/hooks/useUserAddresses';
 import ListingCard from '@/features/listing/components/ListingCard';
 import { listingApi } from '@/features/listing/services/listingApi';
 import { listingQueryKeys } from '@/features/listing/queryKeys';
+import type { NearbyShop } from '@/features/listing/types';
+import NearbyListingFilters from '@/features/listing/components/filters/NearbyListingFilters';
+import { EMPTY_NEARBY_FILTERS, useNearbyListingFilters, type NearbyFilters } from '@/features/listing/hooks/useNearbyListingFilters';
 
 const MapView = dynamic(() => import('@/features/listing/components/MapView'), {
-  loading: () => (
-    <div className="flex h-full items-center justify-center gap-2 text-sm text-slate-500">
-      <Loader2 className="h-5 w-5 animate-spin text-cyan-600" /> Đang tải bản đồ...
-    </div>
-  ),
+  loading: () => <LoadingState label="Đang tải bản đồ..." className="h-full" />,
 });
 
 const HCM_CENTER: [number, number] = [10.7769, 106.7009];
 const GPS = 'gps';
 const MAX_RADIUS_KM = 50;
+
+const NO_SHOPS: NearbyShop[] = [];
 
 function currentPosition() {
   return new Promise<[number, number]>((resolve, reject) => {
@@ -72,7 +77,7 @@ export default function MapPage() {
         setCenter(found);
         setNotice(null);
       } else {
-        setNotice('Không xác định được vị trí của địa chỉ này. Hãy chọn địa chỉ khác.');
+        setNotice('Chưa xác định được địa chỉ. Hãy chọn vị trí khác.');
       }
       return;
     }
@@ -87,10 +92,10 @@ export default function MapPage() {
     if (fallback && defaultAddress) {
       setSource(defaultAddress.id);
       setCenter(fallback);
-      setNotice('Không lấy được vị trí hiện tại nên đang dùng địa chỉ mặc định của bạn.');
+      setNotice('Đang dùng địa chỉ mặc định thay cho GPS.');
     } else {
       setCenter(HCM_CENTER);
-      setNotice('Không lấy được vị trí hiện tại nên đang hiển thị quanh trung tâm TP.HCM.');
+      setNotice('GPS chưa khả dụng. Đang tìm quanh trung tâm TP.HCM.');
     }
   }, [defaultAddress]);
 
@@ -109,7 +114,13 @@ export default function MapPage() {
     })).data ?? [],
   });
 
-  const shops = useMemo(() => shopsQuery.data ?? [], [shopsQuery.data]);
+  const filterModel = useNearbyListingFilters(shopsQuery.data ?? NO_SHOPS);
+  const { shops, hasFilters } = filterModel;
+  const changeFilters = (patch: Partial<NearbyFilters>) => {
+    filterModel.updateFilters(patch);
+    setSelectedShopId(null);
+    setHoveredShopId(null);
+  };
   const selectedShop = shops.find((shop) => shop.id === selectedShopId) ?? null;
   // Cửa hàng đã sắp gần nhất trước nên trải phẳng vẫn giữ thứ tự khoảng cách.
   const items = useMemo(
@@ -118,9 +129,12 @@ export default function MapPage() {
       .flatMap((shop) => shop.listings.map((listing) => ({ listing, shop }))),
     [shops, selectedShop],
   );
-  const listingCount = shops.reduce((total, shop) => total + shop.listings.length, 0);
   const error = shopsQuery.isError ? 'Không thể tải cửa hàng quanh đây.' : null;
   const widerRadius = Math.min(radiusKm * 2, MAX_RADIUS_KM);
+  const selectedAddress = addresses.find((address) => address.id === source);
+  const locationLabel = selectedAddress
+    ? [selectedAddress.addressDetail, selectedAddress.ward, selectedAddress.city].filter(Boolean).join(', ')
+    : notice ? 'Trung tâm TP.HCM' : 'Vị trí hiện tại';
   // Bấm sang ghim khác thì popup cũ đóng sau, không được bỏ chọn ghim mới.
   const closeShop = useCallback((shopId: string) => {
     setSelectedShopId((current) => (current === shopId ? null : current));
@@ -133,51 +147,56 @@ export default function MapPage() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 className="text-2xl font-bold text-slate-900">Cửa hàng gần bạn</h1>
-              <p className="mt-1 text-sm text-slate-500">
-                {shopsQuery.isPending ? 'Đang tìm...' : `${listingCount} tin từ ${shops.length} cửa hàng trong ${radiusKm} km`}
-              </p>
             </div>
-            <button
+            <Button
               type="button"
               onClick={() => void locate(GPS)}
               aria-label="Vị trí của tôi"
               title="Vị trí của tôi"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-600 text-white hover:bg-cyan-700"
+              variant="outline"
+              size="icon"
+              className="rounded-full"
             >
               <Navigation className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
 
-          <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
-            {isAuthenticated && addresses.length > 0 && (
-              <div>
-                <label htmlFor="location-source" className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                  <MapPin className="h-4 w-4 text-cyan-600" /> Tìm quanh
-                </label>
-                <select
-                  id="location-source"
-                  value={source}
-                  onChange={(event) => void locate(event.target.value)}
-                  className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
-                >
-                  <option value={GPS}>Vị trí hiện tại</option>
-                  {addresses.map((address) => (
-                    <option key={address.id} value={address.id}>
-                      {[address.addressDetail, address.ward, address.city].filter(Boolean).join(', ')}
-                    </option>
-                  ))}
-                </select>
+          <div className="overflow-hidden rounded-[12px] border border-slate-200 bg-white">
+            <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-50 text-cyan-600"><MapPin className="h-5 w-5" /></span>
+              <div className="min-w-0 flex-1">
+                {isAuthenticated && addresses.length > 0 ? (
+                  <Select value={source} onValueChange={(value) => void locate(value)}>
+                    <SelectTrigger aria-label="Tìm quanh" title={locationLabel} className="mt-0 h-auto min-h-7 border-0 bg-transparent px-0 py-0 font-semibold shadow-none [&>span]:truncate [&>span]:text-left">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={GPS}>{source === GPS && notice ? 'Trung tâm TP.HCM' : 'Vị trí hiện tại'}</SelectItem>
+                      {addresses.map((address) => (
+                        <SelectItem key={address.id} value={address.id}>
+                          {[address.addressDetail, address.ward, address.city].filter(Boolean).join(', ')}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : <p className="truncate text-sm font-semibold text-slate-800" title={locationLabel}>{locationLabel}</p>}
               </div>
-            )}
-            <div className={isAuthenticated && addresses.length > 0 ? '' : 'sm:col-span-2'}>
-              <div className="flex items-center justify-between text-sm">
-                <label htmlFor="radius" className="flex items-center gap-2 font-medium text-slate-700">
-                  <Compass className="h-4 w-4 text-cyan-600" /> Bán kính
-                </label>
-                <span className="font-semibold text-cyan-700">{radiusKm} km</span>
-              </div>
-              <input id="radius" type="range" min="1" max={MAX_RADIUS_KM} value={radiusKm} onChange={(event) => setRadiusKm(Number(event.target.value))} className="mt-3 w-full cursor-pointer accent-cyan-600" />
             </div>
+            <NearbyListingFilters model={filterModel} onChange={changeFilters} radiusKm={radiusKm}
+              renderRadius={(id) => (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <label htmlFor={id} className="text-sm font-medium text-slate-700">Bán kính</label>
+                    <output htmlFor={id} className="inline-flex min-w-16 items-baseline justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold tabular-nums text-slate-900">
+                      <span>{radiusKm}</span><span className="text-xs font-normal text-slate-500">km</span>
+                    </output>
+                  </div>
+                  <input id={id} type="range" min="1" max={MAX_RADIUS_KM} value={radiusKm} aria-valuetext={`${radiusKm} ki lô mét`}
+                    onChange={(event) => setRadiusKm(Number(event.target.value))}
+                    className="block h-2 w-full cursor-pointer accent-cyan-600 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-600" />
+                </div>
+              )}
+            />
           </div>
 
           {(notice || error) && (
@@ -190,9 +209,9 @@ export default function MapPage() {
                 <Store className="h-4 w-4 shrink-0" />
                 <span className="truncate">Đang xem tin của <b>{selectedShop.shopName}</b></span>
               </span>
-              <button type="button" onClick={() => setSelectedShopId(null)} className="inline-flex shrink-0 items-center gap-1 font-semibold hover:underline">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedShopId(null)} className="shrink-0">
                 <X className="h-4 w-4" /> Xem tất cả
-              </button>
+              </Button>
             </div>
           )}
 
@@ -201,17 +220,15 @@ export default function MapPage() {
               {Array.from({ length: 4 }, (_, index) => <ListingCardSkeleton key={index} />)}
             </div>
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-              <SearchX className="h-10 w-10 text-slate-300" />
-              <p className="text-sm font-medium text-slate-700">Chưa có cửa hàng nào trong {radiusKm} km</p>
-              {radiusKm < MAX_RADIUS_KM ? (
-                <button type="button" onClick={() => setRadiusKm(widerRadius)} className="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700">
-                  Mở rộng lên {widerRadius} km
-                </button>
-              ) : (
-                <p className="text-xs leading-5 text-slate-500">Thử chọn một vị trí khác để tìm cửa hàng.</p>
-              )}
-            </div>
+            <EmptyState className="rounded-[12px] border border-dashed border-slate-300 bg-white py-14"
+              icon={<SearchX className="h-10 w-10" />}
+              action={hasFilters ? (
+                <Button type="button" variant="outline" onClick={() => changeFilters(EMPTY_NEARBY_FILTERS)}>Xóa lọc</Button>
+              ) : radiusKm < MAX_RADIUS_KM ? (
+                <Button type="button" onClick={() => setRadiusKm(widerRadius)}>Mở rộng lên {widerRadius} km <ArrowUpRight /></Button>
+              ) : null}>
+              <p className="font-medium text-slate-700">{hasFilters ? 'Chưa có tin phù hợp với bộ lọc' : `Chưa có cửa hàng nào trong ${radiusKm} km`}</p>
+            </EmptyState>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               {items.map(({ listing, shop }) => (
@@ -236,7 +253,7 @@ export default function MapPage() {
             radiusKm={radiusKm}
             shops={shops}
             hoveredShopId={hoveredShopId}
-            selectedShopId={selectedShopId}
+            selectedShopId={selectedShop?.id ?? null}
             onSelectShop={setSelectedShopId}
             onCloseShop={closeShop}
           />

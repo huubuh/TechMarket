@@ -238,7 +238,6 @@ export function useAdminDashboard() {
         queryClient.invalidateQueries({ queryKey: adminQueryKeys.stats() }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'listings'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'listing-detail', listingId] }),
-        queryClient.invalidateQueries({ queryKey: ['admin', 'history', listingId] }),
         queryClient.invalidateQueries({ queryKey: ["seller-shop-products"] }),
         queryClient.invalidateQueries({ queryKey: listingQueryKeys.lists }),
         queryClient.invalidateQueries({ queryKey: ["listings", "nearby"] }),

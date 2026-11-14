@@ -1,8 +1,14 @@
-import { FileText, MapPin, Package, Truck } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { FileText, Loader2, MapPin, MessageCircle, Package, Truck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { chatApi } from '@/features/chat/services/chatApi';
+import { useActiveIdentityStore } from '@/features/identity/activeIdentityStore';
 
 import { useAuthStore } from '@/features/auth/authStore';
-import OrderHistoryCard from '@/features/order/components/OrderHistoryCard';
+import OrderProgressDetails from '@/features/order/components/OrderProgressDetails';
 import OrderPaymentCard from '@/features/order/components/OrderPaymentCard';
+import OrderBuyerInfoEditor from '@/features/order/components/OrderBuyerInfoEditor';
 import OrderReviewCard from '@/features/order/components/OrderReviewCard';
 import OrderSectionCard from '@/features/order/components/OrderSectionCard';
 import OrderShippingCard from '@/features/order/components/OrderShippingCard';
@@ -10,7 +16,8 @@ import OrderStepper from '@/features/order/components/OrderStepper';
 import { ORDER_STATUS_LABELS } from '@/features/order/config/orderStatus';
 import type { OrderItemData } from '@/features/order/services/orderApi';
 import { carrierReported, DELIVERING_STATUSES, PICKED_STATUSES } from '@/features/order/utils/carrierProgress';
-import { formatPrice, formatTime } from '@/features/order/utils/orderFormatters';
+import { formatTime } from '@/features/order/utils/orderFormatters';
+import { formatPrice } from '@/lib/format';
 
 interface OrderDetailsProps {
   order?: OrderItemData;
@@ -60,6 +67,10 @@ function OrderDetailsSkeleton() {
 
 export default function OrderDetails({ order, isLoading, error }: OrderDetailsProps) {
   const userId = useAuthStore((state) => state.user?.id);
+  const navigate = useNavigate();
+  const setScope = useActiveIdentityStore((state) => state.setScope);
+  const [openingChat, setOpeningChat] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   if (isLoading) return <OrderDetailsSkeleton />;
   if (error) return <div role="alert" className="p-6 text-sm text-status-danger-strong">{error}</div>;
@@ -72,6 +83,22 @@ export default function OrderDetails({ order, isLoading, error }: OrderDetailsPr
   const subtotal = order.totalAmount - (order.shippingFee || 0);
   const address = [order.shippingAddress, order.shippingWard, order.shippingDistrict, order.shippingCity].filter(Boolean).join(', ');
   const lastUpdate = order.history?.[order.history.length - 1];
+  const openChat = async () => {
+    if (openingChat) return;
+    setOpeningChat(true);
+    setChatError(null);
+    try {
+      const scope = isSeller ? order.listing.listingScope : 'PERSONAL';
+      const response = await chatApi.openOrderConversation(order.id, scope);
+      if (!response.success || !response.data) throw new Error(response.message || 'Không mở được cuộc trò chuyện.');
+      setScope(scope);
+      navigate(`/chat?conversationId=${encodeURIComponent(response.data.id)}`);
+    } catch (error) {
+      setChatError(error instanceof Error ? error.message : 'Không mở được cuộc trò chuyện.');
+    } finally {
+      setOpeningChat(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -83,6 +110,7 @@ export default function OrderDetails({ order, isLoading, error }: OrderDetailsPr
             Cập nhật lần cuối: {ORDER_STATUS_LABELS[lastUpdate.toStatus]} · {formatTime(lastUpdate.createdAt)}
           </p>
         )}
+        {order.history && order.history.length > 0 && <OrderProgressDetails key={order.id} history={order.history} />}
       </OrderSectionCard>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -101,6 +129,15 @@ export default function OrderDetails({ order, isLoading, error }: OrderDetailsPr
               </div>
               <p className="shrink-0 text-sm font-semibold text-slate-900">{formatPrice(subtotal)}</p>
             </div>
+            {(isBuyer || isSeller) && (
+              <div className="mt-3">
+                <Button type="button" size="sm" variant="outline" disabled={openingChat} onClick={() => void openChat()}>
+                  {openingChat ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />}
+                  {isSeller ? 'Nhắn người mua' : 'Nhắn người bán'}
+                </Button>
+                {chatError && <p role="alert" className="mt-2 text-xs text-status-danger-strong">{chatError}</p>}
+              </div>
+            )}
           </OrderSectionCard>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -113,13 +150,15 @@ export default function OrderDetails({ order, isLoading, error }: OrderDetailsPr
             <OrderShippingCard order={order} isSeller={isSeller} />
           </div>
 
+          {isBuyer && ['PENDING', 'AWAITING_PAYMENT'].includes(order.status) && !order.trackingCode && (
+            <OrderBuyerInfoEditor key={order.id} order={order} />
+          )}
+
           {order.buyerNote && (
             <OrderSectionCard title="Ghi chú" icon={<FileText className="h-4 w-4" />}>
               <p className="text-sm text-slate-700">{order.buyerNote}</p>
             </OrderSectionCard>
           )}
-
-          {order.history && order.history.length > 0 && <OrderHistoryCard history={order.history} />}
 
           <OrderReviewCard order={order} />
         </div>

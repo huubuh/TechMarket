@@ -1,3 +1,4 @@
+import { Pagination } from '@/components/ui/pagination';
 import { useState } from 'react';
 import { ImageIcon, Search } from 'lucide-react';
 import { Button, Input, Select, Table, type TableColumnsType } from '@/components/ui/antd';
@@ -31,7 +32,8 @@ export default function AdminListingsPage() {
       <Select aria-label="Lọc phạm vi tin" value={scope} onChange={(value) => updateFilter('scope', value)} options={[{ value: 'ALL', label: 'Cá nhân và cửa hàng' }, { value: 'PERSONAL', label: 'Tin cá nhân' }, { value: 'SHOP', label: 'Tin cửa hàng' }]} />
     </div>
     {error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-status-danger-soft p-4 text-sm text-status-danger-strong"><span>{error}</span><Button onClick={() => void retry()}>Thử lại</Button></div>
-      : <Table<ManagedListing> rowKey="id" loading={loading} columns={columns} dataSource={listings} scroll={{ x: 'max-content' }} locale={{ emptyText: 'Không có tin phù hợp.' }} pagination={{ current: page + 1, pageSize, total: totalElements, showSizeChanger: false, onChange: changePage, showTotal: (total) => `${total.toLocaleString('vi-VN')} tin đăng` }} />}
+      : <Table<ManagedListing> rowKey="id" loading={loading} columns={columns} dataSource={listings} scroll={{ x: 'max-content' }} locale={{ emptyText: 'Không có tin phù hợp.' }} pagination={false} />}
+    {!error && <Pagination page={page} totalPages={Math.ceil(totalElements / pageSize)} onPageChange={(nextPage) => changePage(nextPage + 1)} disabled={loading} />}
     {selectedId && <AdminListingReviewDrawer key={selectedId} listingId={selectedId} onClose={() => setSelectedId(null)} />}
   </section>;
 }

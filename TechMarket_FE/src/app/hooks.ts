@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import {
-  useLocation,
   useNavigate,
   useParams as useReactRouterParams,
   useSearchParams as useReactRouterSearchParams,
@@ -21,10 +20,6 @@ export function useRouter() {
 export function useSearchParams() {
   const [searchParams] = useReactRouterSearchParams();
   return searchParams;
-}
-
-export function usePathname() {
-  return useLocation().pathname;
 }
 
 export const useParams = useReactRouterParams;
