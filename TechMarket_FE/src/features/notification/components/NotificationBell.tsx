@@ -9,7 +9,6 @@ import {
   MessageCircle,
   Info,
   Loader2,
-  ExternalLink,
 } from 'lucide-react';
 
 import { useAuthStore } from '@/features/auth/authStore';
@@ -22,7 +21,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { notificationApi, type NotificationItem } from '../services/notificationApi';
@@ -350,19 +348,6 @@ export default function NotificationBell() {
             )}
           </div>
 
-          {/* Footer */}
-          <>
-            <DropdownMenuSeparator className="my-0" />
-            <DropdownMenuItem
-              onSelect={() => {
-                if (isShop) navigate('/my/sales?scope=SHOP');
-                else navigate('/my/orders');
-              }}
-              className="justify-center gap-1 rounded-none bg-slate-50/50 py-2 text-xs font-semibold text-slate-600 focus:bg-slate-100 focus:text-cyan-700"
-            >
-              {isShop ? 'Đơn bán cửa hàng' : 'Đơn mua'} <ExternalLink className="h-3 w-3" />
-            </DropdownMenuItem>
-          </>
       </DropdownMenuContent>
     </DropdownMenu>
   );

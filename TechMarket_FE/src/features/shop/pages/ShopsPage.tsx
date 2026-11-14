@@ -1,14 +1,15 @@
+import { Pagination } from '@/components/ui/pagination';
+import { Button } from '@/components/ui/button';
+import { SearchInput } from '@/components/ui/search-input';
+import { LoadingState } from '@/components/ui/loading-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
   MapPin,
   MessageCircle,
   Package,
-  Search,
   ShieldCheck,
   Star,
 } from "lucide-react";
@@ -86,29 +87,14 @@ export default function ShopDirectoryPage() {
               className="flex w-full gap-2 md:max-w-md"
               role="search"
             >
-              <div className="relative min-w-0 flex-1">
-                <label htmlFor="shop-search" className="sr-only">
-                  Tìm gian hàng
-                </label>
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  id="shop-search"
-                  type="search"
-                  placeholder="Tìm theo tên gian hàng"
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                className="h-10 shrink-0 rounded-xl bg-cyan-600 px-4 text-sm font-medium text-white transition hover:bg-cyan-700"
-              >
-                Tìm kiếm
-              </button>
+              <SearchInput
+                id="shop-search"
+                aria-label="Tìm gian hàng"
+                placeholder="Tìm theo tên gian hàng"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+              />
+              <Button type="submit" className="shrink-0 rounded-xl">Tìm kiếm</Button>
             </form>
           </div>
 
@@ -118,29 +104,16 @@ export default function ShopDirectoryPage() {
               className="flex flex-col items-center gap-3 rounded-2xl border border-status-danger-border bg-status-danger-soft px-5 py-10 text-center text-sm text-status-danger-strong"
             >
               Không tải được danh sách cửa hàng.
-              <button
-                type="button"
-                onClick={() => void shopsQuery.refetch()}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-4 text-slate-700 transition hover:bg-slate-50"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={() => void shopsQuery.refetch()} className="rounded-xl">
                 Thử lại
-              </button>
+              </Button>
             </div>
           ) : loading ? (
-            <div
-              className="flex min-h-48 items-center justify-center gap-2 text-sm text-slate-500"
-              role="status"
-            >
-              <Loader2
-                className="h-5 w-5 animate-spin text-cyan-600"
-                aria-hidden="true"
-              />
-              Đang tải danh sách cửa hàng...
-            </div>
+            <LoadingState label="Đang tải danh sách cửa hàng..." className="min-h-48" />
           ) : shops.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">
+            <EmptyState className="rounded-2xl border border-slate-200 bg-white">
               Không tìm thấy gian hàng phù hợp.
-            </div>
+            </EmptyState>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {shops.map((shop) => (
@@ -250,36 +223,7 @@ export default function ShopDirectoryPage() {
             </div>
           )}
 
-          {totalPages > 1 && (
-            <nav
-              className="flex items-center justify-between text-sm text-slate-500"
-              aria-label="Phân trang cửa hàng"
-            >
-              <span>
-                Trang {page + 1} / {totalPages}
-              </span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={page <= 0}
-                  onClick={() => setPage(page - 1)}
-                  className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  Trước
-                </button>
-                <button
-                  type="button"
-                  disabled={shopsQuery.data?.last ?? true}
-                  onClick={() => setPage(page + 1)}
-                  className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
-                >
-                  Sau
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </nav>
-          )}
+          <Pagination page={page} totalPages={totalPages} onPageChange={setPage} disabled={shopsQuery.isFetching} />
         </section>
       </div>
     </main>
