@@ -3,6 +3,7 @@ import { FileText, MapPin, Package, Truck } from 'lucide-react';
 import { useAuthStore } from '@/features/auth/authStore';
 import OrderProgressDetails from '@/features/order/components/OrderProgressDetails';
 import OrderPaymentCard from '@/features/order/components/OrderPaymentCard';
+import OrderBuyerInfoEditor from '@/features/order/components/OrderBuyerInfoEditor';
 import OrderReviewCard from '@/features/order/components/OrderReviewCard';
 import OrderSectionCard from '@/features/order/components/OrderSectionCard';
 import OrderShippingCard from '@/features/order/components/OrderShippingCard';
@@ -114,6 +115,10 @@ export default function OrderDetails({ order, isLoading, error }: OrderDetailsPr
 
             <OrderShippingCard order={order} isSeller={isSeller} />
           </div>
+
+          {isBuyer && ['PENDING', 'AWAITING_PAYMENT'].includes(order.status) && !order.trackingCode && (
+            <OrderBuyerInfoEditor key={order.id} order={order} />
+          )}
 
           {order.buyerNote && (
             <OrderSectionCard title="Ghi chú" icon={<FileText className="h-4 w-4" />}>

@@ -131,6 +131,14 @@ export interface OrderItemData {
 }
 
 export const orderApi = {
+  quoteOrderAddress: (id: number, addressId: string) =>
+    apiRequest<{ shippingFee: number }>({
+      url: `/orders/${id}/address-quote`, method: 'POST', data: { addressId }, actorScope: 'PERSONAL',
+    }),
+  updateOrderInfo: (id: number, data: { addressId?: string; buyerNote: string; expectedShippingFee?: number }) =>
+    apiRequest<OrderItemData>({
+      url: `/orders/${id}/info`, method: 'PATCH', data, actorScope: 'PERSONAL',
+    }),
   createOrder: (payload: CreateOrderPayload, idempotencyKey: string) =>
     apiRequest<OrderItemData>({
       url: '/orders',
