@@ -6,7 +6,8 @@ import ChatMessageBubble from '@/features/chat/components/ChatMessageBubble';
 import PendingAttachments from '@/features/chat/components/PendingAttachments';
 import TypingIndicator from '@/features/chat/components/TypingIndicator';
 import type { ChatAttachmentUpload, Conversation, Message } from '@/features/chat/types';
-import { formatLastSeen, formatPrice } from '@/features/chat/utils/chatFormatters';
+import { formatLastSeen } from '@/features/chat/utils/chatFormatters';
+import { formatPrice } from '@/lib/format';
 
 interface ChatPanelProps {
   conversation: Conversation | null;

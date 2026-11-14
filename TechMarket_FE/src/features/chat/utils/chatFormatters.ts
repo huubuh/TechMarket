@@ -1,7 +1,3 @@
-export function formatPrice(value: number) {
-  return `${new Intl.NumberFormat("vi-VN").format(Number(value) || 0)} ₫`;
-}
-
 export function formatTime(value?: string) {
   if (!value) return "";
   const date = new Date(value);

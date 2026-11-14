@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import OrderSectionCard from '@/features/order/components/OrderSectionCard';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '@/features/order/config/orderStatus';
 import { orderApi, type OrderItemData } from '@/features/order/services/orderApi';
-import { formatPrice, formatTime } from '@/features/order/utils/orderFormatters';
+import { formatTime } from '@/features/order/utils/orderFormatters';
+import { formatPrice } from '@/lib/format';
 
 export default function OrderPaymentCard({ order, isBuyer }: { order: OrderItemData; isBuyer: boolean }) {
   const payMutation = useMutation({

@@ -10,10 +10,8 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/antd";
 import type { AdminStats } from "../../types";
-import {
-  formatOverviewCount,
-  overviewTrend,
-} from "../../utils/overviewMetrics";
+import { trendOf } from "@/lib/stats";
+import { formatOverviewCount } from "../../utils/overviewMetrics";
 
 const cards = [
   { key: "totalUsers", label: "Tổng người dùng", icon: Users },
@@ -34,7 +32,7 @@ export function OverviewKpiCards({
   const trend =
     stats?.newUsers7Days !== undefined &&
     stats.previousNewUsers7Days !== undefined
-      ? overviewTrend(stats.newUsers7Days, stats.previousNewUsers7Days)
+      ? trendOf(stats.newUsers7Days, stats.previousNewUsers7Days)
       : null;
   return (
     <section

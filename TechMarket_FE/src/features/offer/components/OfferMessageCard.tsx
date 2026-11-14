@@ -4,7 +4,7 @@ import { HandCoins } from 'lucide-react';
 import { useRouter } from '@/app/hooks';
 import { Button } from '@/components/ui/antd';
 import type { ListingSummary } from '@/features/chat/types';
-import { formatPrice } from '@/features/chat/utils/chatFormatters';
+import { formatPrice } from '@/lib/format';
 import { errorMessage } from '@/features/chat/utils/errorMessage';
 import { offerService } from '../services/offerService';
 import type { ChatOffer, OfferStatus } from '../types';

@@ -10,7 +10,8 @@ import OrderStepper from '@/features/order/components/OrderStepper';
 import { ORDER_STATUS_LABELS } from '@/features/order/config/orderStatus';
 import type { OrderItemData } from '@/features/order/services/orderApi';
 import { carrierReported, DELIVERING_STATUSES, PICKED_STATUSES } from '@/features/order/utils/carrierProgress';
-import { formatPrice, formatTime } from '@/features/order/utils/orderFormatters';
+import { formatTime } from '@/features/order/utils/orderFormatters';
+import { formatPrice } from '@/lib/format';
 
 interface OrderDetailsProps {
   order?: OrderItemData;

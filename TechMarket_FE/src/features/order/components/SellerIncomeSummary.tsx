@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/authStore";
 import { orderQueryKeys } from "@/features/order/queryKeys";
 import { orderApi, type OrderScope } from "@/features/order/services/orderApi";
-import { formatPrice } from "@/features/order/utils/orderFormatters";
+import { formatPrice } from "@/lib/format";
 
 /** Thu nhập tính từ tiền hàng của đơn bán, không gồm phí vận chuyển. */
 export default function SellerIncomeSummary({ scope }: { scope: OrderScope }) {

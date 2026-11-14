@@ -33,6 +33,7 @@ import ListingOfferBox from "@/features/offer/components/ListingOfferBox";
 import type { Offer } from "@/features/offer/types";
 import { formatProvinceAndWard, useProvinceDetails } from "@/features/address";
 import { Button, Input, Modal, Select } from "@/components/ui/antd";
+import { formatPrice } from '@/lib/format';
 
 interface SpecField {
   key: string;
@@ -118,10 +119,6 @@ const HIDDEN_SPEC_KEYS = new Set([
   "testDays",
   "allowCodShipping",
 ]);
-
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("vi-VN").format(Number(price) || 0) + " ₫";
-}
 
 function formatSpecValue(value: unknown) {
   if (typeof value === "boolean") return value ? "Có" : "Không";

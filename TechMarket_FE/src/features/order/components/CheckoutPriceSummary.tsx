@@ -1,6 +1,6 @@
 import { Loader2 } from 'lucide-react';
 
-import { formatPrice } from '@/features/order/utils/orderFormatters';
+import { formatPrice } from '@/lib/format';
 
 interface CheckoutPriceSummaryProps {
   subtotal: number;

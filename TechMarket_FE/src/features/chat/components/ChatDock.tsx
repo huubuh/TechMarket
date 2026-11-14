@@ -13,10 +13,8 @@ import {
 import { useAuthStore } from "@/features/auth/authStore";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { chatApi } from "@/features/chat/services/chatApi";
-import {
-  formatLastSeen,
-  formatPrice,
-} from "@/features/chat/utils/chatFormatters";
+import { formatLastSeen } from "@/features/chat/utils/chatFormatters";
+import { formatPrice } from "@/lib/format";
 import {
   appendMessageIfMissing,
   markOwnMessagesRead,

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Button, Input, Modal } from '@/components/ui/antd';
-import { formatPrice } from '@/features/chat/utils/chatFormatters';
+import { formatPrice } from '@/lib/format';
 
 interface OfferPriceModalProps {
   title: string;

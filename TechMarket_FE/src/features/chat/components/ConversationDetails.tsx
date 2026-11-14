@@ -3,7 +3,7 @@ import { ChevronDown, Image as ImageIcon, UserRound, Video } from 'lucide-react'
 import Link from '@/components/ui/Link';
 import ChatAvatar from '@/features/chat/components/ChatAvatar';
 import type { ChatAttachment, Conversation } from '@/features/chat/types';
-import { formatPrice } from '@/features/chat/utils/chatFormatters';
+import { formatPrice } from '@/lib/format';
 
 interface ConversationDetailsProps {
   conversation: Conversation | null;

@@ -3,6 +3,7 @@ import { ImageIcon, MapPin, Store } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { getProvinceDisplayName, useProvinceDetails } from '@/features/address';
 import FavoriteButton from '@/features/favorite/components/FavoriteButton';
+import { formatPrice } from '@/lib/format';
 
 export interface ListingCardItem {
   id: string;
@@ -35,10 +36,6 @@ const CONDITION_LABELS: Record<string, string> = {
   GOOD: 'Tốt',
   FAIR: 'Khá',
 };
-
-function formatPrice(price: number) {
-  return new Intl.NumberFormat('vi-VN').format(Number(price) || 0) + ' ₫';
-}
 
 export default function ListingCard({ item, knownFavorited }: ListingCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
