@@ -3,6 +3,7 @@ package com.pcmarket.favorite.service;
 import com.pcmarket.common.dto.PagedResponse;
 import com.pcmarket.common.exception.AppException;
 import com.pcmarket.common.exception.ErrorCode;
+import com.pcmarket.favorite.dto.FavoriteCountsResponse;
 import com.pcmarket.favorite.dto.FavoriteListingResponse;
 import com.pcmarket.favorite.entity.Favorite;
 import com.pcmarket.favorite.repository.FavoriteRepository;
@@ -56,9 +57,14 @@ public class FavoriteServiceImpl implements FavoriteService {
 
     @Override
     @Transactional(readOnly = true)
-    public PagedResponse<FavoriteListingResponse> list(UUID userId, Pageable pageable) {
-        Page<Favorite> page = favoriteRepository.findByUser_IdAndListing_StatusNot(
-                userId, ListingStatus.ARCHIVED, pageable);
+    public PagedResponse<FavoriteListingResponse> list(UUID userId, Boolean available, Pageable pageable) {
+        Page<Favorite> page = available == null
+                ? favoriteRepository.findByUser_IdAndListing_StatusNot(userId, ListingStatus.ARCHIVED, pageable)
+                : available
+                ? favoriteRepository.findAvailable(userId, ListingStatus.ARCHIVED, ListingStatus.ACTIVE,
+                        ListingScope.SHOP, ShopStatus.ACTIVE, pageable)
+                : favoriteRepository.findUnavailable(userId, ListingStatus.ARCHIVED, ListingStatus.ACTIVE,
+                        ListingScope.SHOP, ShopStatus.ACTIVE, pageable);
         // Tải cửa hàng theo lô để tránh N+1 với tin thuộc cửa hàng.
         Set<UUID> ownerIds = page.getContent().stream().map(Favorite::getListing)
                 .filter(l -> l.getListingScope() == ListingScope.SHOP)
@@ -74,6 +80,15 @@ public class FavoriteServiceImpl implements FavoriteService {
             return new FavoriteListingResponse(listingMapper.toSummary(listing, shop, false),
                     isOnSale(listing) && !shopSuspended, favorite.getCreatedAt());
         }));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public FavoriteCountsResponse counts(UUID userId) {
+        return new FavoriteCountsResponse(
+                favoriteRepository.countByUser_IdAndListing_StatusNot(userId, ListingStatus.ARCHIVED),
+                favoriteRepository.countAvailable(userId, ListingStatus.ARCHIVED, ListingStatus.ACTIVE,
+                        ListingScope.SHOP, ShopStatus.ACTIVE));
     }
 
     @Override
