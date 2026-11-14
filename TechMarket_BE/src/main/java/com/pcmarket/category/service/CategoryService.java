@@ -17,6 +17,8 @@ public interface CategoryService {
 
     Set<Long> getCategoryIdsIncludingDescendants(String slug);
 
+    Set<String> getFilterableSpecKeys(String slug);
+
     CategoryResponse createCategory(CategoryUpsertRequest request);
 
     CategoryResponse updateCategory(Long id, CategoryUpsertRequest request);

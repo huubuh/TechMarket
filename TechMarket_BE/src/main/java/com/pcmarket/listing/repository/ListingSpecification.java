@@ -12,6 +12,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -33,6 +34,13 @@ public final class ListingSpecification {
                 // Bản sửa chỉ tồn tại khi chờ duyệt, nên lọc "Chờ duyệt" gồm cả tin có bản sửa.
                 boolean withRevisions = filter.includePendingRevisions() && filter.status() == ListingStatus.MODERATION;
                 predicates.add(withRevisions ? cb.or(status, cb.isNotNull(root.get("pendingContent"))) : status);
+            }
+
+            if (filter.statuses() != null) {
+                var inStatuses = root.get("status").in(filter.statuses());
+                boolean withRevisions = filter.includePendingRevisions()
+                        && filter.statuses().contains(ListingStatus.MODERATION);
+                predicates.add(withRevisions ? cb.or(inStatuses, cb.isNotNull(root.get("pendingContent"))) : inStatuses);
             }
 
             if (filter.listingScope() != null) {
@@ -77,8 +85,8 @@ public final class ListingSpecification {
                 }
             }
 
-            if (filter.itemCondition() != null) {
-                predicates.add(cb.equal(root.get("itemCondition"), filter.itemCondition()));
+            if (filter.itemConditions() != null) {
+                predicates.add(root.get("itemCondition").in(filter.itemConditions()));
             }
 
             if (filter.minPrice() != null) {
@@ -110,6 +118,17 @@ public final class ListingSpecification {
 
             if (filter.sellerId() != null) {
                 predicates.add(cb.equal(root.get("seller").get("id"), filter.sellerId()));
+            }
+
+            // Lọc tin theo các giá trị thông số đã chọn.
+            if (filter.specs() != null) {
+                filter.specs().forEach((key, values) -> predicates.add(
+                        cb.lower(cb.function("jsonb_extract_path_text", String.class,
+                                root.get("specifications"), cb.literal(key)))
+                                .in(Arrays.stream(values.split(","))
+                                        .map(value -> value.trim().toLowerCase(Locale.ROOT))
+                                        .filter(value -> !value.isEmpty())
+                                        .toList())));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));

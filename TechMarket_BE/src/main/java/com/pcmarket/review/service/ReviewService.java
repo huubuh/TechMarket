@@ -8,6 +8,7 @@ import com.pcmarket.order.entity.OrderStatus;
 import com.pcmarket.order.repository.OrderRepository;
 import com.pcmarket.review.dto.CreateReviewDto;
 import com.pcmarket.review.dto.ReviewDto;
+import com.pcmarket.review.dto.SellerRatingResponse;
 import com.pcmarket.review.entity.Review;
 import com.pcmarket.review.entity.ReviewTargetScope;
 import com.pcmarket.review.repository.ReviewRepository;
@@ -60,9 +61,11 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
-    public Double getAverageRating(UUID sellerId, ReviewTargetScope targetScope) {
+    public SellerRatingResponse getSellerRating(UUID sellerId, ReviewTargetScope targetScope) {
         Double avg = reviewRepository.getAverageRatingForSellerAndScope(sellerId, targetScope);
-        return avg != null ? Math.round(avg * 10.0) / 10.0 : 5.0;
+        return new SellerRatingResponse(
+                avg != null ? Math.round(avg * 10.0) / 10.0 : null,
+                reviewRepository.countBySellerIdAndTargetScope(sellerId, targetScope));
     }
 
     private ReviewDto toDto(Review review) {

@@ -1,7 +1,9 @@
 package com.pcmarket.favorite.repository;
 
 import com.pcmarket.favorite.entity.Favorite;
+import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
+import com.pcmarket.shop.entity.ShopStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -34,4 +36,31 @@ public interface FavoriteRepository extends JpaRepository<Favorite, UUID> {
 
     @Query("SELECT f.listing.id FROM Favorite f WHERE f.user.id = :userId AND f.listing.status <> :excluded")
     List<UUID> findListingIdsByUser(@Param("userId") UUID userId, @Param("excluded") ListingStatus excluded);
+
+    // Tin còn bán: đang hiển thị, không bị admin hạn chế; tin cửa hàng thì cửa hàng phải còn hoạt động.
+    String AVAILABLE = "f.listing.status = :active AND f.listing.adminRestricted = false"
+            + " AND (f.listing.listingScope <> :shopScope OR EXISTS ("
+            + "SELECT s.id FROM Shop s WHERE s.id = f.listing.seller.id AND s.status = :shopActive))";
+    String BY_USER = "FROM Favorite f WHERE f.user.id = :userId AND f.listing.status <> :archived";
+
+    @EntityGraph(attributePaths = {"listing", "listing.category", "listing.seller"})
+    @Query(value = "SELECT f " + BY_USER + " AND " + AVAILABLE,
+            countQuery = "SELECT count(f) " + BY_USER + " AND " + AVAILABLE)
+    Page<Favorite> findAvailable(@Param("userId") UUID userId, @Param("archived") ListingStatus archived,
+                                 @Param("active") ListingStatus active, @Param("shopScope") ListingScope shopScope,
+                                 @Param("shopActive") ShopStatus shopActive, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"listing", "listing.category", "listing.seller"})
+    @Query(value = "SELECT f " + BY_USER + " AND NOT (" + AVAILABLE + ")",
+            countQuery = "SELECT count(f) " + BY_USER + " AND NOT (" + AVAILABLE + ")")
+    Page<Favorite> findUnavailable(@Param("userId") UUID userId, @Param("archived") ListingStatus archived,
+                                   @Param("active") ListingStatus active, @Param("shopScope") ListingScope shopScope,
+                                   @Param("shopActive") ShopStatus shopActive, Pageable pageable);
+
+    @Query("SELECT count(f) " + BY_USER + " AND " + AVAILABLE)
+    long countAvailable(@Param("userId") UUID userId, @Param("archived") ListingStatus archived,
+                        @Param("active") ListingStatus active, @Param("shopScope") ListingScope shopScope,
+                        @Param("shopActive") ShopStatus shopActive);
+
+    long countByUser_IdAndListing_StatusNot(UUID userId, ListingStatus status);
 }

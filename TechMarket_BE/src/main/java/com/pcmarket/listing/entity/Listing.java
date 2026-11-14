@@ -184,7 +184,7 @@ public class Listing {
         return status == ListingStatus.MODERATION || hasPendingRevision();
     }
 
-    /** Trạng thái bản sửa trả cho giao diện và lịch sử: có bản sửa nghĩa là đang chờ duyệt. */
+    /** Trạng thái bản sửa trả cho giao diện: có bản sửa nghĩa là đang chờ duyệt. */
     public ListingStatus revisionStatus() {
         return hasPendingRevision() ? ListingStatus.MODERATION : null;
     }

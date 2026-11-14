@@ -97,7 +97,7 @@ public class PaymentServiceImpl implements PaymentService {
             orderWorkflow.moveTo(order, OrderStatus.PENDING, OrderActor.PAYMENT_GATEWAY, "Thanh toán VNPay thành công");
         } else {
             // Tiền về sau khi hủy thì ghi nhận để hoàn lại.
-            order.setPaymentStatus(PaymentStatus.REFUND_PENDING);
+            order.requestRefund();
             order.setPaymentTransactionNo(transactionNo);
             orderRepository.save(order);
             orderWorkflow.note(order, OrderActor.PAYMENT_GATEWAY, "Nhận tiền VNPay sau khi đơn đã hủy, chờ hoàn tiền");

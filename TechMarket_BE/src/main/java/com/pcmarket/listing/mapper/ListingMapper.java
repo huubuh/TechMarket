@@ -7,11 +7,9 @@ import com.pcmarket.listing.dto.request.UpdateListingRequest;
 import com.pcmarket.listing.dto.response.ListingContentResponse;
 import com.pcmarket.listing.dto.response.ListingDetailResponse;
 import com.pcmarket.listing.dto.response.ListingResponse;
-import com.pcmarket.listing.dto.response.ListingHistoryResponse;
 import com.pcmarket.listing.dto.response.ListingShopLocationResponse;
 import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingContent;
-import com.pcmarket.listing.entity.ListingHistory;
 import com.pcmarket.listing.entity.ListingImage;
 import com.pcmarket.shop.entity.Shop;
 import com.pcmarket.user.entity.User;
@@ -115,13 +113,10 @@ public interface ListingMapper {
     @Mapping(target = "sellerAvatarUrl", expression = "java(sellerAvatarUrl(listing, shop))")
     @Mapping(target = "shop", source = "shop")
     @Mapping(target = "pendingStatus", expression = "java(privateView ? listing.revisionStatus() : null)")
+    @Mapping(target = "specifications", source = "listing.specifications")
     ListingResponse toSummary(Listing listing, Shop shop, boolean privateView);
 
     ListingShopLocationResponse toShopLocation(Shop shop);
-
-    @Mapping(target = "actorId", source = "actor.id")
-    @Mapping(target = "actorName", source = "actor.fullName")
-    ListingHistoryResponse toHistory(ListingHistory history);
 
     @Mapping(target = "categoryId", source = "category.id")
     @Mapping(target = "quantity", expression = "java(publishQuantity(listing))")

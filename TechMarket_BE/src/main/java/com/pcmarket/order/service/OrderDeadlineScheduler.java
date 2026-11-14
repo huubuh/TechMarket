@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 @Slf4j
 public class OrderDeadlineScheduler {
     private static final Duration AUTO_COMPLETE_AFTER = Duration.ofDays(3);
-    // Mốc nhắc và tự hoàn tất đơn nhận trực tiếp.
+    // Mốc nhắc đơn nhận trực tiếp.
     private static final Duration HANDOVER_REMIND_AFTER = Duration.ofHours(3);
 
     private final OrderRepository orderRepository;
@@ -33,12 +33,9 @@ public class OrderDeadlineScheduler {
                 .forEach(id -> runSafely(id, () -> orderWorkflow.autoComplete(id, deliveredBefore)));
 
         LocalDateTime remindBefore = now.minus(HANDOVER_REMIND_AFTER);
+        // Đơn gặp trực tiếp chỉ hoàn tất khi có xác nhận giao nhận.
         orderRepository.findIdsHandoverReminderDue(OrderStatus.CONFIRMED, remindBefore)
                 .forEach(id -> runSafely(id, () -> orderWorkflow.remindHandover(id, remindBefore)));
-
-        LocalDateTime handoverBefore = now.minus(AUTO_COMPLETE_AFTER);
-        orderRepository.findIdsHandoverOverdue(OrderStatus.CONFIRMED, handoverBefore)
-                .forEach(id -> runSafely(id, () -> orderWorkflow.autoCompleteHandover(id, handoverBefore)));
     }
 
     // Một đơn lỗi không chặn các đơn còn lại.

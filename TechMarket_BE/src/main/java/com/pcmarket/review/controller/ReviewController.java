@@ -5,6 +5,7 @@ import com.pcmarket.common.dto.ApiResponse;
 import com.pcmarket.common.dto.PagedResponse;
 import com.pcmarket.review.dto.CreateReviewDto;
 import com.pcmarket.review.dto.ReviewDto;
+import com.pcmarket.review.dto.SellerRatingResponse;
 import com.pcmarket.review.service.ReviewService;
 import com.pcmarket.review.entity.ReviewTargetScope;
 import jakarta.validation.Valid;
@@ -53,5 +54,12 @@ public class ReviewController {
                 .build();
 
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/seller/{sellerId}/rating")
+    public ResponseEntity<ApiResponse<SellerRatingResponse>> getSellerRating(
+            @PathVariable UUID sellerId,
+            @RequestParam(defaultValue = "PERSONAL") ReviewTargetScope targetScope) {
+        return ResponseEntity.ok(ApiResponse.success(reviewService.getSellerRating(sellerId, targetScope)));
     }
 }

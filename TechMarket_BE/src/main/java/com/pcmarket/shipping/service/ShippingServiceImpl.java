@@ -154,7 +154,7 @@ public class ShippingServiceImpl implements ShippingService {
                 // Giả lập không cần địa chỉ lấy hàng.
                 provider == mockProvider ? null : sender(order),
                 codAmount,
-                order.getListing().getTitle() + " x" + order.getQuantity(),
+                order.displayTitle() + " x" + order.getQuantity(),
                 parcel(order));
     }
 

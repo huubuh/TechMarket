@@ -122,7 +122,7 @@ public class OrderWorkflow {
 
     private Order markCancelled(Order order, OrderActor actor, String note) {
         OrderStatus from = order.getStatus();
-        if (order.getPaymentStatus() == PaymentStatus.PAID) order.setPaymentStatus(PaymentStatus.REFUND_PENDING);
+        if (order.getPaymentStatus() == PaymentStatus.PAID) order.requestRefund();
         Order saved = apply(order, CANCELLED, actor, note);
         postCancelToChat(saved, from, actor, note);
         return saved;
@@ -151,12 +151,35 @@ public class OrderWorkflow {
         noteOnce(order, actor, note, null);
     }
 
+    /** Người mua đổi thông tin trước khi xác nhận; ghi lịch sử và báo người bán. */
+    public void buyerUpdate(Order order, String note) {
+        orderRepository.save(order);
+        record(order, order.getStatus(), order.getStatus(), OrderActor.BUYER, note);
+        notifySafely(order.getSeller(), statusTitle(order), note + ".", salesUrl(order),
+                NotificationType.ORDER_STATUS_CHANGED);
+    }
+
     /** Người bán đổi thông tin đơn; ghi lịch sử và báo người mua. */
     public void sellerUpdate(Order order, String note) {
         orderRepository.save(order);
         record(order, order.getStatus(), order.getStatus(), OrderActor.SELLER, note);
         notifySafely(order.getBuyer(), statusTitle(order), note + ".", buyerOrdersUrl(order),
                 NotificationType.ORDER_STATUS_CHANGED);
+    }
+
+    /** Quản trị viên xác nhận đã hoàn tiền; báo hai bên. */
+    public Order refund(Order order, String reference) {
+        if (order.getPaymentStatus() != PaymentStatus.REFUND_PENDING) {
+            throw new AppException(ErrorCode.REFUND_NOT_PENDING);
+        }
+        order.markRefunded(reference);
+        Order saved = orderRepository.save(order);
+        String note = "Đã hoàn " + formatPrice(saved.getTotalAmount()) + ", mã đối chiếu " + reference;
+        record(saved, saved.getStatus(), saved.getStatus(), OrderActor.ADMIN, note);
+        String title = "Hoàn tiền đơn #" + saved.getOrderCode();
+        notifySafely(saved.getBuyer(), title, note + ".", buyerOrdersUrl(saved), NotificationType.ORDER_STATUS_CHANGED);
+        notifySafely(saved.getSeller(), title, note + ".", salesUrl(saved), NotificationType.ORDER_STATUS_CHANGED);
+        return saved;
     }
 
     public void carrierNote(Order order, String carrierStatus, String note) {
@@ -196,17 +219,6 @@ public class OrderWorkflow {
         notifySafely(order.getBuyer(), title,
                 "Bạn đã nhận hàng chưa? Bấm \"Đã nhận hàng\" trong đơn nếu đã nhận.",
                 buyerOrdersUrl(order), NotificationType.ORDER_STATUS_CHANGED);
-    }
-
-    // Quá lâu sau giờ hẹn thì tự hoàn tất.
-    @Transactional
-    public void autoCompleteHandover(Long orderId, LocalDateTime dueBefore) {
-        Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
-        if (order == null || order.getStatus() != CONFIRMED
-                || order.getHandoverDueAt() == null || order.getHandoverDueAt().isAfter(dueBefore)) {
-            return;
-        }
-        apply(order, COMPLETED, OrderActor.SYSTEM, "Tự hoàn tất vì hai bên không xác nhận giao nhận sau giờ hẹn");
     }
 
     @Transactional
@@ -277,7 +289,7 @@ public class OrderWorkflow {
 
     private void notifyNewOrder(Order order) {
         notifySafely(order.getSeller(), "Đơn hàng mới #" + order.getOrderCode(),
-                order.getBuyer().getFullName() + " vừa đặt mua " + order.getListing().getTitle()
+                order.getBuyer().getFullName() + " vừa đặt mua " + order.displayTitle()
                         + " (x" + order.getQuantity() + ")",
                 salesUrl(order), NotificationType.ORDER_CREATED);
         // Chỉ báo đơn mới của tin cá nhân vào chat.

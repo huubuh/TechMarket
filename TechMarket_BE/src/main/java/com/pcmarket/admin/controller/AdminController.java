@@ -120,14 +120,6 @@ public class AdminController {
                 listingService.hideListingByAdmin(id, currentUser.getId(), request)));
     }
 
-    @GetMapping("/listings/{id}/history")
-    public ResponseEntity<ApiResponse<PagedResponse<ListingHistoryResponse>>> getListingHistory(
-            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails currentUser,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(
-                listingService.getHistory(id, currentUser.getId(), page, size)));
-    }
-
     // --- SELLER APPLICATION APPROVAL ENDPOINTS ---
     @GetMapping("/seller-requests")
     public ResponseEntity<ApiResponse<PagedResponse<SellerRequestResponseDto>>> getSellerRequests(

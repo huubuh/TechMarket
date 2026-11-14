@@ -7,12 +7,15 @@ import com.pcmarket.order.dto.HandoverRequest;
 import com.pcmarket.order.dto.OrderResponse;
 import com.pcmarket.order.dto.OrderFilterRequest;
 import com.pcmarket.order.dto.OrderStatusCount;
-import com.pcmarket.order.dto.SellerOrderSummaryResponse;
+import com.pcmarket.order.dto.SellerDashboardResponse;
 import com.pcmarket.order.dto.ShippingQuoteResponse;
 import com.pcmarket.order.dto.UpdateMeetupRequest;
 import com.pcmarket.order.dto.UpdateOrderStatusRequest;
+import com.pcmarket.order.dto.OrderAddressRequest;
+import com.pcmarket.order.dto.UpdateOrderInfoRequest;
 import com.pcmarket.order.service.OrderService;
 import com.pcmarket.listing.entity.ListingScope;
+import com.pcmarket.order.entity.ShippingMethod;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
@@ -89,12 +92,15 @@ public class OrderController {
         return ResponseEntity.ok(ApiResponse.success(orderService.countSoldByStatus(currentUser.getId(), listingScope)));
     }
 
-    @GetMapping("/sold/summary")
-    public ResponseEntity<ApiResponse<SellerOrderSummaryResponse>> getSoldSummary(
+    @GetMapping("/sold/dashboard")
+    public ResponseEntity<ApiResponse<SellerDashboardResponse>> getSellerDashboard(
             @AuthenticationPrincipal CustomUserDetails currentUser,
-            @RequestParam(defaultValue = "PERSONAL") ListingScope listingScope
+            @RequestParam(defaultValue = "PERSONAL") ListingScope listingScope,
+            @RequestParam(defaultValue = "30") int days,
+            @RequestParam(required = false) ShippingMethod shippingMethod
     ) {
-        return ResponseEntity.ok(ApiResponse.success(orderService.getSoldSummary(currentUser.getId(), listingScope)));
+        return ResponseEntity.ok(ApiResponse.success(
+                orderService.getSellerDashboard(currentUser.getId(), listingScope, days, shippingMethod)));
     }
 
     @GetMapping("/{id}")
@@ -105,6 +111,23 @@ public class OrderController {
     ) {
         OrderResponse response = orderService.getOrder(currentUser.getId(), id, listingScope);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{id}/address-quote")
+    public ResponseEntity<ApiResponse<ShippingQuoteResponse>> quoteOrderAddress(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable Long id,
+            @Valid @RequestBody OrderAddressRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.quoteOrderAddress(currentUser.getId(), id, request)));
+    }
+
+    @PatchMapping("/{id}/info")
+    public ResponseEntity<ApiResponse<OrderResponse>> updateOrderInfo(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateOrderInfoRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Đã cập nhật thông tin đơn hàng",
+                orderService.updateOrderInfo(currentUser.getId(), id, request)));
     }
 
     @PatchMapping("/{id}/status")

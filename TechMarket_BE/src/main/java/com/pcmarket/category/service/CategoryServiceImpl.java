@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -63,6 +64,26 @@ public class CategoryServiceImpl implements CategoryService {
                     return categoryIds;
                 })
                 .orElseGet(Collections::emptySet);
+    }
+
+    // Lấy các trường thông số dùng làm bộ lọc của danh mục
+    @Override
+    @Transactional(readOnly = true)
+    public Set<String> getFilterableSpecKeys(String slug) {
+        if (slug == null || slug.isBlank()) {
+            return Set.of();
+        }
+        return categoryRepository.findBySlug(slug)
+                .map(Category::getSpecTemplate)
+                .map(template -> template.get("fields"))
+                .filter(List.class::isInstance)
+                .map(fields -> ((List<?>) fields).stream()
+                        .filter(Map.class::isInstance)
+                        .map(Map.class::cast)
+                        .filter(field -> Boolean.TRUE.equals(field.get("filterable")))
+                        .map(field -> String.valueOf(field.get("key")))
+                        .collect(Collectors.toSet()))
+                .orElseGet(Set::of);
     }
 
     private void collectCategoryIds(Category category, Set<Long> categoryIds) {
@@ -307,6 +328,17 @@ public class CategoryServiceImpl implements CategoryService {
             String placeholder = normalizeNullable(field.placeholder());
             if (placeholder != null) {
                 normalizedField.put("placeholder", placeholder);
+            }
+            if (Boolean.TRUE.equals(field.filterable())) {
+                normalizedField.put("filterable", true);
+            }
+            String unit = normalizeNullable(field.unit());
+            if (unit != null) {
+                normalizedField.put("unit", unit);
+            }
+            if (field.filterOptions() != null && !field.filterOptions().isEmpty()) {
+                normalizedField.put("filterOptions", field.filterOptions().stream()
+                        .map(this::normalizeNullable).filter(Objects::nonNull).distinct().toList());
             }
             fields.add(normalizedField);
         }

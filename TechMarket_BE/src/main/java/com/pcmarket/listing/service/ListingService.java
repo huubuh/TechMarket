@@ -9,8 +9,10 @@ import com.pcmarket.listing.dto.request.ReviewListingRequest;
 import com.pcmarket.listing.dto.request.SaveListingDraftRequest;
 import com.pcmarket.listing.dto.request.UpdateListingRequest;
 import com.pcmarket.listing.dto.response.ListingDetailResponse;
+import com.pcmarket.listing.dto.response.ListingFacetsResponse;
 import com.pcmarket.listing.dto.response.ListingResponse;
-import com.pcmarket.listing.dto.response.ListingHistoryResponse;
+import com.pcmarket.listing.dto.response.ListingStatusCountsResponse;
+import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.dto.response.ListingModerationInput;
 import java.util.List;
 import java.util.UUID;
@@ -31,12 +33,14 @@ public interface ListingService {
     ListingDetailResponse hideListingByAdmin(UUID id, UUID adminId, HideListingRequest request);
     /** null khi tin không còn chờ đúng phiên duyệt này. */
     ListingModerationInput getModerationInput(UUID id, UUID reviewId);
-    /** reasons rỗng thì tự duyệt; ngược lại giữ chờ admin và ghi lý do vào lịch sử. */
+    /** Không có lý do nghi vấn thì tự duyệt, có thì chờ admin duyệt. */
     void applyAutoModeration(UUID id, UUID reviewId, List<String> reasons);
     PagedResponse<ListingResponse> filterListings(ListingFilterRequest filter);
+    ListingFacetsResponse getFacets(ListingFilterRequest filter);
     PagedResponse<ListingResponse> getMyListings(UUID sellerId, ListingFilterRequest filter);
+    ListingStatusCountsResponse getMyStatusCounts(UUID sellerId, ListingScope listingScope);
     PagedResponse<ListingResponse> getAdminListings(ListingFilterRequest filter);
     ListingDetailResponse getListingDetail(UUID id, UUID viewerId);
+    void trackListingView(UUID id, UUID viewerId, UUID sessionId, String ipAddress);
     ListingDetailResponse getAdminListingDetail(UUID id);
-    PagedResponse<ListingHistoryResponse> getHistory(UUID id, UUID userId, int page, int size);
 }

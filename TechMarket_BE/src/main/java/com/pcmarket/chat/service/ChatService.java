@@ -22,6 +22,7 @@ import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingScope;
 import com.pcmarket.listing.entity.ListingStatus;
 import com.pcmarket.listing.repository.ListingRepository;
+import com.pcmarket.order.dto.OrderResponse;
 import com.pcmarket.shop.entity.ShopStatus;
 import com.pcmarket.shop.repository.ShopRepository;
 import com.pcmarket.user.entity.User;
@@ -52,6 +53,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Hội thoại lưu ở PostgreSQL (thành viên, số tin chưa đọc), nội dung tin nhắn lưu ở MongoDB.
@@ -88,20 +90,46 @@ public class ChatService {
 
     public ConversationResponse getOrCreateConversation(
             UUID currentUserId, ActorScope currentScope, CreateConversationRequest request) {
+        return executeConversation(() -> findOrCreateConversation(currentUserId, currentScope, request));
+    }
+
+    /** Chỉ gọi sau khi đã kiểm tra người dùng có quyền với đơn. */
+    public ConversationResponse getOrCreateOrderConversation(
+            UUID currentUserId, ActorScope currentScope, OrderResponse order) {
+        boolean buyer = currentUserId.equals(order.getBuyer().getId());
+        ActorScope expectedScope = buyer ? ActorScope.PERSONAL : ActorScope.valueOf(order.getListing().getListingScope());
+        if ((!buyer && !currentUserId.equals(order.getSeller().getId())) || currentScope != expectedScope) {
+            throw new AppException(ErrorCode.ORDER_FORBIDDEN);
+        }
+        return executeConversation(() -> {
+            Listing listing = listingRepository.findById(order.getListing().getId())
+                    .orElseThrow(() -> new AppException(ErrorCode.LISTING_NOT_FOUND));
+            User partner = findUser(buyer ? order.getSeller().getId() : order.getBuyer().getId());
+            ChatTarget target = new ChatTarget(partner, buyer ? sellerScope(listing) : ActorScope.PERSONAL,
+                    ConversationType.LISTING, listing);
+            return findOrCreateConversation(currentUserId, currentScope, target);
+        });
+    }
+
+    private ConversationResponse executeConversation(Supplier<ConversationResponse> action) {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         try {
-            return transaction.execute(status -> findOrCreateConversation(currentUserId, currentScope, request));
+            return transaction.execute(status -> action.get());
         } catch (DataIntegrityViolationException ex) {
             // Hai bên cùng mở hội thoại một lúc: bên thua vi phạm khóa duy nhất, thử lại để lấy hội thoại đã có.
-            return transaction.execute(status -> findOrCreateConversation(currentUserId, currentScope, request));
+            return transaction.execute(status -> action.get());
         }
     }
 
     private ConversationResponse findOrCreateConversation(
             UUID currentUserId, ActorScope currentScope, CreateConversationRequest request) {
+        return findOrCreateConversation(currentUserId, currentScope, resolveTarget(request));
+    }
+
+    private ConversationResponse findOrCreateConversation(
+            UUID currentUserId, ActorScope currentScope, ChatTarget target) {
         User currentUser = findUser(currentUserId);
         ensureIdentityAvailable(currentUserId, currentScope);
-        ChatTarget target = resolveTarget(request);
         UUID partnerId = target.partner().getId();
         if (currentUserId.equals(partnerId)) {
             throw new AppException(ErrorCode.CHAT_SELF_CONVERSATION);

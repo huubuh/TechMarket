@@ -3,6 +3,7 @@ package com.pcmarket.favorite.controller;
 import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.common.dto.ApiResponse;
 import com.pcmarket.common.dto.PagedResponse;
+import com.pcmarket.favorite.dto.FavoriteCountsResponse;
 import com.pcmarket.favorite.dto.FavoriteListingResponse;
 import com.pcmarket.favorite.service.FavoriteService;
 import lombok.RequiredArgsConstructor;
@@ -44,9 +45,16 @@ public class FavoriteController {
     @GetMapping
     public ResponseEntity<ApiResponse<PagedResponse<FavoriteListingResponse>>> list(
             @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(required = false) Boolean available,
             @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        return ResponseEntity.ok(ApiResponse.success(favoriteService.list(currentUser.getId(), pageable)));
+        return ResponseEntity.ok(ApiResponse.success(favoriteService.list(currentUser.getId(), available, pageable)));
+    }
+
+    @GetMapping("/counts")
+    public ResponseEntity<ApiResponse<FavoriteCountsResponse>> counts(
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        return ResponseEntity.ok(ApiResponse.success(favoriteService.counts(currentUser.getId())));
     }
 
     @GetMapping("/ids")
