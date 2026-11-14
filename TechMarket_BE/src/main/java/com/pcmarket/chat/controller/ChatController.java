@@ -11,6 +11,8 @@ import com.pcmarket.chat.service.ChatService;
 import com.pcmarket.chat.enums.ActorScope;
 import com.pcmarket.common.dto.ApiResponse;
 import com.pcmarket.common.dto.PagedResponse;
+import com.pcmarket.listing.entity.ListingScope;
+import com.pcmarket.order.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -27,6 +29,18 @@ import java.util.UUID;
 public class ChatController {
 
     private final ChatService chatService;
+    private final OrderService orderService;
+
+    @PostMapping("/orders/{orderId}/conversation")
+    public ResponseEntity<ApiResponse<ConversationResponse>> openOrderConversation(
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @PathVariable Long orderId,
+            @RequestHeader(value = "X-Actor-Scope", defaultValue = "PERSONAL") ActorScope actorScope) {
+        var order = orderService.getOrder(currentUser.getId(), orderId,
+                ListingScope.valueOf(actorScope.name()));
+        return ResponseEntity.ok(ApiResponse.success(
+                chatService.getOrCreateOrderConversation(currentUser.getId(), actorScope, order)));
+    }
 
     @PostMapping("/conversations")
     public ResponseEntity<ApiResponse<ConversationResponse>> createConversation(
