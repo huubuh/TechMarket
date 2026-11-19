@@ -161,7 +161,11 @@ public enum ErrorCode {
     CATEGORY_SPEC_INVALID(HttpStatus.BAD_REQUEST, "Cấu hình thông số danh mục không hợp lệ"),
     CATEGORY_HAS_CHILDREN(HttpStatus.CONFLICT, "Không thể xóa danh mục đang có danh mục con"),
     CATEGORY_HAS_LISTINGS(HttpStatus.CONFLICT, "Không thể xóa danh mục đang được tin đăng sử dụng"),
-    CATEGORY_NOT_LEAF(HttpStatus.BAD_REQUEST, "Tin đăng chỉ được gán cho danh mục lá");
+    CATEGORY_NOT_LEAF(HttpStatus.BAD_REQUEST, "Tin đăng chỉ được gán cho danh mục lá"),
+    CATEGORY_USED_BY_ASSISTANT(HttpStatus.CONFLICT,
+            "Danh mục đang dùng cho trợ lý build cấu hình nên không thể đổi slug, xóa hoặc thêm danh mục con"),
+    CATEGORY_SPEC_USED_BY_ASSISTANT(HttpStatus.CONFLICT,
+            "Không thể xóa hoặc đổi key các trường thông số mà trợ lý build cấu hình dùng để kiểm tra lắp vừa");
 
     private final HttpStatus status;
     private final String message;

@@ -1,5 +1,6 @@
 package com.pcmarket.category.service;
 
+import com.pcmarket.ai.assistant.engine.PartCategories;
 import com.pcmarket.category.dto.response.CategoryResponse;
 import com.pcmarket.category.dto.response.CategoryLeafResponse;
 import com.pcmarket.category.dto.request.CategoryReorderRequest;
@@ -137,6 +138,7 @@ public class CategoryServiceImpl implements CategoryService {
         if (hasChildren(category) && specTemplate != null) {
             throw new AppException(ErrorCode.CATEGORY_PARENT_CANNOT_HAVE_SPEC);
         }
+        guardAssistantCategory(category, request.slug().trim(), specTemplate);
 
         category.setName(request.name().trim());
         category.setSlug(request.slug().trim());
@@ -195,6 +197,9 @@ public class CategoryServiceImpl implements CategoryService {
     @Transactional
     public void deleteCategory(Long id) {
         Category category = findCategory(id);
+        if (PartCategories.REQUIRED_SPEC_KEYS.containsKey(category.getSlug())) {
+            throw new AppException(ErrorCode.CATEGORY_USED_BY_ASSISTANT);
+        }
         if (hasChildren(category)) {
             throw new AppException(ErrorCode.CATEGORY_HAS_CHILDREN);
         }
@@ -249,11 +254,33 @@ public class CategoryServiceImpl implements CategoryService {
         if (categoryId != null && Objects.equals(parent.getId(), categoryId)) {
             throw new AppException(ErrorCode.CATEGORY_PARENT_INVALID);
         }
+        // Danh mục trợ lý dùng phải là danh mục lá để còn chứa tin.
+        if (PartCategories.REQUIRED_SPEC_KEYS.containsKey(parent.getSlug())) {
+            throw new AppException(ErrorCode.CATEGORY_USED_BY_ASSISTANT);
+        }
         if (listingRepository.existsByCategoryId(parent.getId())) {
             throw new AppException(ErrorCode.CATEGORY_PARENT_HAS_LISTINGS);
         }
         if (hasSpecTemplate(parent)) {
             throw new AppException(ErrorCode.CATEGORY_PARENT_HAS_SPEC);
+        }
+    }
+
+    // Trợ lý build tìm hàng theo slug và kiểm tra lắp vừa theo các trường này, đổi đi sẽ chọn sai mà không báo lỗi.
+    private static void guardAssistantCategory(Category category, String newSlug, Map<String, Object> specTemplate) {
+        Set<String> required = PartCategories.REQUIRED_SPEC_KEYS.get(category.getSlug());
+        if (required == null) {
+            return;
+        }
+        if (!category.getSlug().equals(newSlug)) {
+            throw new AppException(ErrorCode.CATEGORY_USED_BY_ASSISTANT);
+        }
+        Set<String> keys = specTemplate != null && specTemplate.get("fields") instanceof List<?> fields
+                ? fields.stream().filter(Map.class::isInstance).map(field -> String.valueOf(((Map<?, ?>) field).get("key")))
+                        .collect(Collectors.toSet())
+                : Set.of();
+        if (!keys.containsAll(required)) {
+            throw new AppException(ErrorCode.CATEGORY_SPEC_USED_BY_ASSISTANT);
         }
     }
 

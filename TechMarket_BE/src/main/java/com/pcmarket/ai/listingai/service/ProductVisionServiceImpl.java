@@ -11,9 +11,17 @@ import com.pcmarket.ai.listingai.entity.ListingAiAnalysis.Image;
 import com.pcmarket.category.dto.response.CategoryLeafResponse;
 import com.pcmarket.common.exception.AppException;
 import com.pcmarket.common.exception.ErrorCode;
+import dev.langchain4j.data.message.Content;
+import dev.langchain4j.data.message.ImageContent;
+import dev.langchain4j.data.message.TextContent;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.FinishReason;
 import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.*;
@@ -27,19 +35,21 @@ import static com.pcmarket.common.exception.ErrorCode.*;
 @Service
 public class ProductVisionServiceImpl implements ProductVisionService {
     private static final int IMAGE_MAX_BYTES = 5 * 1024 * 1024;
-    private static final int MAX_ATTEMPTS = 2;
     private final ListingAiProperties properties;
     private final Cloudinary cloudinary;
     private final RestClient client;
+    private final ChatModel model;
     private final ObjectMapper json;
     private final ObjectReader predictionReader;
     private final Validator validator;
 
     public ProductVisionServiceImpl(ListingAiProperties properties, Cloudinary cloudinary,
-            @Qualifier("listingAiRestClient") RestClient client, ObjectMapper json, Validator validator) {
+            @Qualifier("listingAiRestClient") RestClient client,
+            @Lazy @Qualifier("listingAiChatModel") ChatModel model, ObjectMapper json, Validator validator) {
         this.properties = properties;
         this.cloudinary = cloudinary;
         this.client = client;
+        this.model = model;
         this.json = json;
         this.validator = validator;
         // Đọc JSON của AI chặt chẽ, sai định dạng là bỏ.
@@ -53,77 +63,38 @@ public class ProductVisionServiceImpl implements ProductVisionService {
 
     @Override
     public ProductVisionResponse analyze(List<Image> images, List<CategoryLeafResponse> categories) {
-        Map<String, Object> request;
+        if (!properties.isConfigured()) return failure(AI_NOT_CONFIGURED);
         try {
-            request = buildRequest(images, categories);
+            return parse(model.chat(UserMessage.from(buildContents(images, categories))));
         } catch (AppException exception) {
             return failure(exception.getErrorCode());
+        } catch (RuntimeException exception) {
+            log.warn("Gemini listing analysis failed: {}", exception.getClass().getSimpleName());
+            return failure(AI_PROVIDER_ERROR);
         }
-        return callGemini(request);
     }
 
-    private Map<String, Object> buildRequest(List<Image> images, List<CategoryLeafResponse> categories) {
+    private List<Content> buildContents(List<Image> images, List<CategoryLeafResponse> categories) {
         // Tải ảnh song song cho nhanh.
         List<byte[]> data = images.parallelStream().map(image -> fetchImage(image.publicId())).toList();
-        List<Map<String, Object>> parts = new ArrayList<>();
-        parts.add(Map.of("text", prompt(categories)));
+        List<Content> parts = new ArrayList<>();
+        parts.add(TextContent.from(prompt(categories)));
         for (int i = 0; i < images.size(); i++) {
-            parts.add(Map.of("text", "imageIndex=" + images.get(i).imageIndex()));
-            parts.add(Map.of("inlineData", Map.of("mimeType", "image/jpeg",
-                    "data", Base64.getEncoder().encodeToString(data.get(i)))));
+            parts.add(TextContent.from("imageIndex=" + images.get(i).imageIndex()));
+            parts.add(ImageContent.from(Base64.getEncoder().encodeToString(data.get(i)), "image/jpeg"));
         }
-        return Map.of(
-                "contents", List.of(Map.of("role", "user", "parts", parts)),
-                "generationConfig", Map.of("temperature", 0.2, "maxOutputTokens", 4096,
-                        "responseMimeType", "application/json", "responseSchema", responseSchema(),
-                        // Giảm mức suy luận để trả lời nhanh hơn.
-                        "thinkingConfig", Map.of("thinkingLevel", "low")));
+        return parts;
     }
 
-    private ProductVisionResponse callGemini(Map<String, Object> request) {
-        for (int attempt = 1; ; attempt++) {
-            boolean canRetry = attempt < MAX_ATTEMPTS;
-            try {
-                JsonNode response = client.post()
-                        .uri("https://generativelanguage.googleapis.com/v1beta/models/" + properties.getModel() + ":generateContent")
-                        .header("x-goog-api-key", properties.getApiKey())
-                        .contentType(MediaType.APPLICATION_JSON).body(request).retrieve().body(JsonNode.class);
-                return parse(response);
-            } catch (RestClientResponseException exception) {
-                int status = exception.getStatusCode().value();
-                log.warn("Gemini returned HTTP {} on attempt {}: {}", status, attempt,
-                        abbreviate(exception.getResponseBodyAsString()));
-                // Chỉ thử lại khi lỗi từ phía Gemini.
-                if (status >= 500 && canRetry && pause()) continue;
-                return failure(AI_PROVIDER_ERROR);
-            } catch (ResourceAccessException exception) {
-                log.warn("Gemini request failed on attempt {}: {}", attempt, exception.getMessage());
-                if (canRetry && pause()) continue;
-                return failure(AI_PROVIDER_ERROR);
-            } catch (RestClientException exception) {
-                log.warn("Gemini response could not be read on attempt {}: {}", attempt, exception.getMessage());
-                return failure(AI_OUTPUT_INVALID);
-            }
-        }
-    }
-
-    private ProductVisionResponse parse(JsonNode response) {
-        JsonNode candidate = response == null ? null : response.path("candidates").path(0);
-        String finishReason = candidate == null ? "EMPTY" : candidate.path("finishReason").asText();
+    private ProductVisionResponse parse(ChatResponse response) {
         // Câu trả lời bị dừng giữa chừng thì không dùng.
-        if (!"STOP".equals(finishReason)) {
-            log.warn("Gemini stopped without a complete answer: {}", finishReason);
+        if (response == null || response.finishReason() != FinishReason.STOP
+                || response.aiMessage() == null || response.aiMessage().text() == null) {
+            log.warn("Gemini stopped without a complete listing answer");
             return failure(AI_OUTPUT_INVALID);
         }
-        StringBuilder text = new StringBuilder();
-        for (JsonNode part : candidate.path("content").path("parts")) {
-            // Chỉ lấy câu trả lời, bỏ phần suy luận.
-            if (!part.path("thought").asBoolean(false) && part.path("text").isTextual()) {
-                text.append(part.path("text").textValue());
-            }
-        }
         try {
-            Prediction prediction = predictionReader.readValue(text.toString());
+            Prediction prediction = predictionReader.readValue(response.aiMessage().text());
             if (prediction != null && validator.validate(prediction).isEmpty()) {
                 return new ProductVisionResponse(prediction, null);
             }
@@ -194,40 +165,7 @@ public class ProductVisionServiceImpl implements ProductVisionService {
         }
     }
 
-    private Map<String, Object> responseSchema() {
-        Map<String, Object> spec = object(Map.of(
-                "key", type("STRING"), "value", type("STRING"),
-                "imageIndex", type("INTEGER"),
-                "observedText", Map.of("type", "STRING", "nullable", true)));
-        return object(Map.of(
-                "categoryId", Map.of("type", "INTEGER", "nullable", true),
-                "title", type("STRING"), "description", type("STRING"), "multipleProducts", type("BOOLEAN"),
-                "specifications", Map.of("type", "ARRAY", "items", spec)));
-    }
-
-    private Map<String, Object> object(Map<String, Object> properties) {
-        return Map.of("type", "OBJECT", "properties", properties, "required", new ArrayList<>(properties.keySet()));
-    }
-
-    private Map<String, Object> type(String type) {
-        return Map.of("type", type);
-    }
-
     private ProductVisionResponse failure(ErrorCode code) {
         return new ProductVisionResponse(null, code);
-    }
-
-    private boolean pause() {
-        try {
-            Thread.sleep(2000);
-            return true;
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
-    }
-
-    private static String abbreviate(String text) {
-        return text == null || text.length() <= 300 ? text : text.substring(0, 300) + "…";
     }
 }
