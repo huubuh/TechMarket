@@ -17,7 +17,7 @@ export default function PublicLayout({
 }: PublicLayoutProps) {
   return (
     <div
-      className={`flex min-h-screen flex-col bg-slate-50 text-slate-900 ${fullScreen ? 'h-screen overflow-hidden' : ''}`}
+      className={`tm-public-layout flex min-h-screen flex-col bg-slate-50 text-slate-900 ${fullScreen ? 'h-screen overflow-hidden' : ''}`}
     >
       <ScrollToTop />
       {!minimal && <Header />}

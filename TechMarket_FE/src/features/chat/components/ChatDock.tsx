@@ -336,12 +336,17 @@ export default function ChatDock() {
   return (
     <>
       <div
-        className="fixed bottom-4 right-4 z-50 w-[min(390px,calc(100vw-2rem))] overflow-visible rounded-2xl border border-slate-200 bg-white shadow-xl"
+        data-minimized={minimized}
+        className={`tm-chat-dock fixed bottom-4 right-4 z-50 overflow-visible ${
+          minimized
+            ? "group h-14 w-14 rounded-full"
+            : "w-[min(390px,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white shadow-xl"
+        }`}
         onPointerDown={(event) => {
           if (
             event.target instanceof Element &&
             event.target.closest(
-              'button[aria-label="Thu nhỏ"], button[aria-label="Đóng"]',
+              'button[aria-label="Thu nhỏ"], button[aria-label="Mở rộng"], button[aria-label="Đóng"]',
             )
           ) {
             return;
@@ -349,6 +354,44 @@ export default function ChatDock() {
           engageRead();
         }}
       >
+        {/* Lúc thu nhỏ chỉ còn ảnh đại diện tròn như bong bóng chat, bấm để mở lại. */}
+        {minimized && (
+          <>
+            <button
+              type="button"
+              onClick={toggleMinimized}
+              aria-label="Mở rộng"
+              title={partnerName}
+              className="relative flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-lg ring-1 ring-slate-200 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600/40"
+            >
+              <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-cyan-50 text-base font-semibold text-cyan-700">
+                {partnerAvatar ? (
+                  <img src={partnerAvatar} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  partnerName.charAt(0).toUpperCase()
+                )}
+              </span>
+              {partner?.online && (
+                <span className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-status-success-light" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                stopTyping(conversationId);
+                if (dockTarget) closeDock();
+                else dismissIncomingMessage();
+              }}
+              aria-label="Đóng"
+              title="Đóng"
+              className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-700 text-white opacity-0 shadow transition-opacity hover:bg-slate-900 focus-visible:opacity-100 group-hover:opacity-100"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </>
+        )}
+
+        {!minimized && (
         <div className="flex items-center gap-3 rounded-t-2xl bg-cyan-700 px-4 py-3 text-white">
           <div className="relative">
             <ChatAvatar name={partnerName} image={partnerAvatar} small />
@@ -373,7 +416,8 @@ export default function ChatDock() {
             type="button"
             onClick={toggleMinimized}
             aria-label="Thu nhỏ"
-            className="rounded-lg p-1.5 hover:bg-cyan-600"
+            title="Thu nhỏ"
+            className="rounded-full p-1.5 hover:bg-cyan-600"
           >
             <Minus className="h-4 w-4" />
           </button>
@@ -385,11 +429,12 @@ export default function ChatDock() {
               else dismissIncomingMessage();
             }}
             aria-label="Đóng"
-            className="rounded-lg p-1.5 hover:bg-cyan-600"
+            className="rounded-full p-1.5 hover:bg-cyan-600"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
+        )}
 
         {!minimized && (
           <>
