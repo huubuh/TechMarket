@@ -52,7 +52,7 @@ export default function ListingAiAssistant(props: Props) {
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3" aria-busy={ai.loading}>
-      <Button type="button" variant="ghost" size="sm" className="h-auto px-1 py-1 text-cyan-700 hover:text-cyan-800"
+      <Button type="button" variant="ghost" size="sm" className="h-auto rounded-xl bg-white px-3 py-2 font-bold text-ai-accent hover:bg-lavender-100 hover:text-ai-accent focus-visible:ring-ai-accent/30"
         disabled={Boolean(reason) || ai.loading || props.disabled} onClick={() => void analyze()}>
         {ai.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         {ai.loading ? 'Đang phân tích…' : result ? 'Phân tích lại' : 'Phân tích bằng AI'}
