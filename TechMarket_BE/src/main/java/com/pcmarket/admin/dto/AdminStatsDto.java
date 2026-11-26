@@ -26,9 +26,7 @@ public class AdminStatsDto {
     private long reportedListings;
     private long approvedSellerRequests;
     private long reviewedSellerRequests;
-    // Chưa hỗ trợ các luồng này; null nghĩa là chưa có dữ liệu.
-    private Long pendingListings;
-    private Long communityReports;
+    private long pendingListings;
     private int days;
     private LocalDate from;
     private LocalDate to;

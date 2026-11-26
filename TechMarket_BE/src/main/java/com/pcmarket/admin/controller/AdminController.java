@@ -165,10 +165,11 @@ public class AdminController {
     // --- REPORT MODERATION ENDPOINTS ---
     @GetMapping("/reports")
     public ResponseEntity<ApiResponse<PagedResponse<ReportResponseDto>>> getReports(
+            @RequestParam(required = false) Boolean pending,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Page<ReportResponseDto> reportPage = adminService.getReports(pageable);
+        Page<ReportResponseDto> reportPage = adminService.getReports(pending, pageable);
 
         PagedResponse<ReportResponseDto> response = PagedResponse.<ReportResponseDto>builder()
                 .content(reportPage.getContent())
