@@ -3,7 +3,8 @@ import { CreditCard, Loader2, Wallet } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import OrderSectionCard from '@/features/order/components/OrderSectionCard';
-import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '@/features/order/config/orderStatus';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, PAYMENT_STATUS_TONES } from '@/features/order/config/orderStatus';
 import { orderApi, type OrderItemData } from '@/features/order/services/orderApi';
 import { formatTime } from '@/features/order/utils/orderFormatters';
 import { formatPrice } from '@/lib/format';
@@ -26,7 +27,7 @@ export default function OrderPaymentCard({ order, isBuyer }: { order: OrderItemD
       <dl className="space-y-3 text-sm">
         <div className="flex items-center justify-between gap-3">
           <dt className="text-slate-500">Trạng thái</dt>
-          <dd className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">{PAYMENT_STATUS_LABELS[order.paymentStatus]}</dd>
+          <dd><StatusBadge tone={PAYMENT_STATUS_TONES[order.paymentStatus]}>{PAYMENT_STATUS_LABELS[order.paymentStatus]}</StatusBadge></dd>
         </div>
         <div className="flex items-center justify-between gap-3">
           <dt className="text-slate-500">Phương thức</dt>

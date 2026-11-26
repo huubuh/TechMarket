@@ -5,6 +5,7 @@ import type {
   PaymentStatus,
   ShippingMethod,
 } from '@/features/order/services/orderApi';
+import type { StatusTone } from '@/components/ui/StatusBadge';
 
 export const ORDER_PAGE_SIZE = 20;
 
@@ -16,6 +17,16 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   DELIVERED: 'Đã giao',
   COMPLETED: 'Hoàn tất',
   CANCELLED: 'Đã hủy',
+};
+
+export const ORDER_STATUS_TONES: Record<OrderStatus, StatusTone> = {
+  AWAITING_PAYMENT: 'warning',
+  PENDING: 'warning',
+  CONFIRMED: 'warning',
+  SHIPPING: 'neutral',
+  DELIVERED: 'success',
+  COMPLETED: 'success',
+  CANCELLED: 'danger',
 };
 
 export const ORDER_STATUS_TABS: Array<{ label: string; statuses: OrderStatus[] }> = [
@@ -57,6 +68,13 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   PAID: 'Đã thanh toán',
   REFUND_PENDING: 'Chờ hoàn tiền',
   REFUNDED: 'Đã hoàn tiền',
+};
+
+export const PAYMENT_STATUS_TONES: Record<PaymentStatus, StatusTone> = {
+  UNPAID: 'neutral',
+  PAID: 'success',
+  REFUND_PENDING: 'warning',
+  REFUNDED: 'success',
 };
 
 export const ORDER_ACTOR_LABELS: Record<OrderActor, string> = {

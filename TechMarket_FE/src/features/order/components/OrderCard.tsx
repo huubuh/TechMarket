@@ -1,12 +1,13 @@
 import { Package, Star, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { ORDER_STATUS_LABELS, ORDER_STATUS_TONES } from '@/features/order/config/orderStatus';
 import OrderActionButtons from '@/features/order/components/OrderActionButtons';
 import type { OrderItemData, OrderStatus } from '@/features/order/services/orderApi';
 
 interface OrderCardProps {
   order: OrderItemData;
   isSeller: boolean;
-  statusLabel: string;
   pendingOrderIds: ReadonlySet<number>;
   onUpdate: (order: OrderItemData, status: OrderStatus) => Promise<void>;
   onOpenDetails: (orderId: number) => void;
@@ -16,7 +17,6 @@ interface OrderCardProps {
 export default function OrderCard({
   order,
   isSeller,
-  statusLabel,
   pendingOrderIds,
   onUpdate,
   onOpenDetails,
@@ -59,9 +59,9 @@ export default function OrderCard({
             <p className="text-xs text-slate-500">
               {isSeller ? 'Người mua' : 'Người bán'}: {otherParty.fullName} · {new Date(order.createdAt).toLocaleDateString('vi-VN')}
             </p>
-            <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-              {statusLabel}
-            </span>
+            <StatusBadge tone={ORDER_STATUS_TONES[order.status]}>
+              {ORDER_STATUS_LABELS[order.status]}
+            </StatusBadge>
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-3">
