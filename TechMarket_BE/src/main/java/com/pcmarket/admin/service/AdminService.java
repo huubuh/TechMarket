@@ -86,6 +86,7 @@ public class AdminService {
                 .pendingSellerRequests(requests.getPendingSellerRequests())
                 .unresolvedReports(reports.getUnresolvedReports())
                 .nonDraftListings(listings.getNonDraftListings())
+                .pendingListings(listings.getPendingListings())
                 .reportedListings(reports.getReportedListings())
                 .approvedSellerRequests(requests.getApprovedSellerRequests())
                 .reviewedSellerRequests(requests.getReviewedSellerRequests())
@@ -187,8 +188,12 @@ public class AdminService {
 
     // --- REPORT MODERATION WORKFLOW ---
     @Transactional(readOnly = true)
-    public Page<ReportResponseDto> getReports(Pageable pageable) {
-        return reportRepository.findAll(pageable).map(this::toReportDto);
+    // pending: true chỉ lấy báo cáo chưa xử lý, false lấy báo cáo đã xử lý, null lấy tất cả.
+    public Page<ReportResponseDto> getReports(Boolean pending, Pageable pageable) {
+        Page<Report> reports = pending == null ? reportRepository.findAll(pageable)
+                : pending ? reportRepository.findByStatus(Report.ReportStatus.PENDING, pageable)
+                : reportRepository.findByStatusNot(Report.ReportStatus.PENDING, pageable);
+        return reports.map(this::toReportDto);
     }
 
     @Transactional

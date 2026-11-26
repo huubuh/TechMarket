@@ -48,7 +48,8 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
     @Query(value = """
             SELECT COUNT(*) AS "totalListings",
                    COUNT(*) FILTER (WHERE status = 'ACTIVE') AS "activeListings",
-                   COUNT(*) FILTER (WHERE status <> 'DRAFT') AS "nonDraftListings"
+                   COUNT(*) FILTER (WHERE status <> 'DRAFT') AS "nonDraftListings",
+                   COUNT(*) FILTER (WHERE status = 'MODERATION' OR pending_content IS NOT NULL) AS "pendingListings"
             FROM listings
             """, nativeQuery = true)
     OverviewCounts getOverviewCounts();
@@ -66,5 +67,6 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
         long getTotalListings();
         long getActiveListings();
         long getNonDraftListings();
+        long getPendingListings();
     }
 }
