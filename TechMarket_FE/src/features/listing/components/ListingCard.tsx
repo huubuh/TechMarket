@@ -5,6 +5,7 @@ import { getProvinceDisplayName, useProvinceDetails } from '@/features/address';
 import FavoriteButton from '@/features/favorite/components/FavoriteButton';
 import { getSpecSummary } from '../utils/listingSearchUtils';
 import { formatPrice } from '@/lib/format';
+import { conditionLabel } from '@/features/listing/config/listingFormConfig';
 
 export interface ListingCardItem {
   id: string;
@@ -33,17 +34,10 @@ interface ListingCardProps {
   knownFavorited?: boolean;
 }
 
-const CONDITION_LABELS: Record<string, string> = {
-  NEW: 'Mới',
-  LIKE_NEW: 'Như mới',
-  GOOD: 'Tốt',
-  FAIR: 'Khá',
-};
-
 export default function ListingCard({ item, knownFavorited }: ListingCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const specSummary = getSpecSummary(item.categorySlug, item.specifications);
-  const condition = item.itemCondition ? CONDITION_LABELS[item.itemCondition] ?? item.itemCondition : '';
+  const condition = conditionLabel(item.itemCondition) ?? '';
   const provinceCode = item.shop?.provinceCode;
   const provinceQuery = useProvinceDetails(
     provinceCode,
@@ -87,7 +81,7 @@ export default function ListingCard({ item, knownFavorited }: ListingCardProps) 
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/25 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
         {condition && (
-          <span className="absolute left-3 top-3 inline-flex max-w-[calc(100%-3rem)] truncate rounded-full border border-lavender-200 bg-lavender-100/95 px-2.5 py-1 text-xs font-semibold text-lavender-900 shadow-sm backdrop-blur">
+          <span className="absolute left-3 top-3 inline-flex max-w-[calc(100%-3rem)] truncate rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-sm">
             {condition}
           </span>
         )}
@@ -98,15 +92,15 @@ export default function ListingCard({ item, knownFavorited }: ListingCardProps) 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
         <h2 className="line-clamp-2 h-12 text-base font-semibold leading-6 text-slate-900 transition-colors group-hover:text-cyan-700">
           {item.listingScope === 'SHOP' && (
-            <Store className="mr-1 inline-block h-4 w-4 align-[-2px] text-lavender-800" role="img" aria-label="Cửa hàng" />
+            <Store className="mr-1 inline-block h-4 w-4 align-[-2px] text-slate-400" role="img" aria-label="Cửa hàng" />
           )}
           {item.title}
         </h2>
-        <p className="mt-1 h-4 truncate text-xs leading-4 text-slate-500" title={specSummary || undefined}>
+        <p className="mt-1 h-5 truncate text-[13px] leading-5 text-slate-600" title={specSummary || undefined}>
           {specSummary}
         </p>
         <p className="tm-price mt-3 text-xl font-bold leading-7 tracking-tight">{formatPrice(item.price)}</p>
-        <div className="mt-auto flex min-w-0 items-start gap-1.5 pt-1 text-xs text-slate-500">
+        <div className="mt-auto flex min-w-0 items-center gap-1.5 pt-1 text-[13px] text-slate-600">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-cyan-50 text-[9px] font-bold text-cyan-700">
             {item.sellerAvatarUrl ? (
               <img src={item.sellerAvatarUrl} alt="" className="h-full w-full object-cover" />
@@ -114,12 +108,12 @@ export default function ListingCard({ item, knownFavorited }: ListingCardProps) 
               (item.sellerName || 'N').charAt(0).toUpperCase()
             )}
           </span>
-          <span className="flex min-w-0 flex-1 items-center justify-between gap-2 leading-4">
+          <span className="flex min-w-0 flex-1 items-center justify-between gap-2 leading-5">
             <span className="truncate" title={item.sellerName || 'Người bán'}>
               {item.sellerName || 'Người bán'}
             </span>
             {location && (
-              <span className="max-w-[45%] shrink-0 truncate text-right text-[11px] text-slate-500" title={location}>
+              <span className="max-w-[45%] shrink-0 truncate text-right text-slate-500" title={location}>
                 {location}
               </span>
             )}

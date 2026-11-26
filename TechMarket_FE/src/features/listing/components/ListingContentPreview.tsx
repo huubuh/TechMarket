@@ -1,6 +1,6 @@
 import type { ListingContent, CategorySpecField } from '../types';
 import type { ReactNode } from 'react';
-import { CONDITIONS } from '../config/listingFormConfig';
+import { conditionLabel } from '../config/listingFormConfig';
 
 const SPEC_LABELS: Record<string, string> = {
   brand: 'Thương hiệu', model: 'Model', warrantyText: 'Bảo hành', warrantyMonths: 'Tháng bảo hành',
@@ -21,7 +21,7 @@ export default function ListingContentPreview({ content, categoryName, fields = 
     <dl className="grid gap-3 sm:grid-cols-2">
       <div><dt className="text-slate-500">Tiêu đề</dt><dd className="mt-1 font-medium">{content.title || 'Chưa nhập tiêu đề'}</dd></div>
       <div><dt className="text-slate-500">Danh mục</dt><dd className="mt-1">{categoryName ?? (content.categoryId ? `Danh mục #${content.categoryId}` : 'Chưa chọn')}</dd></div>
-      <div><dt className="text-slate-500">Tình trạng</dt><dd className="mt-1">{CONDITIONS.find((item) => item.value === content.itemCondition)?.label ?? content.itemCondition ?? 'Chưa chọn'}</dd></div>
+      <div><dt className="text-slate-500">Tình trạng</dt><dd className="mt-1">{conditionLabel(content.itemCondition) ?? 'Chưa chọn'}</dd></div>
       <div><dt className="text-slate-500">Khu vực</dt><dd className="mt-1">{content.city || 'Chưa cập nhật'}</dd></div>
     </dl>
     <div><p className="text-slate-500">Mô tả</p><p className="mt-1 whitespace-pre-wrap break-words">{content.description || 'Chưa nhập mô tả'}</p></div>

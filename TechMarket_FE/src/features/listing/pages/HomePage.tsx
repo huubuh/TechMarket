@@ -85,7 +85,7 @@ export default function HomePage() {
 
       <section
         aria-labelledby="latest-title"
-        className="marketplace-container mt-10"
+        className="marketplace-container mt-6"
       >
         <div className="flex items-end justify-between gap-4 mb-5">
           <h2

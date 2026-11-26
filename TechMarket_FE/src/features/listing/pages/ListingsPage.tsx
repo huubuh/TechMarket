@@ -129,7 +129,7 @@ export default function ListingsPage() {
     <div className="marketplace-container pb-6 pt-2">
       {/* Tiêu đề theo danh mục và chip danh mục */}
       <div>
-        <h1 className="text-[40px] font-bold leading-tight tracking-tight text-slate-900">{selectedCategoryName}</h1>
+        <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900">{selectedCategoryName}</h1>
 
         <div className="mt-6">
           <CategoryChipRail activeKey={filters.categorySlug}>

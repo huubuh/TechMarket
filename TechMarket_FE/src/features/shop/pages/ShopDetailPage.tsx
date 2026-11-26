@@ -156,8 +156,8 @@ export default function ShopStorefrontPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6">
-      <div className="mx-auto max-w-[900px] space-y-6">
+    <main className="marketplace-container pb-12 pt-2 text-slate-900">
+      <div className="space-y-6">
         <IdentityPublicProfileCard
           headingId="shop-name"
           name={shop.shopName}

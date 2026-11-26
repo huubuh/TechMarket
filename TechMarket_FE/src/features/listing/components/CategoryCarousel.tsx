@@ -15,7 +15,6 @@ import {
   Cpu,
   Disc3,
   HardDrive,
-  Grid2X2,
   Headphones,
   Keyboard,
   Laptop,
@@ -38,9 +37,8 @@ import {
   type CategoryOption,
 } from "@/features/listing/types";
 
-// Chỉ gán icon dự phòng và màu nền ở frontend; danh mục và ảnh lấy từ API.
-const GREEN_TONE = "bg-sage-100 text-sage-900";
-const PURPLE_TONE = "bg-lavender-100 text-lavender-900";
+const GREEN_TONE = "bg-[var(--tm-page)] text-sage-900";
+const PURPLE_TONE = "bg-[var(--tm-page)] text-lavender-900";
 
 const CATEGORY_PRESENTATION: Record<
   string,
@@ -113,7 +111,7 @@ const CATEGORY_PRESENTATION: Record<
 
 const DEFAULT_CATEGORY_PRESENTATION = {
   icon: Box,
-  tone: "bg-slate-100 text-slate-600",
+  tone: "bg-[var(--tm-page)] text-slate-600",
 };
 
 interface CategoryCarouselProps {
@@ -322,19 +320,6 @@ export default function CategoryCarousel({
             ref={categoryContentRef}
             className="flex w-max items-start gap-4 py-1 lg:gap-6"
           >
-            <Link
-              href="/listings"
-              title="Tất cả linh kiện"
-              className="group flex w-[132px] shrink-0 flex-col items-center gap-3 rounded-[12px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-600/30 lg:w-[140px]"
-            >
-              <span className="flex h-[120px] w-full items-center justify-center rounded-[12px] bg-lavender-200 text-lavender-900 transition-transform duration-[180ms] ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none lg:h-[128px]">
-                <Grid2X2 className="h-9 w-9" aria-hidden="true" />
-              </span>
-              <span className="line-clamp-2 min-h-10 w-full text-sm font-semibold leading-5 text-slate-700">
-                Tất cả linh kiện
-              </span>
-            </Link>
-
             {loading && leafCategories.length === 0 ? (
               Array.from({ length: 6 }, (_, index) => (
                 <div
@@ -363,7 +348,7 @@ export default function CategoryCarousel({
                       <CategoryIcon
                         iconUrl={category.imageUrl?.trim() || category.iconUrl}
                         fallbackIcon={presentation.icon}
-                        className="pointer-events-none h-[96px] w-[96px] select-none object-contain lg:h-[104px] lg:w-[104px]"
+                        className="pointer-events-none h-[96px] w-[96px] select-none object-contain mix-blend-multiply lg:h-[104px] lg:w-[104px]"
                         fallbackClassName="pointer-events-none h-9 w-9"
                       />
                     </span>

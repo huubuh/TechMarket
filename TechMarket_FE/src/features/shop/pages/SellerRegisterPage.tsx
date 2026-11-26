@@ -9,7 +9,6 @@ import {
   XCircle,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,9 +39,7 @@ const controlClass =
   "mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white";
 
 export default function SellerRegisterPage() {
-  const router = useRouter();
   const user = useAuthStore((state) => state.user);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const updateUser = useAuthStore((state) => state.updateUser);
   const queryClient = useQueryClient();
   const [form, setForm] = useState<SellerRequestPayload>(emptyForm);
@@ -53,7 +50,7 @@ export default function SellerRegisterPage() {
 
   const requestQuery = useQuery({
     queryKey: shopQueryKeys.myRequest(user?.id ?? "anonymous"),
-    enabled: isAuthenticated && Boolean(user?.id),
+    enabled: Boolean(user?.id),
     queryFn: async () =>
       (await shopService.getMyRequest<SellerRequestData>()).data ?? null,
   });
@@ -62,10 +59,6 @@ export default function SellerRegisterPage() {
   const provinceDetails = useProvinceDetails(form.provinceCode);
   const provinces = provincesQuery.provinces;
   const wards = provinceDetails.wards;
-
-  useEffect(() => {
-    if (!isAuthenticated) router.replace("/login");
-  }, [isAuthenticated, router]);
 
   useEffect(() => {
     if (!avatar) {

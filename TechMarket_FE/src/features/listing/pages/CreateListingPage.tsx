@@ -6,7 +6,6 @@ import {
   Loader2,
 } from "lucide-react";
 import { useRouter } from "@/app/hooks";
-import { useAuthStore } from "@/features/auth/authStore";
 import { useMyProfile } from "@/features/auth/hooks/useMyProfile";
 import Link from "@/components/ui/Link";
 import { Button } from "@/components/ui/button";
@@ -46,7 +45,6 @@ const EMPTY_CATEGORIES: CategoryOption[] = [];
 export default function CreateListingPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   // Thiếu thông tin liên hệ vẫn lưu nháp được.
   const { profile, hasContactInfo, isLoading: loadingProfile } = useMyProfile();
   const contactMissing = !loadingProfile && !hasContactInfo;
@@ -190,10 +188,6 @@ export default function CreateListingPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const draft = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'draft';
-    if (!isAuthenticated) {
-      router.push("/login");
-      return;
-    }
     if (!draft && !selectedCategoryId) {
       setError("Vui lòng chọn danh mục.");
       return;

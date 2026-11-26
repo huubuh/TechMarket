@@ -150,7 +150,7 @@ function CategoryMenuContent({
                   <CategoryIcon
                     iconUrl={child.imageUrl?.trim() || child.iconUrl}
                     fallbackIcon={Grid2X2}
-                    className="h-full w-full object-contain p-4"
+                    className="h-full w-full object-contain p-4 mix-blend-multiply"
                     fallbackClassName="h-12 w-12 text-slate-400"
                   />
                 </div>

@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+.icon-delete-btn.ant-btn {
+  color: var(--color-slate-400);
+}
+.icon-delete-btn.ant-btn:not(:disabled):hover {
+  color: var(--color-status-danger);
+  background: var(--color-status-danger-soft);
+}
+
 /* Back-office presentation stays scoped to the admin workspace. */
 .admin-shell .admin-focus:focus-visible,
 .admin-focus:focus-visible {
@@ -64,7 +72,7 @@
   --color-cyan-900: #020617;
   --color-cyan-950: #020617;
 
-  --color-slate-50: #f0f5f7; /* Nền chính của trang */
+  --color-slate-50: #f1f5f9;
   --color-slate-100: #f1f5f9;
   --color-slate-200: #e2e8f0;
   --color-slate-300: #cbd5e1;
@@ -93,12 +101,12 @@
   --color-status-success-soft: #ecfdf5;
   --color-status-success-soft-strong: #d1fae5;
   --color-status-success-border: #a7f3d0;
-  --color-status-warning: #d97706;
-  --color-status-warning-light: #f59e0b;
-  --color-status-warning-strong: #b45309;
-  --color-status-warning-soft: #fffbeb;
-  --color-status-warning-soft-strong: #fef3c7;
-  --color-status-warning-border: #fde68a;
+  --color-status-warning: #ca8a04;
+  --color-status-warning-light: #eab308;
+  --color-status-warning-strong: #a16207;
+  --color-status-warning-soft: #fefce8;
+  --color-status-warning-soft-strong: #fef9c3;
+  --color-status-warning-border: #fef08a;
   --color-status-danger: var(--tm-danger);
   --color-status-danger-light: #f43f5e;
   --color-status-danger-strong: #be123c;
@@ -137,7 +145,7 @@
   --tm-primary: #0f172a;
   --tm-primary-light: #1e293b;
   --tm-primary-dark: #020617;
-  --tm-page: #f0f5f7; /* Nền trang */
+  --tm-page: #f1f5f9;
   --tm-surface: #ffffff;
   --tm-surface-muted: #f1f5f9;
   --tm-search-bg: rgb(237 239 243);
@@ -417,14 +425,13 @@ body:has(.tm-ai-history-dialog[open]) { overflow: hidden; }
   }
 }
 
-/* Thanh kéo khoảng giá dùng màu tím */
-.tm-slider-lavender .ant-slider-track,
-.tm-slider-lavender:hover .ant-slider-track {
-  background-color: var(--color-lavender-500);
+.tm-slider-selected .ant-slider-track,
+.tm-slider-selected:hover .ant-slider-track {
+  background-color: var(--color-sage-300);
 }
 
-.tm-slider-lavender .ant-slider-handle::after,
-.tm-slider-lavender .ant-slider-handle:hover::after,
-.tm-slider-lavender .ant-slider-handle:focus::after {
-  box-shadow: 0 0 0 2px var(--color-lavender-500);
+.tm-slider-selected .ant-slider-handle::after,
+.tm-slider-selected .ant-slider-handle:hover::after,
+.tm-slider-selected .ant-slider-handle:focus::after {
+  box-shadow: 0 0 0 2px var(--color-sage-900);
 }

@@ -61,7 +61,7 @@ export default function PriceHistogramSlider({
           <div
             key={index}
             className={`flex-1 transition-colors ${
-              index >= low && index < high ? 'bg-lavender-500' : 'bg-slate-200'
+              index >= low && index < high ? 'bg-sage-300' : 'bg-slate-200'
             }`}
             style={{ height: `${bucket.count === 0 ? 4 : 12 + (bucket.count / tallest) * 88}%` }}
           />
@@ -79,7 +79,7 @@ export default function PriceHistogramSlider({
           if (!withApplyButton) apply(...(value as [number, number]));
         }}
         tooltip={{ formatter: (index) => (index == null ? '' : formatPriceShort(String(edges[index]))) }}
-        className="tm-slider-lavender !mx-1.5 !mt-1"
+        className="tm-slider-selected !mx-1.5 !mt-1"
       />
 
       <div className="flex justify-between text-xs font-medium text-slate-600">
