@@ -8,8 +8,8 @@ export const adminApi = {
   getSellerRequests: <T>(status?: string) =>
     apiRequest<T>({ url: '/admin/seller-requests', params: { size: 50, ...(status ? { status } : {}) } }),
   getSellerRequest: <T>(id: string) => apiRequest<T>({ url: `/admin/seller-requests/${id}` }),
-  getReports: <T>() =>
-    apiRequest<T>({ url: '/admin/reports', params: { size: 50 } }),
+  getReports: <T>(pending?: boolean) =>
+    apiRequest<T>({ url: '/admin/reports', params: { size: 50, pending } }),
   updateUserRole: <T>(userId: string, role: string) =>
     apiRequest<T>({
       url: `/admin/users/${userId}/role`,

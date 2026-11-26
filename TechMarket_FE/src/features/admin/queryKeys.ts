@@ -12,7 +12,7 @@ export const adminQueryKeys = {
     ["admin", "seller-requests", status] as const,
   sellerRequest: (requestId: string) =>
     ["admin", "seller-request", requestId] as const,
-  reports: () => ["admin", "reports"] as const,
+  reports: (filter?: string) => ["admin", "reports", ...(filter ? [filter] : [])] as const,
   refundsRoot: ["admin", "refunds"] as const,
   refunds: (status: string, page: number) => ["admin", "refunds", status, page] as const,
   forumChannels: () => ["admin", "forum-channels"] as const,

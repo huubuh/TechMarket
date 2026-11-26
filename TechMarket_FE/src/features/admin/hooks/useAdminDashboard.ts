@@ -1,7 +1,6 @@
-import { createElement, useEffect, useState } from "react";
+import { createElement, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input, Modal, message } from "@/components/ui/antd";
-import { useRouter } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
 import { normalizeUserRole } from "@/features/auth/types";
 import { authApi } from "@/features/auth/services/authApi";
@@ -23,9 +22,7 @@ import { adminQueryKeys } from "../queryKeys";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
 
 export function useAdminDashboard() {
-  const router = useRouter();
   const authUser = useAuthStore((state) => state.user);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const queryClient = useQueryClient();
   const [overviewDays, setOverviewDays] = useState<OverviewPeriod>(7);
 
@@ -34,8 +31,9 @@ export function useAdminDashboard() {
   >("users");
   const [keyword, setKeyword] = useState("");
   const [appliedKeyword, setAppliedKeyword] = useState("");
-  const [sellerStatusFilter, setSellerStatusFilter] = useState("");
-  const [appliedSellerStatus, setAppliedSellerStatus] = useState("");
+  const [sellerStatusFilter, setSellerStatusFilter] = useState("PENDING");
+  const [appliedSellerStatus, setAppliedSellerStatus] = useState("PENDING");
+  const [reportFilter, setReportFilter] = useState<"PENDING" | "DONE" | "ALL">("PENDING");
   const [selectedSellerRequestId, setSelectedSellerRequestId] = useState<
     string | null
   >(null);
@@ -52,7 +50,7 @@ export function useAdminDashboard() {
 
   const adminProfileQuery = useQuery({
     queryKey: adminQueryKeys.verifiedRole(authUser?.id ?? "anonymous"),
-    enabled: isAuthenticated && Boolean(authUser?.id),
+    enabled: Boolean(authUser?.id),
     queryFn: async () => {
       let role = normalizeUserRole(authUser?.role);
       try {
@@ -66,14 +64,12 @@ export function useAdminDashboard() {
   });
   const verifiedRole =
     adminProfileQuery.data ?? normalizeUserRole(authUser?.role) ?? null;
-  const adminAccess: AdminAccessState = !isAuthenticated
+  const adminAccess: AdminAccessState = authUser?.id && adminProfileQuery.isPending
     ? "checking"
-    : authUser?.id && adminProfileQuery.isPending
-      ? "checking"
-      : verifiedRole === "ADMIN"
-        ? "allowed"
-        : "denied";
-  const canLoadAdminData = isAuthenticated && adminAccess === "allowed";
+    : verifiedRole === "ADMIN"
+      ? "allowed"
+      : "denied";
+  const canLoadAdminData = adminAccess === "allowed";
 
   const statsQuery = useQuery({
     queryKey: adminQueryKeys.stats(overviewDays),
@@ -106,10 +102,12 @@ export function useAdminDashboard() {
     },
   });
   const reportsQuery = useQuery({
-    queryKey: adminQueryKeys.reports(),
+    queryKey: adminQueryKeys.reports(reportFilter),
     enabled: canLoadAdminData,
     queryFn: async () => {
-      const response = await adminApi.getReports<{ content: ReportItem[] }>();
+      const response = await adminApi.getReports<{ content: ReportItem[] }>(
+        reportFilter === "ALL" ? undefined : reportFilter === "PENDING",
+      );
       return response.success ? (response.data?.content ?? []) : [];
     },
   });
@@ -315,10 +313,6 @@ export function useAdminDashboard() {
   const setSelectedSellerRequest = (request: SellerRequestItem | null) =>
     setSelectedSellerRequestId(request?.id ?? null);
 
-  useEffect(() => {
-    if (!isAuthenticated) router.push("/login");
-  }, [isAuthenticated, router]);
-
   const setRequestError = (error: unknown, fallback: string) => {
     setAdminError((current) => current ?? getErrorMessage(error, fallback));
   };
@@ -354,7 +348,7 @@ export function useAdminDashboard() {
         setActionSuccess(`Cập nhật vai trò thành ${newRole} thành công!`);
       }
     } catch (error: unknown) {
-      alert(getErrorMessage(error, "Cập nhật vai trò thất bại."));
+      message.error(getErrorMessage(error, "Cập nhật vai trò thất bại."));
     }
   };
 
@@ -366,7 +360,7 @@ export function useAdminDashboard() {
         setActionSuccess("Thay đổi trạng thái xác thực thành công!");
       }
     } catch {
-      alert("Thay đổi trạng thái thất bại.");
+      message.error("Thay đổi trạng thái thất bại.");
     }
   };
 
@@ -437,7 +431,7 @@ export function useAdminDashboard() {
         setActionSuccess("Cập nhật trạng thái báo cáo thành công!");
       }
     } catch {
-      alert("Cập nhật thất bại.");
+      message.error("Cập nhật thất bại.");
     }
   };
 
@@ -509,7 +503,7 @@ export function useAdminDashboard() {
         setNewBoxDesc("");
       }
     } catch {
-      alert("Tạo Box thất bại.");
+      message.error("Tạo Box thất bại.");
     }
   };
 
@@ -537,6 +531,8 @@ export function useAdminDashboard() {
     sellerActionLoading,
     reports,
     loadingReports,
+    reportFilter,
+    setReportFilter,
     channels,
     threads,
     loadingForum,
@@ -565,6 +561,5 @@ export function useAdminDashboard() {
     handleDeleteReportedListing,
     handleDeleteThread,
     handleCreateBoxChannel,
-    isAuthenticated,
   };
 }

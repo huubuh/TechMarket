@@ -45,7 +45,7 @@ export function OverviewKpiCards({
           className="flex flex-col rounded-[12px] border border-slate-200 bg-white p-5 shadow-xs"
         >
           <div className="flex items-start justify-between gap-2">
-            <p className="text-sm font-medium leading-6 text-slate-500">
+            <p className="line-clamp-2 min-h-12 text-sm font-medium leading-6 text-slate-500">
               {label}
             </p>
             <Icon
@@ -84,13 +84,6 @@ export function OverviewKpiCards({
               so với 7 ngày trước
             </p>
           )}
-          {key === "pendingListings" &&
-            stats &&
-            stats.pendingListings == null && (
-              <p className="mt-3 text-xs text-slate-500">
-                Chưa hỗ trợ duyệt tin
-              </p>
-            )}
         </article>
       ))}
     </section>

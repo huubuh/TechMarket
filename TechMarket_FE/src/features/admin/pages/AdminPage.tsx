@@ -3,7 +3,6 @@ import { OverviewActionQueue } from "../components/overview/OverviewActionQueue"
 import { OverviewActivityChart } from "../components/overview/OverviewActivityChart";
 import { OverviewQualityMetrics } from "../components/overview/OverviewQualityMetrics";
 import { OverviewRecentActivity } from "../components/overview/OverviewRecentActivity";
-import { OverviewQuickLinks } from "../components/overview/OverviewQuickLinks";
 import { useAdminWorkspace } from "../hooks/useAdminWorkspace";
 
 export default function AdminDashboardPage() {
@@ -36,7 +35,6 @@ export default function AdminDashboardPage() {
         events={stats?.recentActivity}
         loading={loadingStats}
       />
-      <OverviewQuickLinks />
     </div>
   );
 }
