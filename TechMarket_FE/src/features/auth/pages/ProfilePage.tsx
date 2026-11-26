@@ -73,7 +73,6 @@ export default function ProfilePage() {
 function PersonalProfilePage() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const updateUser = useAuthStore((state) => state.updateUser);
   const logout = useAuthStore((state) => state.logout);
   const queryClient = useQueryClient();
@@ -81,7 +80,6 @@ function PersonalProfilePage() {
   const [activeTab, setActiveTab] = useState<"info" | "password">("info");
   const profileQuery = useQuery({
     queryKey: authQueryKeys.profile(user?.id ?? "anonymous"),
-    enabled: isAuthenticated,
     queryFn: async () => {
       const response = await authApi.getProfile<UserProfileData>();
       if (!response.success || !response.data) {
@@ -172,10 +170,6 @@ function PersonalProfilePage() {
       }
     }
   }, []);
-
-  useEffect(() => {
-    if (!isAuthenticated) router.push("/login");
-  }, [isAuthenticated, router]);
 
   useEffect(() => {
     const data = profileQuery.data;
@@ -310,7 +304,10 @@ function PersonalProfilePage() {
           }
           actions={(
             <Button variant="ghost"
-              onClick={logout}
+              onClick={() => {
+                logout();
+                router.replace("/");
+              }}
               className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-status-danger-soft-strong hover:text-status-danger"
             >
               Đăng xuất
