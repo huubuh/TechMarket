@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Heart, ImageIcon, Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import StatusBadge from '@/components/ui/StatusBadge';
 import Link from '@/components/ui/Link';
 import { useFavoriteCounts, useFavoriteListings, useToggleFavorite } from '@/features/favorite/hooks/useFavorites';
 import type { FavoriteListing, FavoriteListingStatus } from '@/features/favorite/types';
@@ -51,8 +52,8 @@ function FavoriteRow({ item }: { item: FavoriteListing }) {
         <p className="mt-1 truncate text-xs text-slate-500">{meta}</p>
         <div className="mt-2">
           {available
-            ? <span className="inline-flex rounded-full bg-status-success-soft px-2.5 py-1 text-xs font-medium text-status-success-strong">Đang bán</span>
-            : <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{UNAVAILABLE_LABELS[listing.status] ?? 'Không còn khả dụng'}</span>}
+            ? <StatusBadge tone="success">Đang bán</StatusBadge>
+            : <StatusBadge tone="neutral">{UNAVAILABLE_LABELS[listing.status] ?? 'Không còn khả dụng'}</StatusBadge>}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {available && <Button asChild variant="outline" size="sm"><Link href={href}>Xem tin</Link></Button>}

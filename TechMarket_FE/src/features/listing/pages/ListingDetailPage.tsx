@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Navigate } from 'react-router-dom';
+import { Navigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Check,
@@ -21,7 +21,7 @@ import { useParams, useRouter } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import Link from "@/components/ui/Link";
-import PageHeader from "@/components/ui/PageHeader";
+import { requireAuth, useAuthModalStore } from "@/features/auth/authModalStore";
 import FavoriteButton from "@/features/favorite/components/FavoriteButton";
 import SellerRatingSummary from "@/features/review/components/SellerRatingSummary";
 import { listingApi } from "@/features/listing/services/listingApi";
@@ -34,7 +34,10 @@ import ListingOfferBox from "@/features/offer/components/ListingOfferBox";
 import type { Offer } from "@/features/offer/types";
 import { formatProvinceAndWard, useProvinceDetails } from "@/features/address";
 import { Button, Input, Modal, Select } from "@/components/ui/antd";
-import { formatPrice } from '@/lib/format';
+import { formatPrice } from "@/lib/format";
+import { getSpecSummary } from "@/features/listing/utils/listingSearchUtils";
+import { REPORT_REASON_OPTIONS } from "@/features/listing/config/reportReasonConfig";
+import { conditionLabel } from "@/features/listing/config/listingFormConfig";
 
 interface SpecField {
   key: string;
@@ -91,13 +94,6 @@ interface ListingDetail {
   }>;
 }
 
-const CONDITION_LABELS: Record<string, string> = {
-  NEW: "Mới",
-  LIKE_NEW: "Như mới",
-  GOOD: "Tốt",
-  FAIR: "Khá",
-};
-
 const FALLBACK_SPEC_LABELS: Record<string, string> = {
   brand: "Thương hiệu",
   model: "Model",
@@ -119,6 +115,8 @@ const HIDDEN_SPEC_KEYS = new Set([
   "warrantyMonths",
   "testDays",
   "allowCodShipping",
+  "warrantyText",
+  "testDaysText",
 ]);
 
 function formatSpecValue(value: unknown) {
@@ -163,13 +161,21 @@ function getYoutubeEmbedUrl(url: string) {
   return "";
 }
 
+function withUnit(value: unknown, label: string, unit: string) {
+  const text = String(value || "");
+  return /^\d+$/.test(text) ? `${label} ${text} ${unit}` : text;
+}
+
 export default function ListingDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const router = useRouter();
+  const openAuthModal = useAuthModalStore((state) => state.openAuthModal);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
   // Phải về tài khoản cá nhân mới mua được.
-  const actingAsShop = useActiveIdentityStore((state) => state.scope === "SHOP");
+  const actingAsShop = useActiveIdentityStore(
+    (state) => state.scope === "SHOP",
+  );
   const setScope = useActiveIdentityStore((state) => state.setScope);
   const { openDock } = useChatRealtime();
   const listingQuery = useQuery({
@@ -188,7 +194,7 @@ export default function ListingDetailPage() {
   const viewerId = user?.id;
   useEffect(() => {
     if (!viewedListingId || sellerId === viewerId) return;
-    const key = `${viewedListingId}:${viewerId ?? 'guest'}`;
+    const key = `${viewedListingId}:${viewerId ?? "guest"}`;
     if (trackedView.current === key) return;
     trackedView.current = key;
     // Lỗi thống kê không cản trở việc xem tin hoặc mua hàng.
@@ -232,12 +238,7 @@ export default function ListingDetailPage() {
         : null);
 
   const handleBuyClick = () => {
-    if (!isAuthenticated) {
-      router.push(
-        `/login?redirect=${encodeURIComponent(window.location.pathname)}`,
-      );
-      return;
-    }
+    if (!requireAuth()) return;
     setCheckoutOffer(null);
     setShowCheckoutModal(true);
   };
@@ -355,12 +356,7 @@ export default function ListingDetailPage() {
 
   const openListingChat = () => {
     if (!listing) return;
-    if (!isAuthenticated) {
-      router.push(
-        `/login?redirect=${encodeURIComponent(window.location.pathname)}`,
-      );
-      return;
-    }
+    if (!requireAuth()) return;
     openDock({
       listingId: listing.id,
       listing: {
@@ -414,140 +410,228 @@ export default function ListingDetailPage() {
     );
   }
 
-  if (listing.seller.id === user?.id && listing.status !== 'ACTIVE') {
+  if (listing.seller.id === user?.id && listing.status !== "ACTIVE") {
     return <Navigate to={`/listings/${listing.id}/edit`} replace />;
   }
 
   const contactPhone = String(
-    (listing.listingScope === "SHOP" ? listing.shop?.contactPhone : listing.seller.phone) || "",
+    (listing.listingScope === "SHOP"
+      ? listing.shop?.contactPhone
+      : listing.seller.phone) || "",
   );
-  const displayName = listing.listingScope === "SHOP" ? listing.shop?.shopName || listing.seller.fullName : listing.seller.fullName;
-  const displayAvatar = listing.listingScope === "SHOP" ? listing.shop?.avatarUrl : listing.seller.avatarUrl;
-  const condition =
-    CONDITION_LABELS[listing.itemCondition] ?? listing.itemCondition;
+  const displayName =
+    listing.listingScope === "SHOP"
+      ? listing.shop?.shopName || listing.seller.fullName
+      : listing.seller.fullName;
+  const displayAvatar =
+    listing.listingScope === "SHOP"
+      ? listing.shop?.avatarUrl
+      : listing.seller.avatarUrl;
+  const condition = conditionLabel(listing.itemCondition);
   const videoUrl =
     typeof listing.specifications?.videoUrl === "string"
       ? listing.specifications.videoUrl
       : "";
-  const warrantyInfo = String(
+  const warrantyInfo = withUnit(
     listing.specifications?.warrantyText ||
-      listing.specifications?.warrantyMonths ||
-      "",
+      listing.specifications?.warrantyMonths,
+    "Bảo hành",
+    "tháng",
   );
-  const testInfo = String(
-    listing.specifications?.testDaysText ||
-      listing.specifications?.testDays ||
-      "",
+  const testInfo = withUnit(
+    listing.specifications?.testDaysText || listing.specifications?.testDays,
+    "Bao test",
+    "ngày",
   );
   const customSpecs =
     listing.specifications?.customSpecs &&
     typeof listing.specifications.customSpecs === "object"
       ? Object.entries(
           listing.specifications.customSpecs as Record<string, unknown>,
-        ).filter(
-          ([, value]) => value !== "" && value !== null && value !== undefined,
         )
+          .filter(
+            ([, value]) =>
+              value !== "" && value !== null && value !== undefined,
+          )
+          .map(([key, value]) => ({
+            key: `custom-${key}`,
+            label: key,
+            value: formatSpecValue(value),
+          }))
       : [];
+  const allSpecs = [...specEntries, ...customSpecs];
+  const specSummary = getSpecSummary(
+    listing.category.slug,
+    listing.specifications,
+  );
+  const shortLocation =
+    listing.listingScope === "SHOP"
+      ? shopLocation || "Địa chỉ gian hàng"
+      : formatDisplayLocation(listing.city, listing.seller);
+  const canOffer =
+    !actingAsShop &&
+    listing.status === "ACTIVE" &&
+    (listing.quantity === undefined || listing.quantity > 0);
 
   return (
-    <div className="marketplace-container py-6">
-      <PageHeader
-        title="Chi tiết tin đăng"
-        actions={
-          <>
-            {!isOwnListing && <FavoriteButton listingId={listing.id} variant="labeled" />}
-            <button
-              type="button"
-              onClick={() => void handleShare()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-            >
-              {shareStatus ? (
-                <Check className="w-4 h-4 text-status-success" />
-              ) : (
-                <Share2 className="w-4 h-4" />
-              )}
-              {shareStatus || "Chia sẻ"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowReportModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-500 hover:bg-status-danger-soft-strong hover:text-status-danger"
-            >
-              <Flag className="w-4 h-4" /> Báo cáo
-            </button>
-          </>
-        }
-      />
+    <div className="pt-2 pb-6 marketplace-container">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.8fr)]">
+        <div className="min-w-0 space-y-6">
+          <div className="@container flex flex-col gap-3 lg:flex-row lg:items-start">
+            {listing.images?.length > 1 && (
+              <div className="order-2 flex max-w-full gap-2 overflow-x-auto pb-1 lg:order-1 lg:max-h-[calc((75cqw_-_45px)*4/4.75_+_36px)] lg:w-[calc((75cqw_-_45px)/4.75)] lg:shrink-0 lg:flex-col lg:gap-3 lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0 lg:[scrollbar-width:thin]">
+                {listing.images.map((image, index) => {
+                  const isActive = activeImage === image.url;
+                  return (
+                    <button
+                      key={image.id}
+                      type="button"
+                      aria-label={`Xem ảnh ${index + 1} của sản phẩm`}
+                      aria-current={isActive ? "true" : undefined}
+                      onClick={() => {
+                        setActiveImage(image.url);
+                        setPreviewImage("");
+                      }}
+                      onMouseEnter={() => setPreviewImage(image.url)}
+                      onMouseLeave={() => setPreviewImage("")}
+                      onFocus={() => setPreviewImage(image.url)}
+                      onBlur={() => setPreviewImage("")}
+                      className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-600/30 lg:h-[calc((75cqw_-_45px)/4.75)] lg:w-full`}
+                    >
+                      <img
+                        src={image.url}
+                        alt={`Ảnh ${index + 1} của ${listing.title}`}
+                        className="object-cover w-full h-full"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.8fr)]">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-          {listing.images?.length > 1 && (
-            <div className="order-2 flex max-w-full gap-2 overflow-x-auto pb-1 lg:order-1 lg:max-h-[36rem] lg:w-20 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
-              {listing.images.map((image, index) => {
-                const isActive = activeImage === image.url;
-                return (
-                  <button
-                    key={image.id}
-                    type="button"
-                    aria-label={`Xem ảnh ${index + 1} của sản phẩm`}
-                    aria-current={isActive ? "true" : undefined}
-                    onClick={() => {
-                      setActiveImage(image.url);
-                      setPreviewImage("");
+            <div className="flex-1 order-1 min-w-0 overflow-hidden bg-white border rounded-2xl border-slate-200 lg:order-2">
+              <div className="relative aspect-[4/3] bg-slate-100">
+                {displayedImage ? (
+                  <img
+                    src={displayedImage}
+                    alt={listing.title}
+                    onError={() => {
+                      if (previewImage) {
+                        setPreviewImage("");
+                      } else {
+                        setActiveImage("");
+                      }
                     }}
-                    onMouseEnter={() => setPreviewImage(image.url)}
-                    onMouseLeave={() => setPreviewImage("")}
-                    onFocus={() => setPreviewImage(image.url)}
-                    onBlur={() => setPreviewImage("")}
-                    className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600/30 ${isActive ? "border-cyan-600" : "border-transparent hover:border-slate-300"}`}
+                    className="object-cover w-full h-full"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center h-full gap-2 text-slate-400">
+                    <ImageIcon className="w-10 h-10" strokeWidth={1.4} />
+                    <span className="text-sm">Tin đăng chưa có ảnh</span>
+                  </div>
+                )}
+                <div className="absolute flex gap-2 right-3 top-3">
+                  <button
+                    type="button"
+                    onClick={() => void handleShare()}
+                    aria-label={shareStatus || "Chia sẻ tin"}
+                    title={shareStatus || "Chia sẻ tin"}
+                    className="flex items-center justify-center rounded-full shadow-sm h-9 w-9 bg-white/90 text-slate-700 hover:bg-white"
                   >
-                    <img
-                      src={image.url}
-                      alt={`Ảnh ${index + 1} của ${listing.title}`}
-                      className="object-cover w-full h-full"
-                    />
+                    {shareStatus ? (
+                      <Check className="w-4 h-4 text-status-success" />
+                    ) : (
+                      <Share2 className="w-4 h-4" />
+                    )}
                   </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="flex-1 order-1 min-w-0 overflow-hidden bg-white border rounded-2xl border-slate-200 lg:order-2">
-            <div className="relative aspect-[4/3] bg-slate-100">
-              {displayedImage ? (
-                <img
-                  src={displayedImage}
-                  alt={listing.title}
-                  onError={() => {
-                    if (previewImage) {
-                      setPreviewImage("");
-                    } else {
-                      setActiveImage("");
-                    }
-                  }}
-                  className="object-cover w-full h-full"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center h-full gap-2 text-slate-400">
-                  <ImageIcon className="w-10 h-10" strokeWidth={1.4} />
-                  <span className="text-sm">Tin đăng chưa có ảnh</span>
+                  {!isOwnListing && (
+                    <button
+                      type="button"
+                      onClick={() => setShowReportModal(true)}
+                      aria-label="Báo cáo tin"
+                      title="Báo cáo tin"
+                      className="flex items-center justify-center rounded-full shadow-sm h-9 w-9 bg-white/90 text-slate-700 hover:bg-white hover:text-status-danger"
+                    >
+                      <Flag className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
-              )}
-              <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700">
-                Cần bán
-              </span>
+              </div>
             </div>
           </div>
+
+          <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
+            <h2 className="text-base font-semibold text-slate-900">Mô tả</h2>
+            <p className="mt-4 text-sm leading-7 whitespace-pre-line text-slate-700">
+              {listing.description}
+            </p>
+          </section>
+
+          <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
+            <h2 className="text-base font-semibold text-slate-900">
+              Thông tin sản phẩm
+            </h2>
+            {allSpecs.length > 0 ? (
+              <dl className="grid mt-2 text-sm gap-x-8 sm:grid-cols-2">
+                {allSpecs.map((spec) => (
+                  <div
+                    key={spec.key}
+                    className="flex justify-between gap-4 py-3 border-b border-slate-100"
+                  >
+                    <dt className="text-slate-500">{spec.label}</dt>
+                    <dd className="font-medium text-right text-slate-800">
+                      {spec.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="mt-4 text-sm text-slate-500">
+                Người đăng chưa bổ sung thông số chi tiết.
+              </p>
+            )}
+          </section>
+
+          {videoUrl && (
+            <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                <Video className="w-5 h-5 text-cyan-600" /> Video sản phẩm
+              </h2>
+              <div className="mt-4 overflow-hidden rounded-xl bg-slate-100">
+                {getYoutubeEmbedUrl(videoUrl) ? (
+                  <div className="aspect-video">
+                    <iframe
+                      title="Video sản phẩm"
+                      src={getYoutubeEmbedUrl(videoUrl)}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : (
+                  <video controls className="w-full max-h-96">
+                    <source src={videoUrl} />
+                    Trình duyệt không hỗ trợ video.
+                  </video>
+                )}
+              </div>
+            </section>
+          )}
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <div className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
-            <p className="text-xs font-medium text-cyan-700">
-              {listing.category.name}
-            </p>
-            <h1 className="mt-2 text-xl font-semibold leading-snug text-slate-900">
-              {listing.title}
-            </h1>
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="text-xl font-semibold leading-snug text-slate-900">
+                {listing.title}
+              </h1>
+              {!isOwnListing && (
+                <FavoriteButton listingId={listing.id} className="shrink-0" />
+              )}
+            </div>
+            {specSummary && (
+              <p className="mt-1.5 text-sm text-slate-500">{specSummary}</p>
+            )}
             <p className="mt-4 text-2xl font-semibold tm-price">
               {formatPrice(listing.price)}
             </p>
@@ -557,18 +641,10 @@ export default function ListingDetailPage() {
                 <dt className="text-slate-500">Tình trạng</dt>
                 <dd className="font-medium text-slate-800">{condition}</dd>
               </div>
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-4">
                 <dt className="text-slate-500 shrink-0">Khu vực</dt>
-                <dd className="flex items-start justify-end gap-1 text-xs font-medium text-right sm:text-sm text-slate-800">
-                  <MapPin className="h-4 w-4 shrink-0 text-slate-400 mt-0.5" />
-                  <span
-                    className="leading-tight text-right break-words max-w-[210px]"
-                    title={listingLocation}
-                  >
-                    {listing.listingScope === "SHOP"
-                      ? listingLocation || "Địa chỉ gian hàng"
-                      : formatDisplayLocation(listing.city, listing.seller)}
-                  </span>
+                <dd className="font-medium text-right text-slate-800">
+                  {shortLocation}
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
@@ -581,15 +657,14 @@ export default function ListingDetailPage() {
                 <div className="flex justify-between gap-4">
                   <dt className="text-slate-500">Lượt xem</dt>
                   <dd className="font-medium text-slate-800">
-                    {(listing.viewCount ?? 0).toLocaleString('vi-VN')}
+                    {(listing.viewCount ?? 0).toLocaleString("vi-VN")}
                   </dd>
                 </div>
               )}
               {listing.quantity !== undefined && (
                 <div className="flex justify-between gap-4">
                   <dt className="text-slate-500">Số lượng</dt>
-                  <dd className="flex items-center gap-1 font-medium text-slate-800">
-                    <PackageCheck className="w-4 h-4 text-status-success" />
+                  <dd className="font-medium text-slate-800">
                     {listing.quantity}
                   </dd>
                 </div>
@@ -607,31 +682,24 @@ export default function ListingDetailPage() {
                 </button>
               </div>
             ) : (
-              <div className="mt-5 space-y-2.5">
+              <div className="mt-5 space-y-2">
                 {actingAsShop ? (
                   <button
                     type="button"
                     onClick={() => setScope("PERSONAL")}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-status-danger px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-status-danger-strong transition"
                   >
-                    <ShoppingBag className="w-5 h-5" /> Chuyển sang cá nhân để mua
+                    <ShoppingBag className="w-5 h-5" /> Chuyển sang cá nhân để
+                    mua
                   </button>
-                ) : listing.status === "ACTIVE" &&
-                (listing.quantity === undefined || listing.quantity > 0) ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleBuyClick}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-status-danger px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-status-danger-strong transition"
-                    >
-                      <ShoppingBag className="w-5 h-5" /> Đặt mua ngay
-                    </button>
-                    <ListingOfferBox
-                      listing={listing}
-                      onOpenChat={openListingChat}
-                      onBuy={openOfferCheckout}
-                    />
-                  </>
+                ) : canOffer ? (
+                  <button
+                    type="button"
+                    onClick={handleBuyClick}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-status-danger px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-status-danger-strong transition"
+                  >
+                    <ShoppingBag className="w-5 h-5" /> Đặt mua ngay
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -641,22 +709,48 @@ export default function ListingDetailPage() {
                     <ShoppingBag className="w-5 h-5" /> Sản phẩm đã hết hàng
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={openListingChat}
-                  className="flex items-center justify-center w-full gap-2 px-4 py-3 text-sm font-semibold text-white rounded-lg bg-cyan-600 hover:bg-cyan-700"
-                >
-                  <MessageCircle className="w-4 h-4" /> Chat trao đổi
-                </button>
+                <div className="grid grid-cols-2 gap-2 has-[[data-offer-state]]:grid-cols-1">
+                  {canOffer && (
+                    <ListingOfferBox
+                      listing={listing}
+                      onOpenChat={openListingChat}
+                      onBuy={openOfferCheckout}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={openListingChat}
+                    className={`flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 ${canOffer ? "" : "col-span-2"}`}
+                  >
+                    <MessageCircle className="w-4 h-4" /> Chat
+                  </button>
+                </div>
                 {contactPhone && (
                   <a
                     href={`tel:${contactPhone}`}
-                    className="flex items-center justify-center w-full gap-2 px-4 py-3 text-sm font-medium border rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
+                    className="flex items-center justify-center gap-1.5 pt-1 text-sm text-slate-600 hover:text-slate-900"
                   >
                     <Phone className="w-4 h-4" /> {contactPhone}
                   </a>
                 )}
               </div>
+            )}
+
+            {(warrantyInfo || testInfo) && (
+              <ul className="pt-4 mt-4 space-y-2 text-sm border-t border-slate-100 text-slate-600">
+                {warrantyInfo && (
+                  <li className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 shrink-0 text-slate-400" />
+                    {warrantyInfo}
+                  </li>
+                )}
+                {testInfo && (
+                  <li className="flex items-center gap-2">
+                    <PackageCheck className="w-4 h-4 shrink-0 text-slate-400" />
+                    {testInfo}
+                  </li>
+                )}
+              </ul>
             )}
           </div>
 
@@ -725,122 +819,6 @@ export default function ListingDetailPage() {
         </aside>
       </div>
 
-      <div className="grid gap-6 mt-6 lg:grid-cols-2">
-        <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
-          <h2 className="text-base font-semibold text-slate-900">Mô tả</h2>
-          <p className="mt-4 text-sm leading-7 whitespace-pre-line text-slate-700">
-            {listing.description}
-          </p>
-        </section>
-
-        <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
-          <h2 className="text-base font-semibold text-slate-900">
-            Thông tin sản phẩm
-          </h2>
-          {specEntries.length > 0 ? (
-            <dl className="mt-4 text-sm divide-y divide-slate-100">
-              {specEntries.map((spec) => (
-                <div
-                  key={spec.key}
-                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-4 py-3 first:pt-0 last:pb-0"
-                >
-                  <dt className="text-slate-500">{spec.label}</dt>
-                  <dd className="font-medium text-right text-slate-800">
-                    {spec.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="mt-4 text-sm text-slate-500">
-              Người đăng chưa bổ sung thông số chi tiết.
-            </p>
-          )}
-        </section>
-      </div>
-
-      {(videoUrl || customSpecs.length > 0) && (
-        <div className="grid gap-6 mt-6 lg:grid-cols-2">
-          {videoUrl && (
-            <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                <Video className="w-5 h-5 text-cyan-600" /> Video sản phẩm
-              </h2>
-              <div className="mt-4 overflow-hidden rounded-xl bg-slate-100">
-                {getYoutubeEmbedUrl(videoUrl) ? (
-                  <div className="aspect-video">
-                    <iframe
-                      title="Video sản phẩm"
-                      src={getYoutubeEmbedUrl(videoUrl)}
-                      className="w-full h-full"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </div>
-                ) : (
-                  <video controls className="w-full max-h-96">
-                    <source src={videoUrl} />
-                    Trình duyệt không hỗ trợ video.
-                  </video>
-                )}
-              </div>
-            </section>
-          )}
-          {customSpecs.length > 0 && (
-            <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6 lg:col-span-2">
-              <h2 className="text-base font-semibold text-slate-900">
-                Thông số bổ sung
-              </h2>
-              <dl className="grid mt-4 text-sm divide-y gap-x-8 divide-slate-100 sm:grid-cols-2 sm:divide-y-0">
-                {customSpecs.map(([key, value]) => (
-                  <div
-                    key={key}
-                    className="flex justify-between gap-4 py-3 border-b border-slate-100"
-                  >
-                    <dt className="text-slate-500">{key}</dt>
-                    <dd className="font-medium text-right text-slate-800">
-                      {formatSpecValue(value)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-        </div>
-      )}
-
-      {(warrantyInfo || testInfo) && (
-        <section className="p-5 mt-6 border rounded-2xl border-cyan-100 bg-cyan-50/60 sm:p-6">
-          <h2 className="text-base font-semibold text-slate-900">
-            Chính sách sản phẩm
-          </h2>
-          <div className="grid gap-3 mt-4 sm:grid-cols-2">
-            {warrantyInfo && (
-              <div className="flex items-center gap-3">
-                <ShieldCheck className="w-5 h-5 shrink-0 text-status-success" />
-                <div>
-                  <p className="text-xs text-slate-500">Bảo hành</p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-800">
-                    {warrantyInfo}
-                  </p>
-                </div>
-              </div>
-            )}
-            {testInfo && (
-              <div className="flex items-center gap-3">
-                <PackageCheck className="w-5 h-5 shrink-0 text-cyan-600" />
-                <div>
-                  <p className="text-xs text-slate-500">Bao test</p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-800">
-                    {testInfo}
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
       {showReportModal && (
         <Modal
           open
@@ -866,9 +844,13 @@ export default function ListingDetailPage() {
           ) : !isAuthenticated ? (
             <div className="p-4 mt-5 text-sm rounded-xl bg-slate-50 text-slate-600">
               Vui lòng{" "}
-              <Link href="/login" className="font-medium !text-slate-900 underline underline-offset-2">
+              <button
+                type="button"
+                onClick={() => openAuthModal()}
+                className="font-medium underline text-slate-900 underline-offset-2"
+              >
                 đăng nhập
-              </Link>{" "}
+              </button>{" "}
               để gửi báo cáo.
             </div>
           ) : (
@@ -879,18 +861,7 @@ export default function ListingDetailPage() {
                   className="mt-1.5 block w-full"
                   value={reportReason}
                   onChange={(reason: string) => setReportReason(reason)}
-                  options={[
-                    { value: "SCAM_FRAUD", label: "Nghi ngờ lừa đảo" },
-                    {
-                      value: "FAKE_HARDWARE",
-                      label: "Sản phẩm không đúng mô tả",
-                    },
-                    {
-                      value: "MISLEADING_PRICE",
-                      label: "Giá hoặc nội dung gây hiểu nhầm",
-                    },
-                    { value: "SPAM_OTHER", label: "Spam hoặc lý do khác" },
-                  ]}
+                  options={REPORT_REASON_OPTIONS}
                 />
               </label>
               <label className="block text-sm font-medium text-slate-700">
@@ -937,7 +908,9 @@ export default function ListingDetailPage() {
         <OrderSuccessModal
           order={createdOrder}
           onClose={() => setCreatedOrder(null)}
-          onViewOrder={() => router.push(`/my/orders?orderId=${createdOrder.id}`)}
+          onViewOrder={() =>
+            router.push(`/my/orders?orderId=${createdOrder.id}`)
+          }
         />
       )}
     </div>

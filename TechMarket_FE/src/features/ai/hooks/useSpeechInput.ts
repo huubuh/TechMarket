@@ -37,6 +37,7 @@ export function useSpeechInput(onText: (text: string) => void) {
     recognitionRef.current?.abort();
     recognitionRef.current = null;
     setListening(false);
+    setError(null);
   }, []);
 
   useEffect(() => cancel, [cancel]);

@@ -209,8 +209,8 @@ function CategoryNodeTitle({
         />
         <Button
           type="text"
-          danger
           size="small"
+          className="icon-delete-btn"
           title="Xóa danh mục"
           aria-label={`Xóa ${category.name}`}
           icon={<Trash2 className="w-4 h-4" />}

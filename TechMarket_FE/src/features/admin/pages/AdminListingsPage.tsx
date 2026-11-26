@@ -5,7 +5,7 @@ import { Button, Input, Select, Table, type TableColumnsType } from '@/component
 import ListingStatusBadge from '@/features/listing/components/ListingStatusBadge';
 import { LISTING_STATUS_LABELS } from '@/features/listing/config/listingStatusConfig';
 import type { ManagedListing } from '@/features/listing/types';
-import AdminListingReviewDrawer from '../components/AdminListingReviewDrawer';
+import AdminListingReviewModal from '../components/AdminListingReviewModal';
 import { useAdminListings } from '../hooks/useAdminListings';
 
 export default function AdminListingsPage() {
@@ -21,7 +21,7 @@ export default function AdminListingsPage() {
     { title: 'Trạng thái', key: 'status', render: (_value, listing) => <div className="flex flex-wrap gap-1"><ListingStatusBadge status={listing.status} />{listing.pendingStatus && <ListingStatusBadge status={listing.pendingStatus} revision />}</div> },
     { title: 'Giá', dataIndex: 'price', render: (price: number | null) => price == null ? 'Chưa nhập' : <span className="whitespace-nowrap tabular-nums">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price)}</span> },
     { title: 'Ngày đăng', dataIndex: 'createdAt', render: (date?: string) => date ? new Date(date).toLocaleDateString('vi-VN') : '—' },
-    { title: 'Thao tác', key: 'actions', align: 'right', render: (_value, listing) => <Button size="small" onClick={() => setSelectedId(listing.id)}>Xem / xử lý</Button> },
+    { title: 'Thao tác', key: 'actions', align: 'right', render: (_value, listing) => <Button size="small" onClick={() => setSelectedId(listing.id)}>Xem chi tiết</Button> },
   ];
   return <section className="admin-panel min-w-0 space-y-5 rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><h2 className="text-base font-semibold text-slate-900">Quản lý và duyệt tin đăng</h2>
@@ -34,6 +34,6 @@ export default function AdminListingsPage() {
     {error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-status-danger-soft p-4 text-sm text-status-danger-strong"><span>{error}</span><Button onClick={() => void retry()}>Thử lại</Button></div>
       : <Table<ManagedListing> rowKey="id" loading={loading} columns={columns} dataSource={listings} scroll={{ x: 'max-content' }} locale={{ emptyText: 'Không có tin phù hợp.' }} pagination={false} />}
     {!error && <Pagination page={page} totalPages={Math.ceil(totalElements / pageSize)} onPageChange={(nextPage) => changePage(nextPage + 1)} disabled={loading} />}
-    {selectedId && <AdminListingReviewDrawer key={selectedId} listingId={selectedId} onClose={() => setSelectedId(null)} />}
+    {selectedId && <AdminListingReviewModal key={selectedId} listingId={selectedId} onClose={() => setSelectedId(null)} />}
   </section>;
 }

@@ -25,7 +25,7 @@ function renderInline(text: string): ReactNode[] {
     const [, label, href] = link;
     const external = /^https?:\/\//.test(href);
     // Chỉ nhận đường dẫn trong trang hoặc http(s), còn lại hiện như chữ thường.
-    if (!external && !href.startsWith("/")) return label;
+    if (!external && (!href.startsWith("/") || href.startsWith("//"))) return label;
     return (
       <Link
         key={index}
@@ -50,6 +50,10 @@ export default function AiMessageText({ text }: { text: string }) {
   const flushTable = () => {
     if (table.length === 0) return;
     const [head, ...body] = table.filter((line) => !TABLE_RULE.test(line)).map(tableCells);
+    if (!head) {
+      table = [];
+      return;
+    }
     blocks.push(
       <div key={blocks.length} className="overflow-x-auto rounded-lg border border-slate-200">
         <table className="w-full border-collapse text-left text-xs">

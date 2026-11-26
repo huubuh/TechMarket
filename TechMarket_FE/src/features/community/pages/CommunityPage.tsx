@@ -5,7 +5,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@/app/hooks';
-import { useAuthStore } from '@/features/auth/authStore';
+import { requireAuth } from '@/features/auth/authModalStore';
 import {
   CheckCircle2,
   Eye,
@@ -17,7 +17,7 @@ import {
 import ImageUpload from '@/components/ui/ImageUpload';
 import { communityApi } from '@/features/community/services/communityApi';
 import { communityQueryKeys } from '@/features/community/queryKeys';
-import { Button, Input, Modal, Select } from '@/components/ui/antd';
+import { Button, Input, Modal, Select, message } from '@/components/ui/antd';
 
 interface ChannelItem {
   id: string;
@@ -53,7 +53,6 @@ const EMPTY_CHANNELS: ChannelItem[] = [];
 
 export default function VozCommunityPage() {
   const router = useRouter();
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const queryClient = useQueryClient();
 
   const channelsQuery = useQuery({
@@ -104,22 +103,16 @@ export default function VozCommunityPage() {
   const submittingThread = createThreadMutation.isPending;
 
   const handleOpenCreateModal = () => {
-    if (!isAuthenticated) {
-      alert('Vui lòng đăng nhập để lập thớt mới!');
-      return;
-    }
+    if (!requireAuth()) return;
     setShowCreateModal(true);
   };
 
   const handleCreateThread = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!isAuthenticated) {
-      alert('Vui lòng đăng nhập để lập thớt mới trên diễn đàn.');
-      return;
-    }
+    if (!requireAuth()) return;
 
     if (!selectedChannelId) {
-      alert('Vui lòng chọn Box chuyên mục.');
+      void message.error('Vui lòng chọn Box chuyên mục.');
       return;
     }
 
@@ -143,7 +136,7 @@ export default function VozCommunityPage() {
         await queryClient.invalidateQueries({ queryKey: communityQueryKeys.threads(effectiveChannelId) });
       }
     } catch {
-      alert('Lập thớt thất bại.');
+      void message.error('Lập thớt thất bại.');
     }
   };
 
@@ -157,11 +150,11 @@ export default function VozCommunityPage() {
     });
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6 lg:py-8">
-      <div className="mx-auto max-w-5xl space-y-5">
+    <div className="marketplace-container pb-12 pt-2 text-slate-900">
+      <div className="space-y-5">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">Cộng đồng công nghệ</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Cộng đồng công nghệ</h1>
             <p className="max-w-2xl text-sm leading-6 text-slate-500">
               Hỏi đáp, chia sẻ kinh nghiệm và trao đổi về linh kiện máy tính.
             </p>

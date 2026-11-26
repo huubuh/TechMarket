@@ -141,9 +141,6 @@ export default function AdminRefundsPage() {
           ]}
         />
       </div>
-      <p className="text-xs text-slate-500">
-        Đơn đã thanh toán nhưng bị hủy. Hoàn tiền cho người mua qua cổng VNPay rồi nhập mã giao dịch hoàn để đối chiếu.
-      </p>
 
       {query.isPending ? (
         <div className="flex items-center justify-center gap-2 p-12 text-xs font-semibold text-slate-500">

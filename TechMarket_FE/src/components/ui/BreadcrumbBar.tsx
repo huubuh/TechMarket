@@ -18,7 +18,7 @@ export default function BreadcrumbBar({ items }: { items: BreadcrumbItem[] }) {
 
   return (
     <nav aria-label="Đường dẫn trang">
-      <ol className="marketplace-container flex items-center gap-2 py-3 text-xs text-slate-600 sm:text-sm">
+      <ol className="marketplace-container flex items-center gap-2 py-3 text-xs font-semibold text-slate-900">
         {items.map((item, index) => {
           const current = index === items.length - 1;
           const middle = index > 0 && !current;
@@ -28,11 +28,11 @@ export default function BreadcrumbBar({ items }: { items: BreadcrumbItem[] }) {
             }>
               {index > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />}
               {current || !item.href ? (
-                <span aria-current={current ? 'page' : undefined} title={item.label} className="truncate font-medium text-slate-900">
+                <span aria-current={current ? 'page' : undefined} title={item.label} className="truncate text-slate-900">
                   {item.label}
                 </span>
               ) : (
-                <Link href={item.href} title={item.label} className="max-w-40 truncate rounded-sm hover:text-slate-900 hover:underline underline-offset-4 xl:max-w-56">
+                <Link href={item.href} title={item.label} className="max-w-40 truncate rounded-sm hover:underline underline-offset-4 xl:max-w-56">
                   {item.label}
                 </Link>
               )}

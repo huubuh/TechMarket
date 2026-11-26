@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuthStore } from '@/features/auth/authStore';
 import { authApi } from '@/features/auth/services/authApi';
+import { SUBMIT_CLASS } from './authFormStyles';
 
 const OTP_LIFETIME_SECONDS = 600;
 
@@ -164,7 +165,7 @@ export default function VerifyOtpForm({ email, onVerified }: VerifyOtpFormProps)
         <Button variant="ghost"
           type="submit"
           disabled={loading || otp.join('').length !== 6 || timer === 0}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className={SUBMIT_CLASS}
         >
           {loading ? <Loader2 aria-label="Đang xử lý" className="h-4 w-4 animate-spin" /> : 'Xác nhận'}
         </Button>

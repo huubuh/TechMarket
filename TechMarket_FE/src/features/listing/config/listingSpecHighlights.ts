@@ -5,6 +5,13 @@ interface SpecHighlight {
 }
 
 // Thông số chính hiện trên thẻ tin, theo từng danh mục.
+const MACHINE_HIGHLIGHTS: SpecHighlight[] = [
+  { key: 'cpu_tier' },
+  { key: 'gpu' },
+  { key: 'ram' },
+  { key: 'storage' },
+];
+
 export const SPEC_HIGHLIGHTS: Record<string, SpecHighlight[]> = {
   cpu: [{ key: 'model' }, { key: 'socket' }, { key: 'cores', unit: ' nhân' }],
   mainboard: [{ key: 'chipset' }, { key: 'socket' }, { key: 'form_factor' }],
@@ -19,15 +26,15 @@ export const SPEC_HIGHLIGHTS: Record<string, SpecHighlight[]> = {
   chuot: [{ key: 'connection' }, { key: 'dpi', unit: ' DPI' }],
   'tai-nghe': [{ key: 'design' }, { key: 'connection' }],
   'thiet-bi-mang': [{ key: 'type' }, { key: 'standard' }],
-  'laptop-gaming': [{ key: 'gpu' }, { key: 'refresh_rate' }, { key: 'ram' }],
-  'laptop-van-phong': [{ key: 'cpu_tier' }, { key: 'ram' }, { key: 'storage' }],
-  'laptop-sinh-vien': [{ key: 'cpu_tier' }, { key: 'ram' }, { key: 'display_size' }],
-  'laptop-mong-nhe': [{ key: 'weight_class' }, { key: 'battery_life' }, { key: 'cpu_tier' }],
-  'laptop-do-hoa': [{ key: 'gpu' }, { key: 'ram' }, { key: 'resolution' }],
-  macbook: [{ key: 'line' }, { key: 'chip' }, { key: 'ram' }, { key: 'storage' }],
-  'pc-gaming': [{ key: 'gpu' }, { key: 'cpu_tier' }, { key: 'ram' }],
-  'pc-van-phong': [{ key: 'cpu_tier' }, { key: 'ram' }, { key: 'storage' }],
-  'pc-do-hoa': [{ key: 'gpu' }, { key: 'cpu_tier' }, { key: 'ram' }],
-  'mini-pc': [{ key: 'cpu_tier' }, { key: 'ram' }, { key: 'storage' }],
-  'pc-all-in-one': [{ key: 'screen_size' }, { key: 'cpu_tier' }, { key: 'ram' }],
+  'laptop-gaming': MACHINE_HIGHLIGHTS,
+  'laptop-van-phong': MACHINE_HIGHLIGHTS,
+  'laptop-sinh-vien': MACHINE_HIGHLIGHTS,
+  'laptop-mong-nhe': MACHINE_HIGHLIGHTS,
+  'laptop-do-hoa': MACHINE_HIGHLIGHTS,
+  macbook: [{ key: 'chip' }, { key: 'ram' }, { key: 'storage' }],
+  'pc-gaming': MACHINE_HIGHLIGHTS,
+  'pc-van-phong': MACHINE_HIGHLIGHTS,
+  'pc-do-hoa': MACHINE_HIGHLIGHTS,
+  'mini-pc': MACHINE_HIGHLIGHTS,
+  'pc-all-in-one': MACHINE_HIGHLIGHTS,
 };

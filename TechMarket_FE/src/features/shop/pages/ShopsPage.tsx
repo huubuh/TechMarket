@@ -69,14 +69,14 @@ export default function ShopDirectoryPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6">
-      <div className="mx-auto max-w-[1200px] space-y-6">
+    <main className="marketplace-container pb-12 pt-2 text-slate-900">
+      <div className="space-y-6">
         <section className="space-y-5" aria-labelledby="shop-directory-title">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
               <h1
                 id="shop-directory-title"
-                className=" font-semibold text-slate-700 sm:text-3xl"
+                className="text-3xl font-bold tracking-tight text-slate-900"
               >
                 Danh sách cửa hàng
               </h1>

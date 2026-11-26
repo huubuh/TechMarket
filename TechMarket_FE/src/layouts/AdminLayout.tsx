@@ -19,7 +19,6 @@ export default function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const currentPage = adminNavigation.find((item) => item.path === pathname);
 
-  if (!workspace.isAuthenticated) return null;
   if (workspace.adminAccess === "checking") {
     return (
       <div
@@ -65,7 +64,7 @@ export default function AdminLayout() {
       >
         Đến nội dung chính
       </a>
-      <aside className="fixed bottom-6 left-6 top-6 z-30 hidden w-64 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm lg:block">
+      <aside className="fixed bottom-4 left-6 top-4 z-30 hidden w-64 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm lg:block">
         <AdminSidebar />
       </aside>
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">

@@ -1,22 +1,22 @@
 import { useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import Link from '@/components/ui/Link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import GoogleIconButton from './GoogleIconButton';
 import { useAuthStore } from '@/features/auth/authStore';
 import { authApi } from '@/features/auth/services/authApi';
-
-const INPUT_CLASS = 'w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-900 focus:ring-2 focus:ring-slate-200';
+import { INPUT_CLASS, SUBMIT_CLASS } from './authFormStyles';
 
 interface LoginFormProps {
+  defaultEmail: string;
   onSuccess: () => void;
   onVerifyEmail: (email: string) => void;
+  onForgotPassword: (email: string) => void;
 }
 
-export default function LoginForm({ onSuccess, onVerifyEmail }: LoginFormProps) {
+export default function LoginForm({ defaultEmail, onSuccess, onVerifyEmail, onForgotPassword }: LoginFormProps) {
   const setAuth = useAuthStore((state) => state.setAuth);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(defaultEmail);
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,15 +113,19 @@ export default function LoginForm({ onSuccess, onVerifyEmail }: LoginFormProps) 
             onChange={(e) => setPassword(e.target.value)}
             className={INPUT_CLASS}
           />
-          <Link href="/forgot-password" className="block text-right text-xs font-medium !text-slate-900 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900">
+          <button
+            type="button"
+            onClick={() => onForgotPassword(email)}
+            className="ml-auto block text-right text-xs font-medium text-slate-900 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+          >
             Quên mật khẩu?
-          </Link>
+          </button>
         </div>
 
         <Button variant="ghost"
           type="submit"
           disabled={loading}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className={SUBMIT_CLASS}
         >
           {loading ? <Loader2 aria-label="Đang xử lý" className="h-4 w-4 animate-spin" /> : 'Đăng nhập'}
         </Button>

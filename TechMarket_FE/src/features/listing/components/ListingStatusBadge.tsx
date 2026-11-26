@@ -1,12 +1,9 @@
-import { LISTING_STATUS_LABELS } from '../config/listingStatusConfig';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { LISTING_STATUS_LABELS, LISTING_STATUS_TONES } from '../config/listingStatusConfig';
 import type { ListingStatus } from '../types';
 
 export default function ListingStatusBadge({ status, revision = false }: { status: ListingStatus; revision?: boolean }) {
-  const color = status === 'ACTIVE' ? 'bg-status-success-soft text-status-success-strong'
-    : status === 'REJECTED' || status === 'ADMIN_HIDDEN' ? 'bg-status-danger-soft text-status-danger-strong'
-    : status === 'MODERATION' ? 'bg-status-warning-soft text-status-warning-strong'
-    : 'bg-slate-100 text-slate-600';
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${color}`}>
+  return <StatusBadge tone={LISTING_STATUS_TONES[status]}>
     {revision ? 'Bản sửa: ' : ''}{LISTING_STATUS_LABELS[status]}
-  </span>;
+  </StatusBadge>;
 }

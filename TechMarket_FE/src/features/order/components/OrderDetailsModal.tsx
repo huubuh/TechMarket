@@ -4,7 +4,8 @@ import { Modal } from '@/components/ui/antd';
 import { Button } from '@/components/ui/button';
 import OrderActionButtons from '@/features/order/components/OrderActionButtons';
 import OrderDetails from '@/features/order/components/OrderDetails';
-import { ORDER_STATUS_LABELS } from '@/features/order/config/orderStatus';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { ORDER_STATUS_LABELS, ORDER_STATUS_TONES } from '@/features/order/config/orderStatus';
 import type { OrderItemData, OrderMode, OrderStatus } from '@/features/order/services/orderApi';
 
 interface OrderDetailsModalProps {
@@ -50,8 +51,7 @@ export default function OrderDetailsModal({
               </p>
               {order && (
                 <p className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className="h-1.5 w-1.5 rounded-full bg-slate-700" />
-                  <span className="font-medium text-slate-700">{ORDER_STATUS_LABELS[order.status]}</span>
+                  <StatusBadge tone={ORDER_STATUS_TONES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</StatusBadge>
                   <span>· {new Date(order.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</span>
                 </p>
               )}

@@ -1,16 +1,21 @@
 import { AlertTriangle, Loader2 } from "lucide-react";
 import {
   Button,
+  Select,
   Table,
   type TableColumnsType,
 } from "@/components/ui/antd";
+import StatusBadge from "@/components/ui/StatusBadge";
 import type { ReportItem } from "../types";
+import { reportReasonLabel } from "@/features/listing/config/reportReasonConfig";
 import { useAdminWorkspace } from "../hooks/useAdminWorkspace";
 
 export default function AdminReportsPage() {
   const {
     reports,
     loadingReports,
+    reportFilter,
+    setReportFilter,
     handleResolveReport,
     handleDeleteReportedListing,
   } = useAdminWorkspace();
@@ -51,9 +56,7 @@ export default function AdminReportsPage() {
       dataIndex: "reason",
       key: "reason",
       render: (reason: string) => (
-        <span className="rounded border border-status-danger-border bg-status-danger-soft px-2 py-0.5 text-xs font-semibold text-status-danger-strong">
-          {reason}
-        </span>
+        <StatusBadge tone="danger">{reportReasonLabel(reason)}</StatusBadge>
       ),
     },
     {
@@ -72,18 +75,16 @@ export default function AdminReportsPage() {
       key: "status",
       render: (status: ReportItem["status"]) =>
         status === "PENDING" ? (
-          <span className="font-semibold text-status-warning">
-            Chưa xử lý ⏳
-          </span>
+          <StatusBadge tone="warning">Chưa xử lý</StatusBadge>
         ) : (
-          <span className="font-semibold text-status-success">Đã xử lý ✅</span>
+          <StatusBadge tone="success">Đã xử lý</StatusBadge>
         ),
     },
     {
       title: "Xử lý Admin",
       key: "actions",
       align: "right",
-      render: (_value, report) => (
+      render: (_value, report) => report.status !== "PENDING" ? null : (
         <div className="flex items-center justify-end gap-2">
           {report.listingId && (
             <Button
@@ -110,18 +111,31 @@ export default function AdminReportsPage() {
   return (
     <div className="admin-panel min-w-0 space-y-6 rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
       <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-        <AlertTriangle className="w-5 h-5 text-status-danger" />
+        <AlertTriangle className="w-5 h-5 text-slate-400" />
         <span>Báo cáo vi phạm</span>
       </h2>
+      <div className="max-w-xs">
+        <Select
+          aria-label="Lọc trạng thái"
+          className="block w-full"
+          value={reportFilter}
+          onChange={setReportFilter}
+          options={[
+            { value: "PENDING", label: "Chưa xử lý" },
+            { value: "DONE", label: "Đã xử lý" },
+            { value: "ALL", label: "Tất cả" },
+          ]}
+        />
+      </div>
 
       {loadingReports ? (
         <div className="flex items-center justify-center gap-2 p-12 text-xs font-semibold text-center text-slate-500">
-          <Loader2 className="w-5 h-5 text-status-danger animate-spin" /> Đang
-          tải danh sách tố cáo...
+          <Loader2 className="w-5 h-5 text-slate-400 animate-spin" /> Đang
+          tải báo cáo...
         </div>
       ) : reports.length === 0 ? (
         <div className="p-8 text-xs font-bold text-center text-slate-400">
-          Hiện chưa có báo cáo vi phạm nào từ người dùng.
+          Không có báo cáo nào ở trạng thái này.
         </div>
       ) : (
         <Table<ReportItem>

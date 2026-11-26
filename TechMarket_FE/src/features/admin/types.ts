@@ -18,8 +18,7 @@ export interface AdminStats {
   reportedListings?: number;
   approvedSellerRequests?: number;
   reviewedSellerRequests?: number;
-  pendingListings?: number | null;
-  communityReports?: number | null;
+  pendingListings?: number;
   days?: OverviewPeriod;
   from?: string;
   to?: string;

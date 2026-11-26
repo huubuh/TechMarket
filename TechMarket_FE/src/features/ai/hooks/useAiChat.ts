@@ -43,6 +43,8 @@ export function useAiChat() {
   const conversationId = useRef<string | undefined>(undefined);
   // Tăng mỗi lần bắt đầu hội thoại mới để bỏ câu trả lời về muộn của hội thoại cũ.
   const session = useRef(0);
+  // Tăng mỗi lần tải lịch sử để chỉ nhận kết quả của lần tải mới nhất.
+  const historyRequest = useRef(0);
 
   /** Trả về true khi trợ lý đã trả lời vào hội thoại đang mở. */
   const send = async (text: string, viewedListingId?: string) => {
@@ -89,6 +91,7 @@ export function useAiChat() {
   useEffect(() => useAuthStore.subscribe((state, previous) => {
     if (state.user?.id !== previous.user?.id) {
       session.current += 1;
+      historyRequest.current += 1;
       conversationId.current = undefined;
       busy.current = false;
       setMessages([]);
@@ -102,16 +105,16 @@ export function useAiChat() {
 
   const fetchHistory = async () => {
     if (busy.current) return;
-    const current = session.current;
+    const request = ++historyRequest.current;
     setHistoryLoading(true);
     setHistoryError("");
     try {
       const items = await aiApi.history();
-      if (current === session.current) setHistory(items);
+      if (request === historyRequest.current) setHistory(items);
     } catch {
-      if (current === session.current) setHistoryError("Chưa tải được lịch sử. Bạn thử lại nhé.");
+      if (request === historyRequest.current) setHistoryError("Chưa tải được lịch sử. Bạn thử lại nhé.");
     } finally {
-      if (current === session.current) setHistoryLoading(false);
+      if (request === historyRequest.current) setHistoryLoading(false);
     }
   };
 

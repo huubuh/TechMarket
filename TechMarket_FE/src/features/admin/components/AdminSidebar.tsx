@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ChevronRight, LogOut } from "lucide-react";
+import { ArrowLeft, LogOut } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Dropdown } from "@/components/ui/antd";
 import { useAuthStore } from "@/features/auth/authStore";
@@ -28,20 +28,20 @@ export default function AdminSidebar({ onNavigate }: AdminSidebarProps) {
         to="/admin"
         onClick={onNavigate}
         aria-label="TechMarket — Tổng quan quản trị"
-        className="admin-focus flex items-center justify-center rounded-xl px-1 py-3"
+        className="admin-focus flex items-center justify-center rounded-xl px-1 py-1"
       >
         <img
           src="/TechMarket.svg"
           alt="TechMarket"
           width={257}
           height={56}
-          className="h-auto w-48 max-w-full object-contain"
+          className="h-auto w-40 max-w-full object-contain"
         />
       </Link>
 
       <nav
         aria-label="Điều hướng quản trị"
-        className="mt-6 flex-1 space-y-1 overflow-y-auto px-1"
+        className="mt-4 flex-1 space-y-1 overflow-y-auto px-1"
       >
         {adminNavigation.map(({ path, label, icon: Icon }) => (
           <NavLink
@@ -50,7 +50,7 @@ export default function AdminSidebar({ onNavigate }: AdminSidebarProps) {
             end
             onClick={onNavigate}
             className={({ isActive }) =>
-              `admin-focus group flex min-h-12 items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors ${isActive ? "bg-cyan-600 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`
+              `admin-focus group flex min-h-10 items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-colors ${isActive ? "bg-cyan-600 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`
             }
           >
             {({ isActive }) => (
@@ -61,23 +61,17 @@ export default function AdminSidebar({ onNavigate }: AdminSidebarProps) {
                   aria-hidden="true"
                 />
                 <span className="flex-1">{label}</span>
-                {isActive && (
-                  <ChevronRight
-                    className="h-4 w-4 text-white/70"
-                    aria-hidden="true"
-                  />
-                )}
               </>
             )}
           </NavLink>
         ))}
       </nav>
 
-      <div className="mt-6 shrink-0 border-t border-slate-200 pt-4">
+      <div className="mt-3 shrink-0 border-t border-slate-200 pt-3">
         <Link
           to="/"
           onClick={onNavigate}
-          className="admin-focus flex min-h-11 items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+          className="admin-focus flex min-h-10 items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> TechMarket
         </Link>
@@ -104,7 +98,7 @@ export default function AdminSidebar({ onNavigate }: AdminSidebarProps) {
             aria-label="Menu tài khoản quản trị"
             aria-haspopup="menu"
             aria-expanded={accountMenuOpen}
-            className="admin-focus mt-4 flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-colors hover:bg-slate-100"
+            className="admin-focus mt-1 flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-slate-100"
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100 text-sm font-semibold text-slate-700">
               {user?.avatarUrl ? (

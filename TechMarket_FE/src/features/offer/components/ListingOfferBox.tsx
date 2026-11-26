@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { HandCoins, MessageCircle, ShoppingBag } from 'lucide-react';
-import { useRouter, useSearchParams } from '@/app/hooks';
+import { useSearchParams } from '@/app/hooks';
 import { useAuthStore } from '@/features/auth/authStore';
+import { requireAuth } from '@/features/auth/authModalStore';
 import { useChatRealtime } from '@/features/chat/realtime/ChatRealtimeContext';
 import { useActiveIdentityStore } from '@/features/identity/activeIdentityStore';
 import { formatPrice } from '@/lib/format';
@@ -19,7 +20,6 @@ interface ListingOfferBoxProps {
 }
 
 export default function ListingOfferBox({ listing, onOpenChat, onBuy }: ListingOfferBoxProps) {
-  const router = useRouter();
   const requestedOfferId = useSearchParams().get('offer');
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const userId = useAuthStore((state) => state.user?.id);
@@ -62,10 +62,7 @@ export default function ListingOfferBox({ listing, onOpenChat, onBuy }: ListingO
   }, [offer, requestedOfferId, status, onBuy]);
 
   const startOffer = () => {
-    if (!isAuthenticated) {
-      router.push(`/login?redirect=${encodeURIComponent(window.location.pathname)}`);
-      return;
-    }
+    if (!requireAuth()) return;
     createMutation.reset();
     setOffering(true);
   };
@@ -75,7 +72,7 @@ export default function ListingOfferBox({ listing, onOpenChat, onBuy }: ListingO
 
   if (offer && status === 'ACCEPTED') {
     return (
-      <div className="space-y-2">
+      <div data-offer-state="accepted" className="space-y-2">
         <p className="rounded-xl bg-status-success-soft px-3 py-2 text-xs text-status-success-strong">
           Giá đã thỏa thuận <span className="font-semibold">{formatPrice(offer.price)}</span>, đặt hàng trước{' '}
           {formatDeadline(offer.expiresAt)}
@@ -94,7 +91,7 @@ export default function ListingOfferBox({ listing, onOpenChat, onBuy }: ListingO
   if (offer && status === 'PENDING') {
     const waitingForSeller = offer.createdBy === 'BUYER';
     return (
-      <div className="space-y-2">
+      <div data-offer-state="pending" className="space-y-2">
         <p className="rounded-xl bg-status-warning-soft px-3 py-2 text-xs text-status-warning-strong">
           {waitingForSeller ? 'Bạn đã trả giá' : 'Người bán đề nghị'}{' '}
           <span className="font-semibold">{formatPrice(offer.price)}</span>
@@ -103,7 +100,7 @@ export default function ListingOfferBox({ listing, onOpenChat, onBuy }: ListingO
         <button
           type="button"
           onClick={onOpenChat}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-600 px-4 py-3 text-sm font-semibold text-cyan-700 hover:bg-cyan-50"
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
         >
           <MessageCircle className="h-4 w-4" /> {waitingForSeller ? 'Xem trong chat' : 'Trả lời trong chat'}
         </button>
@@ -116,7 +113,7 @@ export default function ListingOfferBox({ listing, onOpenChat, onBuy }: ListingO
       <button
         type="button"
         onClick={startOffer}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-600 px-4 py-3 text-sm font-semibold text-cyan-700 hover:bg-cyan-50"
+        className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
       >
         <HandCoins className="h-4 w-4" /> Trả giá
       </button>

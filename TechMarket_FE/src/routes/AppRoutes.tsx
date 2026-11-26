@@ -6,6 +6,7 @@ import AccountAreaLayout from '@/layouts/AccountAreaLayout';
 import NotFoundPage from './NotFoundPage';
 import ProtectedRoute from './ProtectedRoute';
 import FavoriteNotice from '@/features/favorite/components/FavoriteNotice';
+import AuthModal from '@/features/auth/components/AuthModal';
 
 const AdminPage = lazy(() => import('@/features/admin/pages/AdminPage'));
 const AdminLayout = lazy(() => import('@/layouts/AdminLayout'));
@@ -21,12 +22,8 @@ const CommunityPage = lazy(() => import('@/features/community/pages/CommunityPag
 const CommunityThreadPage = lazy(
   () => import('@/features/community/pages/CommunityThreadPage'),
 );
-const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswordPage'));
-const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
 const ProfilePage = lazy(() => import('@/features/auth/pages/ProfilePage'));
 const PublicProfilePage = lazy(() => import('@/features/auth/pages/PublicProfilePage'));
-const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
-const VerifyEmailPage = lazy(() => import('@/features/auth/pages/VerifyEmailPage'));
 const CreateListingPage = lazy(() => import('@/features/listing/pages/CreateListingPage'));
 const EditListingPage = lazy(() => import('@/features/listing/pages/EditListingPage'));
 const HomePage = lazy(() => import('@/features/listing/pages/HomePage'));
@@ -66,13 +63,6 @@ export default function AppRoutes() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
-      <Route element={<PublicLayout minimal />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-      </Route>
-
       <Route element={<ProtectedRoute />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminPage />} />
@@ -108,6 +98,7 @@ export default function AppRoutes() {
       </Route>
       </Routes>
       <FavoriteNotice />
+      <AuthModal />
     </Suspense>
   );
 }

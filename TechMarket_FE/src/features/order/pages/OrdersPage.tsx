@@ -19,7 +19,6 @@ import OrderCardSkeleton from '@/features/order/components/OrderCardSkeleton';
 import OrderDetailsModal from '@/features/order/components/OrderDetailsModal';
 import { useOrderManagement } from '@/features/order/hooks/useOrderManagement';
 import {
-  ORDER_STATUS_LABELS,
   ORDER_STATUS_TABS,
   SHIPPING_METHOD_LABELS,
 } from '@/features/order/config/orderStatus';
@@ -297,7 +296,6 @@ export default function OrdersPage({ mode }: { mode: OrderMode }) {
                     key={order.id}
                     order={order}
                     isSeller={mode === 'sold'}
-                    statusLabel={ORDER_STATUS_LABELS[order.status]}
                     pendingOrderIds={pendingOrderIds}
                     onUpdate={updateOrder}
                     onOpenDetails={openDetails}

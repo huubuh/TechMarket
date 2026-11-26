@@ -1,6 +1,5 @@
 import {
   Search,
-  ShieldCheck,
   CheckCircle2,
   XCircle,
   Trash2,
@@ -15,6 +14,12 @@ import {
 } from "@/components/ui/antd";
 import type { UserAdmin } from "../types";
 import { useAdminWorkspace } from "../hooks/useAdminWorkspace";
+
+const ROLE_OPTIONS = [
+  { value: "USER", label: "Người dùng" },
+  { value: "SELLER", label: "Người bán" },
+  { value: "ADMIN", label: "Admin" },
+];
 
 export default function AdminUsersPage() {
   const {
@@ -35,7 +40,7 @@ export default function AdminUsersPage() {
       key: "fullName",
       render: (_value, user) => (
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-8 h-8 overflow-hidden font-bold border rounded-full shrink-0 border-slate-300 bg-slate-100 text-cyan-700">
+          <div className="flex items-center justify-center w-8 h-8 overflow-hidden font-bold border rounded-full shrink-0 border-slate-300 bg-slate-100 text-slate-700">
             {user.avatarUrl ? (
               <img
                 src={user.avatarUrl}
@@ -61,65 +66,47 @@ export default function AdminUsersPage() {
       title: "Vai trò",
       dataIndex: "role",
       key: "role",
-      render: (role: UserAdmin["role"]) => (
-        <span
-          className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${role === "ADMIN" ? "border-cyan-200 bg-cyan-50 text-cyan-700" : role === "SELLER" ? "border-status-warning-border bg-status-warning-soft text-status-warning" : "border-slate-200 bg-slate-100 text-slate-700"}`}
-        >
-          {role}
-        </span>
+      render: (_value, user) => (
+        <Select
+          size="small"
+          className="w-32"
+          value={user.role}
+          aria-label={`Vai trò của ${user.fullName}`}
+          onChange={(role: UserAdmin["role"]) => handleRoleChange(user.id, role)}
+          options={ROLE_OPTIONS}
+        />
       ),
     },
     {
       title: "Xác thực",
       dataIndex: "isVerified",
       key: "isVerified",
-      render: (isVerified: boolean) =>
-        isVerified ? (
-          <span className="flex items-center gap-1 font-medium text-status-success">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Đã xác thực
-          </span>
-        ) : (
-          <span className="flex items-center gap-1 font-medium text-status-warning">
-            <XCircle className="h-3.5 w-3.5" /> Chưa xác thực
-          </span>
-        ),
+      render: (isVerified: boolean, user) => (
+        <button
+          type="button"
+          title="Bấm để đổi trạng thái xác thực"
+          aria-label={`Đổi trạng thái xác thực của ${user.fullName}`}
+          onClick={() => handleToggleVerify(user.id)}
+          className={`admin-focus flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-medium transition-colors hover:bg-slate-100 ${isVerified ? "text-status-success" : "text-status-warning"}`}
+        >
+          {isVerified ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+          {isVerified ? "Đã xác thực" : "Chưa xác thực"}
+        </button>
+      ),
     },
     {
       title: "Thao tác",
       key: "actions",
       align: "right",
       render: (_value, user) => (
-        <div className="flex items-center justify-end gap-2">
-          <Select
-            size="small"
-            value={user.role}
-            aria-label={`Vai trò của ${user.fullName}`}
-            onChange={(role: UserAdmin["role"]) =>
-              handleRoleChange(user.id, role)
-            }
-            options={[
-              { value: "USER", label: "USER" },
-              { value: "SELLER", label: "SELLER" },
-              { value: "ADMIN", label: "ADMIN" },
-            ]}
-          />
-          <Button
-            type="text"
-            title="Bật/Tắt xác thực"
-            aria-label={`Bật hoặc tắt xác thực cho ${user.fullName}`}
-            className="!text-cyan-700 hover:!bg-cyan-50"
-            icon={<ShieldCheck className="w-4 h-4" />}
-            onClick={() => handleToggleVerify(user.id)}
-          />
-          <Button
-            type="text"
-            danger
-            title="Xóa người dùng"
-            aria-label={`Xóa người dùng ${user.fullName}`}
-            icon={<Trash2 className="w-4 h-4" />}
-            onClick={() => handleDeleteUser(user.id)}
-          />
-        </div>
+        <Button
+          type="text"
+          title="Xóa người dùng"
+          aria-label={`Xóa người dùng ${user.fullName}`}
+          className="icon-delete-btn"
+          icon={<Trash2 className="w-4 h-4" />}
+          onClick={() => handleDeleteUser(user.id)}
+        />
       ),
     },
   ];

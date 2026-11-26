@@ -54,7 +54,6 @@ export default function EditListingPage() {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const user = useAuthStore((state) => state.user);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const setScope = useActiveIdentityStore((state) => state.setScope);
   const categoriesQuery = useQuery({
     queryKey: listingQueryKeys.categories,
@@ -316,10 +315,6 @@ export default function EditListingPage() {
     if (primaryPending) return;
     const saveAsDraft = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'draft';
     const stockOnly = revisionPending;
-    if (!isAuthenticated) {
-      router.push("/login");
-      return;
-    }
     if (!saveAsDraft && !stockOnly && !selectedCategoryId) {
       setError("Vui lòng chọn danh mục.");
       return;

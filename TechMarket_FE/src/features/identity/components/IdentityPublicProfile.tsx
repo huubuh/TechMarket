@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { MapPin, Package, ShieldCheck, Star } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { formatPrice } from '@/lib/format';
+import { conditionLabel } from '@/features/listing/config/listingFormConfig';
 
 export interface PublicListingCardData {
   id: string;
@@ -168,7 +169,7 @@ export function IdentityPublicListingGrid({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {listings.map((listing) => {
         const imageUrl = listing.primaryImageUrl
           ?? listing.images?.find((image) => image.isPrimary)?.url
@@ -200,7 +201,9 @@ export function IdentityPublicListingGrid({
               <h2 className="line-clamp-2 min-h-10 text-sm font-medium text-slate-900">{listing.title}</h2>
               <p className="tm-price font-semibold">{formatPrice(listing.price)}</p>
               <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                <span className="truncate">{listing.itemCondition}</span>
+                <span className="truncate">
+                  {conditionLabel(listing.itemCondition)}
+                </span>
                 {listing.city && (
                   <span className="flex shrink-0 items-center gap-1">
                     <MapPin className="h-3.5 w-3.5" aria-hidden="true" />

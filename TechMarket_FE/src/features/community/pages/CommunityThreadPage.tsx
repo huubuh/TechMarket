@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@/app/hooks';
 import { useAuthStore } from '@/features/auth/authStore';
+import { requireAuth, useAuthModalStore } from '@/features/auth/authModalStore';
 import Link from '@/components/ui/Link';
+import { message } from '@/components/ui/antd';
 import {
   CheckCircle2,
   Eye,
@@ -48,6 +50,7 @@ interface ThreadReply {
 export default function VozThreadDetailPage() {
   const { id: threadId = '' } = useParams<{ id: string }>();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const openAuthModal = useAuthModalStore((state) => state.openAuthModal);
   const queryClient = useQueryClient();
 
   const threadQuery = useQuery({
@@ -122,10 +125,7 @@ export default function VozThreadDetailPage() {
   const submittingReply = createReplyMutation.isPending;
 
   const handleToggleUng = async () => {
-    if (!isAuthenticated) {
-      alert('Vui lòng đăng nhập để thả "Ưng" cho thớt!');
-      return;
-    }
+    if (!requireAuth()) return;
 
     try {
       await toggleLikeMutation.mutateAsync();
@@ -135,10 +135,7 @@ export default function VozThreadDetailPage() {
   };
 
   const handleToggleGach = () => {
-    if (!isAuthenticated) {
-      alert('Vui lòng đăng nhập để ném "Gạch"!');
-      return;
-    }
+    if (!requireAuth()) return;
     const nextGach = !isGach;
     setIsGach(nextGach);
     setGachCount((previous) => (nextGach ? previous + 1 : Math.max(0, previous - 1)));
@@ -152,10 +149,7 @@ export default function VozThreadDetailPage() {
 
   const handleSendReply = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!isAuthenticated) {
-      alert('Vui lòng đăng nhập để gửi bình luận trả lời thớt.');
-      return;
-    }
+    if (!requireAuth()) return;
 
     if (!replyText.trim()) return;
 
@@ -167,7 +161,7 @@ export default function VozThreadDetailPage() {
         setTimeout(() => setToastMessage(null), 2500);
       }
     } catch {
-      alert('Đăng trả lời thất bại.');
+      void message.error('Đăng trả lời thất bại.');
     }
   };
 
@@ -424,12 +418,13 @@ export default function VozThreadDetailPage() {
             ) : (
               <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
                 <p>Bạn cần đăng nhập để tham gia thảo luận.</p>
-                <Link
-                  href="/login"
+                <button
+                  type="button"
+                  onClick={() => openAuthModal()}
                   className="mt-3 inline-flex rounded-lg bg-cyan-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-cyan-700"
                 >
                   Đăng nhập
-                </Link>
+                </button>
               </div>
             )}
           </div>

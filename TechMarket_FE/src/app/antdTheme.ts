@@ -93,6 +93,7 @@ export function createAntdTheme(): ThemeConfig {
         activeOutlineColor: focusRing,
         optionSelectedBg: page,
         optionActiveBg: page,
+        controlItemBgActiveHover: borderLight,
         borderRadius: 12,
         borderRadiusLG: 16,
         borderRadiusSM: 8,

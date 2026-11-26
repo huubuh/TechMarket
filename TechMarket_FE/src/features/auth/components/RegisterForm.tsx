@@ -5,8 +5,7 @@ import { Input } from '@/components/ui/input';
 import GoogleIconButton from './GoogleIconButton';
 import { useAuthStore } from '@/features/auth/authStore';
 import { authApi } from '@/features/auth/services/authApi';
-
-const INPUT_CLASS = 'w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-900 focus:ring-2 focus:ring-slate-200';
+import { INPUT_CLASS, SUBMIT_CLASS } from './authFormStyles';
 
 interface RegisterFormProps {
   onRegistered: (email: string) => void;
@@ -124,7 +123,7 @@ export default function RegisterForm({ onRegistered, onGoogleSuccess }: Register
         <Button variant="ghost"
           type="submit"
           disabled={loading}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className={SUBMIT_CLASS}
         >
           {loading ? <Loader2 aria-label="Đang xử lý" className="h-4 w-4 animate-spin" /> : 'Đăng ký'}
         </Button>

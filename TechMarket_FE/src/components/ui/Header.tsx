@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Globe2,
   LogOut,
@@ -20,10 +21,14 @@ import {
 
 import { useAuthStore } from "@/features/auth/authStore";
 import { useAuthModalStore } from "@/features/auth/authModalStore";
-import AuthModal from "@/features/auth/components/AuthModal";
 import { useActiveIdentity } from "@/features/identity/useActiveIdentity";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { useShopScopeAction } from "@/features/identity/hooks/useShopScopeAction";
+import IdentitySwitchOverlay, {
+  type IdentitySwitchTarget,
+} from "@/features/identity/components/IdentitySwitchOverlay";
+import { shopQueryKeys } from "@/features/shop/queryKeys";
+import type { ShopData } from "@/features/shop/types";
 import {
   SCOPE_ISSUE_MESSAGES,
   type ScopeIssue,
@@ -41,6 +46,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+
+const MIN_SWITCH_MS = 700;
+const waitFor = (ms: number) =>
+  new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 const NAV_ITEMS = [
   { label: "Tin đăng", href: "/listings", icon: FileText },
@@ -75,14 +84,22 @@ export default function Header() {
   const userRole = normalizeUserRole(user?.role);
   // Chế độ cửa hàng mở trang cửa hàng.
   const publicPageHref = isShop
-    ? identity.shop?.id ? `/shops/${identity.shop.id}` : null
-    : user?.id != null ? `/users/${user.id}` : null;
+    ? identity.shop?.id
+      ? `/shops/${identity.shop.id}`
+      : null
+    : user?.id != null
+      ? `/users/${user.id}`
+      : null;
   const createListingHref = "/listings/create";
   const chatHref = "/chat";
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [switchError, setSwitchError] = useState<ScopeIssue | null>(null);
+  const [switchTarget, setSwitchTarget] = useState<IdentitySwitchTarget | null>(
+    null,
+  );
+  const queryClient = useQueryClient();
 
   const closeMenus = () => {
     setIsMenuOpen(false);
@@ -130,26 +147,59 @@ export default function Header() {
     navigate("/");
   };
 
+  const readCachedShop = () =>
+    user?.id
+      ? queryClient.getQueryData<ShopData | null>(shopQueryKeys.shop(user.id))
+      : null;
+
+  // Hiện màn hình chuyển tiếp
   const handleSwitchIdentity = async () => {
     setSwitchError(null);
-    if (isShop) {
-      setShowUserMenu(false);
-      setIsMenuOpen(false);
-      setScope("PERSONAL");
-      navigate("/");
-      return;
+    closeMenus();
+    try {
+      if (isShop) {
+        setSwitchTarget({
+          name: user?.fullName || "tài khoản cá nhân",
+          avatarUrl: user?.avatarUrl,
+          isShop: false,
+        });
+        await waitFor(MIN_SWITCH_MS);
+        setScope("PERSONAL");
+        navigate("/");
+        return;
+      }
+      const cachedShop = readCachedShop();
+      setSwitchTarget({
+        name: cachedShop?.shopName || "cửa hàng của bạn",
+        avatarUrl: cachedShop?.avatarUrl,
+        isShop: true,
+      });
+      const [result] = await Promise.all([
+        activateShop().then((activation) => {
+          const shop = readCachedShop();
+          if (activation.status === "activated" && shop) {
+            setSwitchTarget({
+              name: shop.shopName,
+              avatarUrl: shop.avatarUrl,
+              isShop: true,
+            });
+          }
+          return activation;
+        }),
+        waitFor(MIN_SWITCH_MS),
+      ]);
+      if (result.status === "activated") {
+        navigate("/");
+      } else if (result.status !== "stale") {
+        if (result.issue === "SHOP_MISSING") navigate("/seller/register");
+        else {
+          setSwitchError(result.issue);
+          setShowUserMenu(true);
+        }
+      }
+    } finally {
+      setSwitchTarget(null);
     }
-    const result = await activateShop();
-    if (result.status === "stale") return;
-    if (result.status === "activated") {
-      setShowUserMenu(false);
-      setIsMenuOpen(false);
-      navigate("/");
-    } else if (result.issue === "SHOP_MISSING") {
-      setShowUserMenu(false);
-      setIsMenuOpen(false);
-      navigate("/seller/register");
-    } else setSwitchError(result.issue);
   };
 
   const openBoughtOrders = () => {
@@ -166,7 +216,7 @@ export default function Header() {
     <header className="sticky top-0 z-50 bg-white border-b border-slate-200 text-slate-900">
       {/* ================= DESKTOP HEADER ================= */}
 
-      <div className="marketplace-container pt-1">
+      <div className="pt-1 marketplace-container">
         <div className="relative flex items-center gap-5 h-14">
           {/* ================= LEFT ================= */}
 
@@ -242,9 +292,9 @@ export default function Header() {
                 onClick={() => openAuthModal()}
                 aria-label="Đăng nhập hoặc đăng ký"
                 title="Đăng nhập hoặc đăng ký"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 hover:shadow-sm"
+                className="flex items-center justify-center w-10 h-10 transition border rounded-full border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 hover:shadow-sm"
               >
-                <UserIcon className="h-5 w-5" />
+                <UserIcon className="w-5 h-5" />
               </button>
             )}
           </div>
@@ -267,13 +317,17 @@ export default function Header() {
                 <button
                   type="button"
                   aria-label="Menu tài khoản"
-                  className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full lg:ml-0"
+                  className="flex items-center justify-center w-10 h-10 ml-auto rounded-full shrink-0 lg:ml-0"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-cyan-50 text-sm font-semibold text-cyan-700">
+                  <span className="flex items-center justify-center w-10 h-10 overflow-hidden text-sm font-semibold rounded-full shrink-0 bg-cyan-50 text-cyan-700">
                     {avatarUrl ? (
-                      <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                      <img
+                        src={avatarUrl}
+                        alt=""
+                        className="object-cover w-full h-full"
+                      />
                     ) : isShop ? (
-                      <Store className="h-4 w-4" aria-hidden="true" />
+                      <Store className="w-4 h-4" aria-hidden="true" />
                     ) : (
                       displayName?.charAt(0).toUpperCase() || "U"
                     )}
@@ -284,38 +338,65 @@ export default function Header() {
                 {publicPageHref && (
                   <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
                     <Link href={publicPageHref} onClick={closeMenus}>
-                      <UserIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                      <UserIcon
+                        className="w-4 h-4 text-slate-500"
+                        aria-hidden="true"
+                      />
                       {isShop ? "Trang cửa hàng" : "Trang cá nhân"}
                     </Link>
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
-                  <Link href={`/my/listings?scope=${isShop ? "SHOP" : "PERSONAL"}`} onClick={closeMenus}>
-                    <Package className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  <Link
+                    href={`/my/listings?scope=${isShop ? "SHOP" : "PERSONAL"}`}
+                    onClick={closeMenus}
+                  >
+                    <Package
+                      className="w-4 h-4 text-slate-500"
+                      aria-hidden="true"
+                    />
                     Quản lý tin
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
                   <Link href="/favorites" onClick={closeMenus}>
-                    <Heart className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    <Heart
+                      className="w-4 h-4 text-slate-500"
+                      aria-hidden="true"
+                    />
                     Yêu thích
                   </Link>
                 </DropdownMenuItem>
                 {/* Đơn mua thuộc tài khoản cá nhân nên chỉ hiện khi đang ở chế độ cá nhân. */}
                 {!isShop && (
-                  <DropdownMenuItem onSelect={openBoughtOrders} className="gap-2.5 px-3 py-2.5">
-                    <FileText className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  <DropdownMenuItem
+                    onSelect={openBoughtOrders}
+                    className="gap-2.5 px-3 py-2.5"
+                  >
+                    <FileText
+                      className="w-4 h-4 text-slate-500"
+                      aria-hidden="true"
+                    />
                     Đơn mua
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onSelect={openSoldOrders} className="gap-2.5 px-3 py-2.5">
-                  <TrendingUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                <DropdownMenuItem
+                  onSelect={openSoldOrders}
+                  className="gap-2.5 px-3 py-2.5"
+                >
+                  <TrendingUp
+                    className="w-4 h-4 text-slate-500"
+                    aria-hidden="true"
+                  />
                   Đơn bán
                 </DropdownMenuItem>
                 {userRole === "ADMIN" && (
                   <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
                     <Link href="/admin" onClick={closeMenus}>
-                      <ShieldCheck className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                      <ShieldCheck
+                        className="w-4 h-4 text-slate-500"
+                        aria-hidden="true"
+                      />
                       Quản trị
                     </Link>
                   </DropdownMenuItem>
@@ -329,18 +410,27 @@ export default function Header() {
                     }}
                     className="gap-2.5 px-3 py-2.5"
                   >
-                    <Store className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    <Store
+                      className="w-4 h-4 text-slate-500"
+                      aria-hidden="true"
+                    />
                     {isShop ? "Chuyển về cá nhân" : "Chuyển sang cửa hàng"}
                   </DropdownMenuItem>
                 )}
                 {switchError && (
-                  <p role="alert" className="px-3 py-2 text-xs text-status-danger">
+                  <p
+                    role="alert"
+                    className="px-3 py-2 text-xs text-status-danger"
+                  >
                     {SCOPE_ISSUE_MESSAGES[switchError]}
                   </p>
                 )}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={handleLogout} className="gap-2.5 px-3 py-2.5 text-status-danger focus:bg-status-danger-soft-strong focus:text-status-danger">
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                <DropdownMenuItem
+                  onSelect={handleLogout}
+                  className="gap-2.5 px-3 py-2.5 text-status-danger focus:bg-status-danger-soft-strong focus:text-status-danger"
+                >
+                  <LogOut className="w-4 h-4" aria-hidden="true" />
                   Đăng xuất
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -412,7 +502,7 @@ export default function Header() {
 
       {isMenuOpen && (
         <div className="bg-white border-t border-slate-100 lg:hidden">
-          <div className="marketplace-container py-4">
+          <div className="py-4 marketplace-container">
             {/* Mobile Search */}
             <form onSubmit={handleSearch} className="relative mb-3">
               <label htmlFor="mobile-search" className="sr-only">
@@ -523,8 +613,6 @@ export default function Header() {
                     <Plus className="w-4 h-4" />
                     Đăng tin
                   </Link>
-
-
                 </>
               ) : (
                 <button
@@ -535,7 +623,7 @@ export default function Header() {
                   }}
                   className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-cyan-600 px-3 py-2.5 text-sm font-semibold text-white"
                 >
-                  <UserIcon className="h-4 w-4" />
+                  <UserIcon className="w-4 h-4" />
                   Đăng nhập / Đăng ký
                 </button>
               )}
@@ -543,7 +631,7 @@ export default function Header() {
           </div>
         </div>
       )}
-      {!isAuthenticated && <AuthModal />}
+      <IdentitySwitchOverlay target={switchTarget} />
     </header>
   );
 }

@@ -2,7 +2,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock3,
-  MessageCircleWarning,
   ShieldAlert,
   Store,
 } from "lucide-react";
@@ -25,7 +24,6 @@ export function OverviewActionQueue({
       count: stats?.pendingSellerRequests,
       path: "/admin/sellers",
       icon: Store,
-      unsupported: false,
     },
     {
       key: "listings",
@@ -33,7 +31,6 @@ export function OverviewActionQueue({
       count: stats?.pendingListings,
       path: "/admin/listings",
       icon: Clock3,
-      unsupported: true,
     },
     {
       key: "reports",
@@ -41,25 +38,11 @@ export function OverviewActionQueue({
       count: stats?.unresolvedReports,
       path: "/admin/reports",
       icon: ShieldAlert,
-      unsupported: false,
-    },
-    {
-      key: "community",
-      label: "Báo cáo cộng đồng",
-      count: stats?.communityReports,
-      path: "/admin/community",
-      icon: MessageCircleWarning,
-      unsupported: true,
     },
   ];
-  const total =
-    stats?.pendingSellerRequests !== undefined &&
-    stats.unresolvedReports !== undefined
-      ? stats.pendingSellerRequests +
-        stats.unresolvedReports +
-        (stats.pendingListings ?? 0) +
-        (stats.communityReports ?? 0)
-      : null;
+  const total = items.every((item) => item.count !== undefined)
+    ? items.reduce((sum, item) => sum + (item.count ?? 0), 0)
+    : null;
   return (
     <section
       aria-labelledby="overview-queue-title"
@@ -83,20 +66,17 @@ export function OverviewActionQueue({
           </span>
         )}
       </div>
-      <div className="grid gap-x-6 px-5 py-2 sm:grid-cols-2 sm:px-6 xl:grid-cols-4">
-        {items.map(({ key, label, count, path, icon: Icon, unsupported }) => {
+      <div className="grid gap-x-6 px-5 py-2 sm:grid-cols-3 sm:px-6">
+        {items.map(({ key, label, count, path, icon: Icon }) => {
           const content = (
             <>
               <Icon
-                className={`h-5 w-5 shrink-0 ${count ? "text-status-warning" : "text-slate-400"}`}
+                className="h-5 w-5 shrink-0 text-slate-900"
                 strokeWidth={1.6}
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-800">{label}</p>
-                {!loading && stats && unsupported && count == null && (
-                  <p className="mt-1 text-xs text-slate-500">Chưa hỗ trợ</p>
-                )}
               </div>
               {loading ? (
                 <Skeleton.Input
@@ -106,7 +86,7 @@ export function OverviewActionQueue({
                 />
               ) : (
                 <span
-                  className={`text-xl font-semibold tabular-nums ${count ? "text-status-warning-strong" : "text-slate-500"}`}
+                  className="text-xl font-semibold tabular-nums text-slate-900"
                 >
                   {formatOverviewCount(count)}
                 </span>

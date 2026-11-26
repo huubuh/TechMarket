@@ -8,8 +8,21 @@ import {
   type TableColumnsType,
 } from "@/components/ui/antd";
 import { formatProvinceAndWard, joinAddressParts, useProvinceDetails } from "@/features/address";
+import StatusBadge, { type StatusTone } from "@/components/ui/StatusBadge";
 import type { SellerRequestItem } from "../types";
 import { useAdminWorkspace } from "../hooks/useAdminWorkspace";
+
+const SELLER_STATUS_LABELS: Record<SellerRequestItem["status"], string> = {
+  PENDING: "Chờ duyệt",
+  APPROVED: "Đã duyệt",
+  REJECTED: "Bị từ chối",
+};
+
+const SELLER_STATUS_TONES: Record<SellerRequestItem["status"], StatusTone> = {
+  PENDING: "warning",
+  APPROVED: "success",
+  REJECTED: "danger",
+};
 
 function SellerAddress({ request }: { request: SellerRequestItem }) {
   const { province } = useProvinceDetails(request.provinceCode);
@@ -36,7 +49,7 @@ export default function AdminSellersPage() {
 
   const sellerColumns: TableColumnsType<SellerRequestItem> = [
     {
-      title: "Chủ Shop",
+      title: "Chủ cửa hàng",
       key: "owner",
       render: (_value, request) => (
         <div>
@@ -53,7 +66,7 @@ export default function AdminSellersPage() {
       dataIndex: "shopName",
       key: "shopName",
       render: (shopName: string) => (
-        <span className="font-semibold text-status-warning">{shopName}</span>
+        <span className="font-semibold text-slate-900">{shopName}</span>
       ),
     },
     {
@@ -77,25 +90,13 @@ export default function AdminSellersPage() {
       dataIndex: "status",
       key: "status",
       render: (status: SellerRequestItem["status"]) => (
-        <span
-          className={
-            status === "PENDING"
-              ? "font-medium text-status-warning"
-              : status === "APPROVED"
-                ? "font-medium text-status-success"
-                : "font-medium text-slate-600"
-          }
-        >
-          {status === "PENDING"
-            ? "Chờ duyệt"
-            : status === "APPROVED"
-              ? "Đã duyệt"
-              : "Bị từ chối"}
-        </span>
+        <StatusBadge tone={SELLER_STATUS_TONES[status]}>
+          {SELLER_STATUS_LABELS[status]}
+        </StatusBadge>
       ),
     },
     {
-      title: "Hành động Admin",
+      title: "Thao tác",
       key: "actions",
       align: "right",
       render: (_value, request) => (
@@ -109,13 +110,13 @@ export default function AdminSellersPage() {
   return (
     <div className="admin-panel min-w-0 space-y-6 rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
       <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-        <Store className="w-5 h-5 text-status-warning" />
-        <span>Đơn đăng ký người bán</span>
+        <Store className="w-5 h-5 text-slate-400" />
+        <span>Hồ sơ mở cửa hàng</span>
       </h2>
-      <label className="block max-w-xs text-xs font-semibold text-slate-600">
-        Lọc trạng thái
+      <div className="max-w-xs">
         <Select
-          className="block w-full mt-1"
+          aria-label="Lọc trạng thái"
+          className="block w-full"
           value={sellerStatusFilter || "ALL"}
           onChange={(status: string) => {
             const nextStatus = status === "ALL" ? "" : status;
@@ -124,21 +125,19 @@ export default function AdminSellersPage() {
           }}
           options={[
             { value: "ALL", label: "Tất cả" },
-            { value: "PENDING", label: "Chờ duyệt" },
-            { value: "APPROVED", label: "Đã duyệt" },
-            { value: "REJECTED", label: "Bị từ chối" },
+            ...Object.entries(SELLER_STATUS_LABELS).map(([value, label]) => ({ value, label })),
           ]}
         />
-      </label>
+      </div>
 
       {loadingSellers ? (
         <div className="flex items-center justify-center gap-2 p-12 text-xs font-semibold text-center text-slate-500">
-          <Loader2 className="w-5 h-5 text-status-warning animate-spin" /> Đang
-          tải danh sách đăng ký Seller...
+          <Loader2 className="w-5 h-5 text-slate-400 animate-spin" /> Đang
+          tải hồ sơ mở cửa hàng...
         </div>
       ) : sellerRequests.length === 0 ? (
         <div className="p-8 text-xs font-bold text-center text-slate-400">
-          Hiện tại không có đơn đăng ký Seller nào.
+          Không có hồ sơ nào ở trạng thái này.
         </div>
       ) : (
         <Table<SellerRequestItem>
@@ -186,7 +185,7 @@ export default function AdminSellersPage() {
               <div>
                 <dt className="text-slate-500">Trạng thái</dt>
                 <dd className="font-semibold">
-                  {selectedSellerRequest.status}
+                  {SELLER_STATUS_LABELS[selectedSellerRequest.status]}
                 </dd>
               </div>
               <div>
