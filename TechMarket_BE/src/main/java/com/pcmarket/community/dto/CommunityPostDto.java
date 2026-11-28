@@ -10,13 +10,14 @@ public class CommunityPostDto {
     private String id;
     private String channelId;
     private String channelName;
+    private String channelSlug;
     private String authorId;
     private String authorFullName;
     private String authorAvatarUrl;
-    private String prefix;
     private String title;
     private String content;
     private String imageUrl;
+    private LinkedListingSummaryDto linkedListing;
     private Integer viewCount;
     private Integer likeCount;
     private Boolean isPinned;

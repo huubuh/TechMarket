@@ -2,8 +2,9 @@ package com.pcmarket.community.controller;
 
 import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.common.dto.ApiResponse;
+import com.pcmarket.community.dto.CommunityChannelDto;
+import com.pcmarket.community.dto.CommunityPostDto;
 import com.pcmarket.community.dto.CreateCommunityChannelDto;
-import com.pcmarket.community.entity.CommunityChannel;
 import com.pcmarket.community.service.CommunityService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,10 +24,23 @@ public class AdminCommunityController {
     private final CommunityService communityService;
 
     @PostMapping("/channels")
-    public ResponseEntity<ApiResponse<CommunityChannel>> createChannel(
+    public ResponseEntity<ApiResponse<CommunityChannelDto>> createChannel(
             @Valid @RequestBody CreateCommunityChannelDto dto) {
-        CommunityChannel channel = communityService.createChannel(dto);
-        return ResponseEntity.ok(ApiResponse.success("Tạo kênh cộng đồng thành công!", channel));
+        CommunityChannelDto channel = communityService.createChannel(dto);
+        return ResponseEntity.ok(ApiResponse.success("Tạo chuyên mục thành công!", channel));
+    }
+
+    @DeleteMapping("/channels/{channelId}")
+    public ResponseEntity<ApiResponse<Void>> deleteChannel(@PathVariable UUID channelId) {
+        communityService.deleteChannel(channelId);
+        return ResponseEntity.ok(ApiResponse.success("Đã xóa chuyên mục.", null));
+    }
+
+    @PatchMapping("/posts/{postId}/pin")
+    public ResponseEntity<ApiResponse<CommunityPostDto>> togglePinPost(@PathVariable UUID postId) {
+        CommunityPostDto post = communityService.togglePinPost(postId);
+        String msg = Boolean.TRUE.equals(post.getIsPinned()) ? "Đã ghim bài viết." : "Đã bỏ ghim bài viết.";
+        return ResponseEntity.ok(ApiResponse.success(msg, post));
     }
 
     @DeleteMapping("/posts/{postId}")
@@ -34,6 +48,6 @@ public class AdminCommunityController {
             @AuthenticationPrincipal CustomUserDetails currentUser,
             @PathVariable UUID postId) {
         communityService.deletePost(postId, currentUser.getId(), true);
-        return ResponseEntity.ok(ApiResponse.success("Xóa bài viết vi phạm thành công!", null));
+        return ResponseEntity.ok(ApiResponse.success("Đã xóa bài viết vi phạm.", null));
     }
 }

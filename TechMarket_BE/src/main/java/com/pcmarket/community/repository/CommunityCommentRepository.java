@@ -9,4 +9,5 @@ import java.util.UUID;
 public interface CommunityCommentRepository extends JpaRepository<CommunityComment, UUID> {
     List<CommunityComment> findByPostIdOrderByCreatedAtAsc(UUID postId);
     long countByPostId(UUID postId);
+    void deleteByParentCommentId(UUID parentCommentId);
 }

@@ -1,5 +1,6 @@
 package com.pcmarket.community.entity;
 
+import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
@@ -30,6 +31,10 @@ public class CommunityPost {
     @JoinColumn(name = "author_id", nullable = false)
     private User author;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "linked_listing_id")
+    private Listing linkedListing;
+
     @Column(nullable = false)
     private String title;
 
@@ -40,8 +45,7 @@ public class CommunityPost {
     private String imageUrl;
 
     @Column(name = "prefix")
-    @Builder.Default
-    private String prefix = "[Tư vấn]";
+    private String prefix;
 
     @Column(name = "view_count")
     @Builder.Default

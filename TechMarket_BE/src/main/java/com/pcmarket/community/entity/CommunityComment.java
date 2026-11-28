@@ -30,8 +30,19 @@ public class CommunityComment {
     @JoinColumn(name = "author_id", nullable = false)
     private User author;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_comment_id")
+    private CommunityComment parentComment;
+
+    @Column(name = "reply_to_author_name")
+    private String replyToAuthorName;
+
     @Column(columnDefinition = "TEXT", nullable = false)
     private String content;
+
+    @Column(name = "is_edited", nullable = false)
+    @Builder.Default
+    private Boolean isEdited = false;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
