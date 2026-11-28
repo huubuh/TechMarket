@@ -360,7 +360,7 @@ public class ListingServiceImpl implements ListingService {
     public ListingDetailResponse approveListing(UUID id, UUID adminId, ReviewListingRequest request) {
         User admin = requireAdmin(adminId);
         Listing listing = forUpdate(id);
-        requireReview(listing, admin, request.reviewId());
+        requireReview(listing, request.reviewId());
         publishReviewed(listing, admin, ListingAction.APPROVED);
         return detail(listing, true);
     }
@@ -430,7 +430,7 @@ public class ListingServiceImpl implements ListingService {
         String reason = validReason(request.reason());
         User admin = requireAdmin(adminId);
         Listing listing = forUpdate(id);
-        requireReview(listing, admin, request.reviewId());
+        requireReview(listing, request.reviewId());
         boolean revision = listing.hasPendingRevision();
         if (!revision) listing.setStatus(ListingStatus.REJECTED);
         listing.recordReviewResult(admin, reason);
@@ -462,9 +462,8 @@ public class ListingServiceImpl implements ListingService {
         return detail(listing, true);
     }
 
-    /** Tin đang chờ, đúng reviewId, và người duyệt khác người đăng. */
-    private void requireReview(Listing listing, User admin, UUID reviewId) {
-        if (listing.getSeller().getId().equals(admin.getId())) throw new AppException(ErrorCode.LISTING_FORBIDDEN);
+    /** Tin đang chờ và đúng reviewId (cho phép Admin duyệt cả tin do chính Admin đăng). */
+    private void requireReview(Listing listing, UUID reviewId) {
         if (!listing.isAwaitingReview() || reviewId == null || !reviewId.equals(listing.getReviewId())) {
             throw new AppException(ErrorCode.LISTING_REVIEW_CHANGED);
         }
