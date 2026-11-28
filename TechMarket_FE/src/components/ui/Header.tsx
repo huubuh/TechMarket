@@ -250,6 +250,16 @@ export default function Header() {
                 {/* Notifications Bell */}
                 <NotificationBell />
 
+                {/* Favorites shortcut */}
+                <Link
+                  href="/favorites"
+                  aria-label="Tin đăng yêu thích"
+                  title="Tin đăng yêu thích"
+                  className="inline-flex items-center justify-center p-2 transition rounded-lg text-slate-600 hover:bg-slate-50 hover:text-rose-600"
+                >
+                  <Heart className="w-5 h-5" />
+                </Link>
+
                 {/* Chat */}
                 <Link
                   href={chatHref}

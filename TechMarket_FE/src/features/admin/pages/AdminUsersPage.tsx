@@ -12,6 +12,7 @@ import {
   Table,
   type TableColumnsType,
 } from "@/components/ui/antd";
+import { useAuthStore } from "@/features/auth/authStore";
 import type { UserAdmin } from "../types";
 import { useAdminWorkspace } from "../hooks/useAdminWorkspace";
 
@@ -22,6 +23,7 @@ const ROLE_OPTIONS = [
 ];
 
 export default function AdminUsersPage() {
+  const currentUserId = useAuthStore((state) => state.user?.id);
   const {
     users,
     keyword,
@@ -66,16 +68,20 @@ export default function AdminUsersPage() {
       title: "Vai trò",
       dataIndex: "role",
       key: "role",
-      render: (_value, user) => (
-        <Select
-          size="small"
-          className="w-32"
-          value={user.role}
-          aria-label={`Vai trò của ${user.fullName}`}
-          onChange={(role: UserAdmin["role"]) => handleRoleChange(user.id, role)}
-          options={ROLE_OPTIONS}
-        />
-      ),
+      render: (_value, user) => {
+        const isSelf = currentUserId === user.id;
+        return (
+          <Select
+            size="small"
+            className="w-32"
+            value={user.role}
+            disabled={isSelf}
+            aria-label={`Vai trò của ${user.fullName}`}
+            onChange={(role: UserAdmin["role"]) => handleRoleChange(user.id, role)}
+            options={ROLE_OPTIONS}
+          />
+        );
+      },
     },
     {
       title: "Xác thực",
@@ -98,16 +104,20 @@ export default function AdminUsersPage() {
       title: "Thao tác",
       key: "actions",
       align: "right",
-      render: (_value, user) => (
-        <Button
-          type="text"
-          title="Xóa người dùng"
-          aria-label={`Xóa người dùng ${user.fullName}`}
-          className="icon-delete-btn"
-          icon={<Trash2 className="w-4 h-4" />}
-          onClick={() => handleDeleteUser(user.id)}
-        />
-      ),
+      render: (_value, user) => {
+        const isSelf = currentUserId === user.id;
+        return (
+          <Button
+            type="text"
+            disabled={isSelf}
+            title={isSelf ? "Không thể tự xóa tài khoản của bạn" : "Xóa người dùng"}
+            aria-label={`Xóa người dùng ${user.fullName}`}
+            className="icon-delete-btn"
+            icon={<Trash2 className="w-4 h-4" />}
+            onClick={() => handleDeleteUser(user.id)}
+          />
+        );
+      },
     },
   ];
 

@@ -16,6 +16,7 @@ import {
   MemoryStick,
   Monitor,
   Plus,
+  Printer,
   RotateCcw,
   Search,
   Share2,
@@ -33,6 +34,7 @@ import { getSpecSummary } from '@/features/listing/utils/listingSearchUtils';
 import { conditionLabel } from '@/features/listing/config/listingFormConfig';
 import { formatPrice } from '@/lib/format';
 import { pcBuilderApi, type PcBuilderCheckItem } from '../services/pcBuilderApi';
+import { printPcBuildQuote } from '../utils/printPcBuildQuote';
 
 const STORAGE_KEY = 'techmarket:pc-builder-slots-v1';
 const COMMUNITY_DRAFT_KEY = 'techmarket:community-ai-draft';
@@ -174,6 +176,19 @@ export default function PcBuilderPage() {
           : `Mình tự chọn cấu hình gồm ${pickedText} (tổng ${formatPrice(clientTotal)}). Cấu hình này có hợp lý và tối ưu chưa?`;
 
     window.dispatchEvent(new CustomEvent('techmarket:open-ai-assistant', { detail: { prompt } }));
+  };
+
+  const handlePrintQuote = () => {
+    if (selectedList.length === 0) return;
+    printPcBuildQuote({
+      rows: selectedList.map((entry) => ({
+        slotLabel: entry.slot.label,
+        item: entry.item,
+      })),
+      totalAmount: checkQuery.data?.total ?? clientTotal,
+      budget: budgetNumber,
+      report: checkQuery.data ?? null,
+    });
   };
 
   const handleShareToCommunity = () => {
@@ -441,6 +456,15 @@ export default function PcBuilderPage() {
               )}
 
               <div className="space-y-2 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  disabled={selectedList.length === 0}
+                  onClick={handlePrintQuote}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <Printer className="h-4 w-4" aria-hidden="true" />
+                  In / Xuất PDF báo giá PC
+                </button>
                 <button
                   type="button"
                   disabled={selectedList.length === 0}

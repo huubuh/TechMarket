@@ -377,48 +377,107 @@ export function useAdminDashboard() {
     void loadUsers(keyword);
   };
 
-  const handleRoleChange = async (userId: string, newRole: string) => {
-    try {
-      const res = await updateRoleMutation.mutateAsync({
-        userId,
-        role: newRole,
-      });
-
-      if (res.success) {
-        setActionSuccess(`Cập nhật vai trò thành ${newRole} thành công!`);
-      }
-    } catch (error: unknown) {
-      message.error(getErrorMessage(error, "Cập nhật vai trò thất bại."));
-    }
+  const ROLE_LABELS: Record<string, string> = {
+    USER: "Người dùng",
+    SELLER: "Người bán",
+    ADMIN: "Quản trị viên (Admin)",
   };
 
-  const handleToggleVerify = async (userId: string) => {
-    try {
-      const res = await toggleVerificationMutation.mutateAsync(userId);
-
-      if (res.success) {
-        setActionSuccess("Thay đổi trạng thái xác thực thành công!");
-      }
-    } catch {
-      message.error("Thay đổi trạng thái thất bại.");
+  const handleRoleChange = (userId: string, newRole: string) => {
+    const target = users.find((u) => u.id === userId);
+    if (target && target.role === newRole) return;
+    if (authUser?.id && userId === authUser.id) {
+      message.warning("Bạn không thể tự thay đổi vai trò của chính mình.");
+      return;
     }
+
+    Modal.confirm({
+      title: "Xác nhận đổi vai trò người dùng?",
+      content: target
+        ? `Chuyển vai trò của "${target.fullName}" (${target.email}) từ ${ROLE_LABELS[target.role] ?? target.role} sang ${ROLE_LABELS[newRole] ?? newRole}?`
+        : `Chuyển vai trò tài khoản này sang ${ROLE_LABELS[newRole] ?? newRole}?`,
+      okText: "Xác nhận đổi",
+      cancelText: "Hủy",
+      centered: true,
+      onOk: async () => {
+        try {
+          const res = await updateRoleMutation.mutateAsync({
+            userId,
+            role: newRole,
+          });
+          if (res.success) {
+            const msg = `Đã cập nhật vai trò thành ${ROLE_LABELS[newRole] ?? newRole}.`;
+            setActionSuccess(msg);
+            message.success(msg);
+          }
+        } catch (error: unknown) {
+          message.error(getErrorMessage(error, "Cập nhật vai trò thất bại."));
+          throw error;
+        }
+      },
+    });
   };
 
-  const handleDeleteUser = async (userId: string) => {
+  const handleToggleVerify = (userId: string) => {
+    const target = users.find((u) => u.id === userId);
+    const willVerify = target ? !target.isVerified : true;
+
+    Modal.confirm({
+      title: willVerify
+        ? "Xác nhận kích hoạt xác thực tài khoản?"
+        : "Gỡ trạng thái xác thực tài khoản?",
+      content: target
+        ? `${willVerify ? "Đánh dấu đã xác thực" : "Gỡ huy hiệu đã xác thực"} cho tài khoản "${target.fullName}" (${target.email})?`
+        : "Xác nhận thay đổi trạng thái xác thực của tài khoản này?",
+      okText: willVerify ? "Xác thực" : "Gỡ xác thực",
+      cancelText: "Hủy",
+      okButtonProps: willVerify ? undefined : { danger: true },
+      centered: true,
+      onOk: async () => {
+        try {
+          const res = await toggleVerificationMutation.mutateAsync(userId);
+          if (res.success) {
+            const msg = willVerify
+              ? "Đã xác thực tài khoản thành công."
+              : "Đã gỡ trạng thái xác thực tài khoản.";
+            setActionSuccess(msg);
+            message.success(msg);
+          }
+        } catch (error) {
+          message.error(getErrorMessage(error, "Thay đổi trạng thái thất bại."));
+          throw error;
+        }
+      },
+    });
+  };
+
+  const handleDeleteUser = (userId: string) => {
+    if (authUser?.id && userId === authUser.id) {
+      message.warning("Bạn không thể tự xóa tài khoản đang đăng nhập.");
+      return;
+    }
+    const target = users.find((u) => u.id === userId);
+
     Modal.confirm({
       title: "Xóa tài khoản người dùng?",
-      content: "Thao tác này sẽ xóa tài khoản người dùng khỏi hệ thống.",
+      content: target
+        ? `Thao tác này sẽ xóa tài khoản "${target.fullName}" (${target.email}) khỏi hệ thống và không thể hoàn tác.`
+        : "Thao tác này sẽ xóa tài khoản người dùng khỏi hệ thống.",
       okText: "Xóa tài khoản",
       cancelText: "Hủy",
       okButtonProps: { danger: true },
+      centered: true,
       onOk: async () => {
         try {
           const res = await deleteUserMutation.mutateAsync(userId);
           if (res.success) {
-            setActionSuccess("Xóa tài khoản thành công!");
+            const msg = "Đã xóa tài khoản thành công.";
+            setActionSuccess(msg);
+            message.success(msg);
           }
-        } catch {
-          message.error("Xóa tài khoản thất bại.");
+        } catch (error) {
+          message.error(getErrorMessage(error, "Xóa tài khoản thất bại."));
+          throw error;
         }
       },
     });
@@ -430,77 +489,155 @@ export function useAdminDashboard() {
     setSelectedSellerRequestId(requestId);
   };
 
-  const handleApproveSeller = async (requestId: string) => {
+  const handleApproveSeller = async (requestId: string): Promise<boolean> => {
     try {
       const res = await approveSellerMutation.mutateAsync(requestId);
 
       if (res.success) {
-        setActionSuccess(
-          "Phê duyệt nâng cấp Seller thành công! Tài khoản đã được chuyển sang vai trò SELLER.",
-        );
+        const msg =
+          "Phê duyệt nâng cấp Seller thành công! Tài khoản đã được chuyển sang vai trò SELLER.";
+        setActionSuccess(msg);
+        message.success(msg);
+        return true;
       }
+      return false;
     } catch (error: unknown) {
-      setRequestError(error, "Phê duyệt thất bại.");
+      const errMsg = getErrorMessage(error, "Phê duyệt thất bại.");
+      message.error(errMsg);
+      setRequestError(error, errMsg);
+      return false;
     }
   };
 
-  const handleRejectSeller = async (requestId: string) => {
-    const reason = sellerRejectReason.trim();
+  const handleRejectSeller = async (
+    requestId: string,
+    customReason?: string,
+  ): Promise<boolean> => {
+    const reason = (customReason ?? sellerRejectReason).trim();
     if (!reason || reason.length > 500) {
-      setAdminError("Lý do từ chối phải có từ 1 đến 500 ký tự.");
-      return;
+      message.error("Lý do từ chối phải có từ 1 đến 500 ký tự.");
+      return false;
     }
 
     try {
       const res = await rejectSellerMutation.mutateAsync({ requestId, reason });
 
       if (res.success) {
-        setActionSuccess("Đã từ chối đơn đăng ký Seller.");
+        const msg = "Đã từ chối hồ sơ mở cửa hàng.";
+        setActionSuccess(msg);
+        message.success(msg);
+        setSellerRejectReason("");
+        return true;
       }
+      return false;
     } catch (error: unknown) {
-      setRequestError(error, "Từ chối thất bại.");
+      const errMsg = getErrorMessage(error, "Từ chối thất bại.");
+      message.error(errMsg);
+      setRequestError(error, errMsg);
+      return false;
     }
   };
 
   // Report Moderation Actions
-  const handleResolveReport = async (reportId: string, status: string) => {
-    try {
-      const res = await resolveReportMutation.mutateAsync({ reportId, status });
-
-      if (res.success) {
-        setActionSuccess("Cập nhật trạng thái báo cáo thành công!");
+  const handleResolveReport = async (
+    reportId: string,
+    status: string,
+    skipConfirm = false,
+  ): Promise<boolean> => {
+    const run = async () => {
+      try {
+        const res = await resolveReportMutation.mutateAsync({
+          reportId,
+          status,
+        });
+        if (res.success) {
+          const msg = "Đã đánh dấu báo cáo là Đã xử lý.";
+          setActionSuccess(msg);
+          message.success(msg);
+          return true;
+        }
+        return false;
+      } catch (error) {
+        message.error(getErrorMessage(error, "Cập nhật báo cáo thất bại."));
+        return false;
       }
-    } catch {
-      message.error("Cập nhật thất bại.");
+    };
+
+    if (skipConfirm) return run();
+
+    return new Promise<boolean>((resolve) => {
+      Modal.confirm({
+        title: "Đánh dấu báo cáo đã xử lý?",
+        content:
+          "Báo cáo này sẽ được chuyển sang trạng thái Đã xử lý. Bạn có muốn tiếp tục không?",
+        okText: "Xác nhận",
+        cancelText: "Hủy",
+        centered: true,
+        onOk: async () => {
+          const ok = await run();
+          resolve(ok);
+        },
+        onCancel: () => resolve(false),
+      });
+    });
+  };
+
+  const hideReportedListing = async (
+    listingId: string,
+    reason: string,
+  ): Promise<boolean> => {
+    try {
+      const res = await deleteListingMutation.mutateAsync({
+        listingId,
+        reason: reason.trim(),
+      });
+      if (res.success) {
+        const msg =
+          "Đã ẩn tin vi phạm; đơn hàng và đánh giá cũ vẫn được giữ lại.";
+        setActionSuccess(msg);
+        message.success(msg);
+        return true;
+      }
+      return false;
+    } catch (error) {
+      message.error(getErrorMessage(error, "Ẩn tin vi phạm thất bại."));
+      return false;
     }
   };
 
   const handleDeleteReportedListing = async (listingId: string) => {
-    let reason = '';
+    let reason = "";
     Modal.confirm({
       title: "Ẩn tin đăng vi phạm?",
-      content: createElement('div', { className: 'space-y-3' },
-        createElement('p', null, 'Tin sẽ không nhận đơn mới. Người đăng phải gửi duyệt lại. Đơn hàng và đánh giá cũ được giữ.'),
-        createElement(Input.TextArea, { 'aria-label': 'Lý do ẩn tin', placeholder: 'Nhập lý do ẩn tin (bắt buộc)', maxLength: 500, rows: 4, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => { reason = event.target.value; } })),
+      content: createElement(
+        "div",
+        { className: "space-y-3" },
+        createElement(
+          "p",
+          null,
+          "Tin sẽ không nhận đơn mới. Người đăng phải gửi duyệt lại. Đơn hàng và đánh giá cũ được giữ.",
+        ),
+        createElement(Input.TextArea, {
+          "aria-label": "Lý do ẩn tin",
+          placeholder: "Nhập lý do ẩn tin (bắt buộc)",
+          maxLength: 500,
+          rows: 4,
+          onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+            reason = event.target.value;
+          },
+        }),
+      ),
       okText: "Ẩn tin",
       cancelText: "Hủy",
       okButtonProps: { danger: true },
+      centered: true,
       onOk: async () => {
         if (!reason.trim()) {
-          message.error('Vui lòng nhập lý do ẩn tin.');
-          throw new Error('Lý do ẩn tin không được để trống.');
+          message.error("Vui lòng nhập lý do ẩn tin.");
+          throw new Error("Lý do ẩn tin không được để trống.");
         }
-        try {
-          const res = await deleteListingMutation.mutateAsync({ listingId, reason: reason.trim() });
-          if (res.success) {
-            setActionSuccess(
-              "Đã ẩn tin vi phạm; đơn hàng và đánh giá vẫn được giữ lại.",
-            );
-          }
-        } catch (error) {
-          message.error(getErrorMessage(error, 'Ẩn tin thất bại.'));
-          throw error;
-        }
+        const ok = await hideReportedListing(listingId, reason.trim());
+        if (!ok) throw new Error("Ẩn tin thất bại.");
       },
     });
   };
@@ -509,15 +646,19 @@ export function useAdminDashboard() {
   const handleDeleteThread = async (postId: string) => {
     Modal.confirm({
       title: "Xóa bài viết cộng đồng?",
-      content: "Bài viết và toàn bộ bình luận sẽ bị xóa khỏi cộng đồng sau khi xác nhận.",
+      content:
+        "Bài viết và toàn bộ bình luận sẽ bị xóa khỏi cộng đồng sau khi xác nhận.",
       okText: "Xóa bài viết",
       cancelText: "Hủy",
       okButtonProps: { danger: true },
+      centered: true,
       onOk: async () => {
         try {
           const res = await deleteThreadMutation.mutateAsync(postId);
           if (res.success) {
-            setActionSuccess("Đã xóa bài viết cộng đồng thành công!");
+            const msg = "Đã xóa bài viết cộng đồng thành công.";
+            setActionSuccess(msg);
+            message.success(msg);
           }
         } catch (error) {
           message.error(getErrorMessage(error, "Xóa bài viết thất bại."));
@@ -530,25 +671,35 @@ export function useAdminDashboard() {
     try {
       const res = await togglePinThreadMutation.mutateAsync(postId);
       if (res.success) {
-        setActionSuccess(res.message || "Đã cập nhật trạng thái ghim bài viết.");
+        const msg = res.message || "Đã cập nhật trạng thái ghim bài viết.";
+        setActionSuccess(msg);
+        message.success(msg);
       }
     } catch (error) {
-      message.error(getErrorMessage(error, "Không thể cập nhật trạng thái ghim."));
+      message.error(
+        getErrorMessage(error, "Không thể cập nhật trạng thái ghim."),
+      );
     }
   };
 
-  const handleDeleteChannel = async (channelId: string, channelName: string) => {
+  const handleDeleteChannel = async (
+    channelId: string,
+    channelName: string,
+  ) => {
     Modal.confirm({
       title: `Xóa chuyên mục "${channelName}"?`,
       content: "Chỉ có thể xóa chuyên mục chưa có bài viết nào.",
       okText: "Xóa chuyên mục",
       cancelText: "Hủy",
       okButtonProps: { danger: true },
+      centered: true,
       onOk: async () => {
         try {
           const res = await deleteChannelMutation.mutateAsync(channelId);
           if (res.success) {
-            setActionSuccess("Đã xóa chuyên mục thành công!");
+            const msg = "Đã xóa chuyên mục thành công.";
+            setActionSuccess(msg);
+            message.success(msg);
           }
         } catch (error) {
           message.error(getErrorMessage(error, "Không thể xóa chuyên mục."));
@@ -568,7 +719,9 @@ export function useAdminDashboard() {
       });
 
       if (res.success && res.data) {
-        setActionSuccess("Tạo chuyên mục mới thành công!");
+        const msg = "Tạo chuyên mục mới thành công.";
+        setActionSuccess(msg);
+        message.success(msg);
         setShowChannelModal(false);
         setNewBoxName("");
         setNewBoxDesc("");
@@ -629,6 +782,8 @@ export function useAdminDashboard() {
     handleApproveSeller,
     handleRejectSeller,
     handleResolveReport,
+    hideReportedListing,
+    hidingListing: deleteListingMutation.isPending,
     handleDeleteReportedListing,
     handleDeleteThread,
     handleTogglePinThread,

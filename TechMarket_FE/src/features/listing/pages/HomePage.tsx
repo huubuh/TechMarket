@@ -11,6 +11,7 @@ import CategoryCarousel from "@/features/listing/components/CategoryCarousel";
 import ListingCard, {
   type ListingCardItem,
 } from "@/features/listing/components/ListingCard";
+import RecentlyViewedSection from "@/features/listing/components/RecentlyViewedSection";
 import { listingApi } from "@/features/listing/services/listingApi";
 import { shopService } from "@/features/shop/services/shopService";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
@@ -131,6 +132,8 @@ export default function HomePage() {
           </div>
         )}
       </section>
+
+      <RecentlyViewedSection className="marketplace-container mt-12" />
 
       {featuredShops.length > 0 && (
         <section

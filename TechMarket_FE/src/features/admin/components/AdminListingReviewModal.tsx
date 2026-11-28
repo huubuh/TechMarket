@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Input, Modal, Tabs } from "@/components/ui/antd";
-import { useAuthStore } from "@/features/auth/authStore";
+import { ExternalLink } from "lucide-react";
+import { Button, Input, Modal, Tabs, message } from "@/components/ui/antd";
+import Link from "@/components/ui/Link";
 import ListingContentPreview from "@/features/listing/components/ListingContentPreview";
 import ListingStatusBadge from "@/features/listing/components/ListingStatusBadge";
 import { listingApi } from "@/features/listing/services/listingApi";
@@ -23,7 +24,6 @@ export default function AdminListingReviewModal({
   listingId: string;
   onClose: () => void;
 }) {
-  const user = useAuthStore((state) => state.user);
   const { detailQuery, mutation, staleReview, acknowledgeReview } =
     useAdminListingReview(listingId);
   const [action, setAction] = useState<AdminListingAction | null>(null);
@@ -49,7 +49,6 @@ export default function AdminListingReviewModal({
     detail?.reviewId &&
     (detail.status === "MODERATION" || detail.pendingStatus === "MODERATION"),
   );
-  const isOwnListing = detail?.seller.id === user?.id;
   const disabled = mutation.isPending || detailQuery.isFetching || staleReview;
   const startAction = (nextAction: AdminListingAction) => {
     mutation.reset();
@@ -69,7 +68,15 @@ export default function AdminListingReviewModal({
     }
     try {
       await mutation.mutateAsync({ action, reason, reviewId: reviewSnapshot });
+      message.success(
+        action === "approve"
+          ? "Đã duyệt tin đăng thành công."
+          : action === "reject"
+            ? "Đã từ chối tin đăng."
+            : "Đã ẩn tin vi phạm.",
+      );
       setAction(null);
+      onClose();
     } catch {
       /* Hiển thị lỗi API và giữ nội dung lý do. */
     }
@@ -156,42 +163,53 @@ export default function AdminListingReviewModal({
                 Đã xử lý tin thành công.
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
-              {canReview && (
-                <>
-                  <Button
-                    type="primary"
-                    disabled={disabled || isOwnListing}
-                    onClick={() => startAction("approve")}
-                  >
-                    Duyệt tin
-                  </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <div className="flex flex-wrap gap-2">
+                {canReview && (
+                  <>
+                    <Button
+                      type="primary"
+                      disabled={disabled}
+                      onClick={() => startAction("approve")}
+                    >
+                      Duyệt tin
+                    </Button>
+                    <Button
+                      danger
+                      disabled={disabled}
+                      onClick={() => startAction("reject")}
+                    >
+                      Từ chối
+                    </Button>
+                  </>
+                )}
+                {!["ARCHIVED", "ADMIN_HIDDEN", "DRAFT", "REJECTED"].includes(
+                  detail.status,
+                ) && (
                   <Button
                     danger
-                    disabled={disabled || isOwnListing}
-                    onClick={() => startAction("reject")}
+                    disabled={disabled}
+                    onClick={() => startAction("hide")}
                   >
-                    Từ chối
+                    Ẩn vi phạm
                   </Button>
-                </>
-              )}
-              {!["ARCHIVED", "ADMIN_HIDDEN", "DRAFT", "REJECTED"].includes(
-                detail.status,
-              ) && (
-                <Button
-                  danger
-                  disabled={disabled}
-                  onClick={() => startAction("hide")}
-                >
-                  Ẩn vi phạm
-                </Button>
-              )}
+                )}
+                {detail.status === "ACTIVE" && (
+                  <Link
+                    href={`/listings/${detail.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Mở trang tin
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+              <Button disabled={mutation.isPending} onClick={onClose}>
+                Đóng
+              </Button>
             </div>
-            {isOwnListing && canReview && (
-              <p className="text-sm text-slate-500">
-                Bạn không thể tự duyệt hoặc từ chối tin của mình.
-              </p>
-            )}
             <Tabs
               items={[
                 {

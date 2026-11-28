@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Store, Loader2 } from "lucide-react";
 import {
   Button,
@@ -46,6 +47,41 @@ export default function AdminSellersPage() {
     handleApproveSeller,
     handleRejectSeller,
   } = useAdminWorkspace();
+
+  const [reviewAction, setReviewAction] = useState<"approve" | "reject" | null>(null);
+  const [rejectValidationError, setRejectValidationError] = useState("");
+
+  const closeDetailModal = () => {
+    if (sellerActionLoading) return;
+    setReviewAction(null);
+    setRejectValidationError("");
+    setSellerRejectReason("");
+    setSelectedSellerRequest(null);
+  };
+
+  const confirmSellerAction = async () => {
+    if (!selectedSellerRequest || !reviewAction) return;
+    if (reviewAction === "approve") {
+      const ok = await handleApproveSeller(selectedSellerRequest.id);
+      if (ok) {
+        setReviewAction(null);
+        setSelectedSellerRequest(null);
+      }
+      return;
+    }
+
+    const trimmed = sellerRejectReason.trim();
+    if (!trimmed || trimmed.length > 500) {
+      setRejectValidationError("Vui lòng nhập lý do từ chối (1–500 ký tự).");
+      return;
+    }
+    const ok = await handleRejectSeller(selectedSellerRequest.id, trimmed);
+    if (ok) {
+      setReviewAction(null);
+      setRejectValidationError("");
+      setSelectedSellerRequest(null);
+    }
+  };
 
   const sellerColumns: TableColumnsType<SellerRequestItem> = [
     {
@@ -152,7 +188,7 @@ export default function AdminSellersPage() {
       {selectedSellerRequest && (
         <Modal
           open
-          onCancel={() => setSelectedSellerRequest(null)}
+          onCancel={closeDetailModal}
           title={
             <div>
               <h3 className="text-xl font-semibold text-slate-900">
@@ -225,43 +261,101 @@ export default function AdminSellersPage() {
                 Lý do từ chối: {selectedSellerRequest.rejectionReason}
               </p>
             )}
-            {selectedSellerRequest.status === "PENDING" && (
-              <div className="pt-5 mt-6 space-y-3 border-t border-slate-200">
-                <label className="block font-medium">
-                  Lý do từ chối
-                  <Input.TextArea
-                    value={sellerRejectReason}
-                    onChange={(event) =>
-                      setSellerRejectReason(event.target.value)
-                    }
-                    maxLength={500}
-                    rows={3}
-                    placeholder="Bắt buộc khi từ chối"
-                  />
-                </label>
-                <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-5 mt-6 border-t border-slate-200">
+              <Button disabled={sellerActionLoading} onClick={closeDetailModal}>
+                Đóng
+              </Button>
+              {selectedSellerRequest.status === "PENDING" && (
+                <>
                   <Button
                     danger
                     disabled={sellerActionLoading}
-                    onClick={() =>
-                      void handleRejectSeller(selectedSellerRequest.id)
-                    }
+                    onClick={() => {
+                      setRejectValidationError("");
+                      setSellerRejectReason("");
+                      setReviewAction("reject");
+                    }}
                   >
-                    Từ chối
+                    Từ chối hồ sơ
                   </Button>
                   <Button
                     type="primary"
                     disabled={sellerActionLoading}
-                    onClick={() =>
-                      void handleApproveSeller(selectedSellerRequest.id)
-                    }
+                    onClick={() => setReviewAction("approve")}
                   >
-                    Phê duyệt
+                    Phê duyệt cửa hàng
                   </Button>
-                </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <Modal
+            open={Boolean(reviewAction)}
+            centered
+            title={
+              reviewAction === "approve"
+                ? "Xác nhận phê duyệt cửa hàng?"
+                : "Từ chối hồ sơ mở cửa hàng"
+            }
+            okText={
+              reviewAction === "approve"
+                ? "Xác nhận duyệt"
+                : "Xác nhận từ chối"
+            }
+            cancelText="Hủy"
+            confirmLoading={sellerActionLoading}
+            okButtonProps={{ danger: reviewAction === "reject" }}
+            cancelButtonProps={{ disabled: sellerActionLoading }}
+            onCancel={() => {
+              if (!sellerActionLoading) {
+                setReviewAction(null);
+                setRejectValidationError("");
+              }
+            }}
+            onOk={() => void confirmSellerAction()}
+          >
+            {reviewAction === "approve" ? (
+              <p className="text-sm text-slate-600">
+                Phê duyệt cửa hàng{" "}
+                <strong className="text-slate-900">
+                  {selectedSellerRequest.shopName}
+                </strong>{" "}
+                cho tài khoản{" "}
+                <strong className="text-slate-900">
+                  {selectedSellerRequest.userFullName}
+                </strong>
+                ? Tài khoản sẽ được nâng cấp lên vai trò Người bán (SELLER).
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <label
+                  htmlFor="seller-reject-reason"
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  Lý do từ chối *
+                </label>
+                <Input.TextArea
+                  id="seller-reject-reason"
+                  autoFocus
+                  value={sellerRejectReason}
+                  onChange={(event) => {
+                    setSellerRejectReason(event.target.value);
+                    setRejectValidationError("");
+                  }}
+                  maxLength={500}
+                  showCount
+                  rows={4}
+                  placeholder="Nhập rõ lý do để người dùng bổ sung và gửi lại..."
+                />
+                {rejectValidationError && (
+                  <p role="alert" className="text-xs text-status-danger-strong">
+                    {rejectValidationError}
+                  </p>
+                )}
               </div>
             )}
-          </div>
+          </Modal>
         </Modal>
       )}
     </div>

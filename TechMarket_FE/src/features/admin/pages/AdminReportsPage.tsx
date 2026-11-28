@@ -1,10 +1,14 @@
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, ExternalLink, Loader2 } from "lucide-react";
 import {
   Button,
+  Input,
+  Modal,
   Select,
   Table,
   type TableColumnsType,
 } from "@/components/ui/antd";
+import Link from "@/components/ui/Link";
 import StatusBadge from "@/components/ui/StatusBadge";
 import type { ReportItem } from "../types";
 import { reportReasonLabel } from "@/features/listing/config/reportReasonConfig";
@@ -17,8 +21,45 @@ export default function AdminReportsPage() {
     reportFilter,
     setReportFilter,
     handleResolveReport,
-    handleDeleteReportedListing,
+    hideReportedListing,
+    hidingListing,
   } = useAdminWorkspace();
+
+  const [hideTarget, setHideTarget] = useState<ReportItem | null>(null);
+  const [hideReason, setHideReason] = useState("");
+  const [hideError, setHideError] = useState("");
+  const [alsoResolve, setAlsoResolve] = useState(true);
+
+  const openHideModal = (report: ReportItem) => {
+    setHideTarget(report);
+    setHideReason(`Vi phạm quy định: ${reportReasonLabel(report.reason)}`);
+    setHideError("");
+    setAlsoResolve(true);
+  };
+
+  const closeHideModal = () => {
+    if (hidingListing) return;
+    setHideTarget(null);
+    setHideReason("");
+    setHideError("");
+  };
+
+  const submitHideListing = async () => {
+    if (!hideTarget?.listingId) return;
+    const trimmed = hideReason.trim();
+    if (!trimmed || trimmed.length > 500) {
+      setHideError("Vui lòng nhập lý do ẩn tin từ 1 đến 500 ký tự.");
+      return;
+    }
+    const ok = await hideReportedListing(hideTarget.listingId, trimmed);
+    if (!ok) return;
+    if (alsoResolve && hideTarget.status === "PENDING") {
+      await handleResolveReport(hideTarget.id, "RESOLVED", true);
+    }
+    setHideTarget(null);
+    setHideReason("");
+    setHideError("");
+  };
 
   const reportColumns: TableColumnsType<ReportItem> = [
     {
@@ -39,13 +80,25 @@ export default function AdminReportsPage() {
       render: (_value, report) => (
         <div>
           {report.listingTitle && (
-            <div className="font-semibold line-clamp-1 text-cyan-700">
-              {report.listingTitle}
-            </div>
+            report.listingId ? (
+              <Link
+                href={`/listings/${report.listingId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-cyan-700 hover:underline"
+              >
+                <span className="line-clamp-1">{report.listingTitle}</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </Link>
+            ) : (
+              <div className="font-semibold line-clamp-1 text-cyan-700">
+                {report.listingTitle}
+              </div>
+            )
           )}
           {report.sellerFullName && (
-            <div className="text-slate-500">
-              Seller: {report.sellerFullName}
+            <div className="text-xs text-slate-500">
+              Người bán: {report.sellerFullName}
             </div>
           )}
         </div>
@@ -91,7 +144,7 @@ export default function AdminReportsPage() {
               danger
               type="primary"
               size="small"
-              onClick={() => handleDeleteReportedListing(report.listingId!)}
+              onClick={() => openHideModal(report)}
             >
               Ẩn tin vi phạm
             </Button>
@@ -99,7 +152,7 @@ export default function AdminReportsPage() {
           <Button
             type="primary"
             size="small"
-            onClick={() => handleResolveReport(report.id, "RESOLVED")}
+            onClick={() => void handleResolveReport(report.id, "RESOLVED")}
           >
             Đánh dấu Đã xử lý
           </Button>
@@ -147,6 +200,67 @@ export default function AdminReportsPage() {
           dataSource={reports}
         />
       )}
+
+      <Modal
+        open={Boolean(hideTarget)}
+        centered
+        title="Ẩn tin đăng vi phạm"
+        okText="Xác nhận ẩn tin"
+        cancelText="Hủy"
+        confirmLoading={hidingListing}
+        okButtonProps={{ danger: true }}
+        cancelButtonProps={{ disabled: hidingListing }}
+        onCancel={closeHideModal}
+        onOk={() => void submitHideListing()}
+      >
+        {hideTarget && (
+          <div className="space-y-3 text-sm">
+            <p className="text-slate-600">
+              Tin đăng{" "}
+              <strong className="text-slate-900">
+                {hideTarget.listingTitle || hideTarget.listingId}
+              </strong>{" "}
+              sẽ bị ẩn khỏi sàn và không thể nhận đơn mới. Người bán phải chỉnh
+              sửa và gửi duyệt lại.
+            </p>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="report-hide-reason"
+                className="block font-medium text-slate-700"
+              >
+                Lý do ẩn tin *
+              </label>
+              <Input.TextArea
+                id="report-hide-reason"
+                autoFocus
+                rows={4}
+                maxLength={500}
+                showCount
+                value={hideReason}
+                onChange={(event) => {
+                  setHideReason(event.target.value);
+                  setHideError("");
+                }}
+                placeholder="Nhập lý do vi phạm gửi tới người đăng..."
+              />
+              {hideError && (
+                <p role="alert" className="text-xs text-status-danger-strong">
+                  {hideError}
+                </p>
+              )}
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={alsoResolve}
+                onChange={(event) => setAlsoResolve(event.target.checked)}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              Đồng thời đánh dấu báo cáo này là Đã xử lý
+            </label>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
