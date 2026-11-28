@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from PIL import Image
 
-from app.labels import CATEGORY_PROMPTS, OFF_TOPIC_PROMPTS, UNSAFE_PROMPTS
+from app.labels import CATEGORY_GROUPS, CATEGORY_PROMPTS, OFF_TOPIC_PROMPTS, UNSAFE_PROMPTS
 
 NSFW_THRESHOLD = 0.7
 # Ảnh thật thường lẫn đồ khác nên xác suất bị chia nhỏ; ngưỡng thấp để nghi vấn thì chuyển admin.
@@ -40,8 +40,9 @@ def decide(scores: list[ImageScore], category_slug: str) -> list[str]:
     images = [score for score in scores if score.check_category]
     if not images:
         return reasons
-    # Đạt khi ít nhất một ảnh giống danh mục đã chọn nhất.
-    if not any(top_categories(score, 1) == [category_slug] for score in images):
+    # Đạt khi ít nhất một ảnh giống nhóm của danh mục đã chọn nhất.
+    group = CATEGORY_GROUPS.get(category_slug, category_slug)
+    if not any(CATEGORY_GROUPS.get(slug, slug) == group for score in images for slug in top_categories(score, 1)):
         guess = top_categories(images[0], 1)[0]
         reasons.append(f"Ảnh không khớp danh mục {CATEGORY_PROMPTS[category_slug][0]}"
                        f" (giống {CATEGORY_PROMPTS[guess][0]} hơn)")
