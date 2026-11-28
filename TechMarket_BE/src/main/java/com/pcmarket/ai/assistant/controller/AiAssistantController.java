@@ -2,7 +2,10 @@ package com.pcmarket.ai.assistant.controller;
 
 import com.pcmarket.ai.assistant.dto.AiChatRequest;
 import com.pcmarket.ai.assistant.dto.AiChatResponse;
+import com.pcmarket.ai.assistant.dto.PcBuilderCheckRequest;
+import com.pcmarket.ai.assistant.dto.PcBuilderCheckResponse;
 import com.pcmarket.ai.assistant.service.AiAssistantService;
+import com.pcmarket.ai.assistant.service.PcBuilderService;
 import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.common.dto.ApiResponse;
 import jakarta.validation.Valid;
@@ -26,6 +29,7 @@ import java.util.List;
 public class AiAssistantController {
 
     private final AiAssistantService aiAssistantService;
+    private final PcBuilderService pcBuilderService;
 
     @DeleteMapping("/conversations/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteConversation(
@@ -55,5 +59,12 @@ public class AiAssistantController {
         AiChatResponse response = aiAssistantService.processChat(request,
                 currentUser == null ? null : currentUser.getId());
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    // Kiểm tra 10 quy tắc tương thích phần cứng trực tiếp cho trang Tự Build PC.
+    @PostMapping("/pc-builder/check")
+    public ResponseEntity<ApiResponse<PcBuilderCheckResponse>> checkPcBuild(
+            @Valid @RequestBody PcBuilderCheckRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(pcBuilderService.checkBuild(request)));
     }
 }
