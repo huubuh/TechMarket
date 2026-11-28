@@ -29,6 +29,7 @@ import { listingQueryKeys } from "@/features/listing/queryKeys";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
 import CheckoutModal from "@/features/order/components/CheckoutModal";
 import OrderSuccessModal from "@/features/order/components/OrderSuccessModal";
+import SimilarListingsSection from "@/features/listing/components/SimilarListingsSection";
 import type { OrderItemData } from "@/features/order/services/orderApi";
 import ListingOfferBox from "@/features/offer/components/ListingOfferBox";
 import type { Offer } from "@/features/offer/types";
@@ -818,6 +819,13 @@ export default function ListingDetailPage() {
           </div>
         </aside>
       </div>
+
+      <SimilarListingsSection
+        currentListingId={listing.id}
+        categorySlug={listing.category?.slug}
+        categoryName={listing.category?.name}
+        price={listing.price}
+      />
 
       {showReportModal && (
         <Modal

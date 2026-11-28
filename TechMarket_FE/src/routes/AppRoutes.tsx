@@ -30,6 +30,7 @@ const HomePage = lazy(() => import('@/features/listing/pages/HomePage'));
 const ListingDetailPage = lazy(() => import('@/features/listing/pages/ListingDetailPage'));
 const ListingsPage = lazy(() => import('@/features/listing/pages/ListingsPage'));
 const MapPage = lazy(() => import('@/features/listing/pages/MapPage'));
+const PcBuilderPage = lazy(() => import('@/features/ai/pages/PcBuilderPage'));
 const SellerRegisterPage = lazy(() => import('@/features/shop/pages/SellerRegisterPage'));
 const MyListingsPage = lazy(() => import('@/features/listing/pages/MyListingsPage'));
 const LegacyShopRoute = lazy(() => import('@/features/shop/pages/LegacyShopRoute'));
@@ -56,6 +57,7 @@ export default function AppRoutes() {
         <Route path="/community/thread/:id" element={<CommunityThreadPage />} />
         <Route path="/listings" element={<ListingsPage />} />
         <Route path="/listings/:id" element={<ListingDetailPage />} />
+        <Route path="/pc-builder" element={<PcBuilderPage />} />
         <Route path="/map" element={<MapPage />} />
         <Route path="/shops" element={<ShopsPage />} />
         <Route path="/shops/:id" element={<ShopDetailPage />} />

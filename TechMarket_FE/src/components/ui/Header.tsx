@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  Cpu,
   Globe2,
   LogOut,
   MapPin,
@@ -53,6 +54,7 @@ const waitFor = (ms: number) =>
 
 const NAV_ITEMS = [
   { label: "Tin đăng", href: "/listings", icon: FileText },
+  { label: "Build PC", href: "/pc-builder", icon: Cpu },
   { label: "Cộng đồng", href: "/community", icon: Globe2 },
   { label: "Gần bạn", href: "/map", icon: MapPin },
 ];
