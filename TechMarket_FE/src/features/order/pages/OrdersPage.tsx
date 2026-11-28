@@ -1,11 +1,12 @@
 import { Pagination } from '@/components/ui/pagination';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, BarChart3, Loader2, RefreshCw, Search, ShoppingBag, X } from 'lucide-react';
+import { AlertCircle, BarChart3, Loader2, RefreshCw, Search, ShoppingBag } from 'lucide-react';
 
 import { useAuthStore } from '@/features/auth/authStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import SearchAutocomplete from '@/components/ui/SearchAutocomplete';
 import { useActiveIdentity } from '@/features/identity/useActiveIdentity';
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { useScopeResolution } from '@/features/identity/hooks/useScopeResolution';
@@ -72,6 +73,9 @@ export default function OrdersPage({ mode }: { mode: OrderMode }) {
 
   const {
     ordersQuery,
+    ordersEnabled,
+    suggestionQueryKey,
+    loadSuggestions,
     countsQuery,
     detailQuery,
     pendingOrderIds,
@@ -114,16 +118,6 @@ export default function OrdersPage({ mode }: { mode: OrderMode }) {
     else next.delete(key);
     if (key !== 'page') next.set('page', '0');
     setSearchParams(next);
-  };
-
-  const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    updateFilter('search', searchDraft.trim());
-  };
-
-  const clearSearch = () => {
-    setSearchDraft('');
-    updateFilter('search', '');
   };
 
   const clearFilters = () => {
@@ -216,28 +210,21 @@ export default function OrdersPage({ mode }: { mode: OrderMode }) {
           </nav>
 
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <form onSubmit={submitSearch} className="flex flex-1 gap-2 md:max-w-md">
-              <div className="relative flex-1">
-                <Input
-                  value={searchDraft}
-                  onChange={(event) => setSearchDraft(event.target.value)}
-                  placeholder="Tìm theo mã đơn hàng"
-                  aria-label="Tìm theo mã đơn hàng"
-                  className="pr-9"
-                />
-                {searchDraft && (
-                  <button
-                    type="button"
-                    aria-label="Xóa tìm kiếm"
-                    onClick={clearSearch}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-              <Button type="submit" aria-label="Tìm kiếm"><Search className="h-4 w-4" /></Button>
-            </form>
+            <SearchAutocomplete
+              id="order-search"
+              label="Tìm theo mã đơn hoặc tên sản phẩm"
+              className="flex min-w-0 flex-1 gap-2 md:max-w-md"
+              value={searchDraft}
+              onChange={setSearchDraft}
+              onSearch={(term) => updateFilter('search', term)}
+              onSelect={(id) => openDetails(Number(id))}
+              enabled={ordersEnabled}
+              queryKey={suggestionQueryKey}
+              loadSuggestions={loadSuggestions}
+              noResultsMessage="Không tìm thấy đơn hàng phù hợp."
+              renderInput={(props) => <Input {...props} maxLength={64} placeholder="Tìm theo mã đơn hoặc tên sản phẩm" className="pr-10" />}
+              submitButton={<Button type="submit" aria-label="Tìm kiếm"><Search aria-hidden="true" className="size-4" /></Button>}
+            />
             <div role="group" aria-label="Lọc cách nhận hàng" className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-sm">
               {([['', 'Tất cả'], ...Object.entries(SHIPPING_METHOD_LABELS)] as Array<[string, string]>).map(([value, label]) => (
                 <button

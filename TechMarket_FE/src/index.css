@@ -391,23 +391,6 @@ body:has(.tm-ai-history-dialog[open]) { overflow: hidden; }
   transform-origin: top center;
 }
 
-/* Search giữ nguyên nền và border khi được focus, không hiện viền/ring mặc định. */
-.header-search-field:focus,
-.header-search-field:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
-}
-
-.header-search-field-desktop:focus,
-.header-search-field-desktop:focus-visible {
-  border-color: transparent !important;
-}
-
-.header-search-field-mobile:focus,
-.header-search-field-mobile:focus-visible {
-  border-color: var(--tm-border) !important;
-}
-
 @media (max-width: 768px) {
   html {
     font-size: 14px;

@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -8,7 +8,6 @@ import {
   Menu,
   MessageCircle,
   Plus,
-  Search,
   ShieldCheck,
   Store,
   Heart,
@@ -38,6 +37,7 @@ import { normalizeUserRole } from "@/features/auth/types";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
 import NotificationBell from "@/features/notification/components/NotificationBell";
 import CategoryMegaMenu from "@/components/ui/CategoryMegaMenu";
+import ListingSearch from "@/features/listing/components/ListingSearch";
 import { useCategoryTree } from "@/features/listing/hooks/useCategoryTree";
 import {
   DropdownMenu,
@@ -106,13 +106,14 @@ export default function Header() {
     setShowUserMenu(false);
   };
 
-  const [searchQuery, setSearchQuery] = useState(
-    () => new URLSearchParams(location.search).get("search") ?? "",
-  );
+  const urlSearch = location.pathname === "/listings" || location.pathname === "/map"
+    ? new URLSearchParams(location.search).get("search") ?? ""
+    : "";
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
 
   useEffect(() => {
-    setSearchQuery(new URLSearchParams(location.search).get("search") ?? "");
-  }, [location.search]);
+    setSearchQuery(urlSearch);
+  }, [urlSearch]);
 
   useEffect(() => {
     setIsMenuOpen(false);
@@ -124,22 +125,24 @@ export default function Header() {
       ? location.pathname === href || location.pathname.startsWith("/listings/")
       : location.pathname === href || location.pathname.startsWith(`${href}/`);
 
-  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    const keyword = searchQuery.trim();
-
-    if (location.pathname === "/map") {
+  const searchOnMap = location.pathname === "/map";
+  const getSearchHref = (keyword: string) => {
+    if (searchOnMap) {
       const params = new URLSearchParams(location.search);
       if (keyword) params.set("search", keyword);
       else params.delete("search");
-      navigate({ pathname: "/map", search: params.toString() });
-      return;
+      const query = params.toString();
+      return query ? `/map?${query}` : "/map";
     }
 
-    navigate(
-      keyword ? `/listings?search=${encodeURIComponent(keyword)}` : "/listings",
-    );
+    return keyword ? `/listings?search=${encodeURIComponent(keyword)}` : "/listings";
+  };
+  const searchKeyword = searchQuery.trim();
+  const searchProps = {
+    value: searchQuery,
+    onChange: setSearchQuery,
+    resultsHref: getSearchHref(searchKeyword),
+    resultsLabel: searchOnMap ? `Tìm trên bản đồ cho “${searchKeyword}”` : undefined,
   };
 
   const handleLogout = () => {
@@ -230,26 +233,11 @@ export default function Header() {
               />
             </Link>
 
-            {/* Search */}
-            <form
-              onSubmit={handleSearch}
-              className="relative hidden min-w-0 max-w-[620px] flex-1 lg:block"
-            >
-              <label htmlFor="header-search" className="sr-only">
-                Tìm kiếm tin đăng
-              </label>
-
-              <Search className="absolute w-5 h-5 -translate-y-1/2 pointer-events-none left-4 top-1/2 text-slate-600" />
-
-              <input
-                id="header-search"
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Tìm sản phẩm..."
-                className="header-search-field header-search-field-desktop w-full pl-12 pr-4 text-base transition border border-transparent rounded-full outline-none h-11 bg-[var(--tm-search-bg)] text-slate-900 placeholder:font-semibold placeholder:text-slate-500"
-              />
-            </form>
+            <ListingSearch
+              id="header-search"
+              variant="desktop"
+              {...searchProps}
+            />
           </div>
 
           {/* ================= RIGHT ================= */}
@@ -503,23 +491,11 @@ export default function Header() {
       {isMenuOpen && (
         <div className="bg-white border-t border-slate-100 lg:hidden">
           <div className="py-4 marketplace-container">
-            {/* Mobile Search */}
-            <form onSubmit={handleSearch} className="relative mb-3">
-              <label htmlFor="mobile-search" className="sr-only">
-                Tìm kiếm tin đăng
-              </label>
-
-              <Search className="absolute w-4 h-4 -translate-y-1/2 pointer-events-none left-3 top-1/2 text-slate-400" />
-
-              <input
-                id="mobile-search"
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Tìm sản phẩm..."
-                className="w-full pr-3 text-sm border outline-none header-search-field header-search-field-mobile h-11 rounded-xl border-slate-200 bg-slate-50 pl-9 placeholder:font-semibold"
-              />
-            </form>
+            <ListingSearch
+              id="mobile-search"
+              variant="mobile"
+              {...searchProps}
+            />
 
             {/* Navigation */}
             <nav

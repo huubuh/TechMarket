@@ -8,6 +8,7 @@ import { useAuthStore } from '@/features/auth/authStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Link from '@/components/ui/Link';
+import SearchAutocomplete from '@/components/ui/SearchAutocomplete';
 import { SortMenu } from '@/components/ui/sort-menu';
 import { listingApi } from '@/features/listing/services/listingApi';
 import { LISTING_STATUS_LABELS } from '@/features/listing/config/listingStatusConfig';
@@ -15,6 +16,7 @@ import ListingManagementActions from '@/features/listing/components/ListingManag
 import ListingStatusBadge from '@/features/listing/components/ListingStatusBadge';
 import type { ListingPage, ListingStatus, ListingStatusCounts, ManagedListing } from '@/features/listing/types';
 import { listingQueryKeys } from '@/features/listing/queryKeys';
+import { toListingSuggestion, UNTITLED_LISTING_TITLE } from '@/features/listing/utils/listingSearchUtils';
 import { useActiveIdentity } from '@/features/identity/useActiveIdentity';
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { useScopeResolution } from '@/features/identity/hooks/useScopeResolution';
@@ -63,7 +65,7 @@ function ManagedListingRow({ item, scope }: { item: ManagedListing; scope: 'PERS
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-4">
           <Link href={editHref} className="line-clamp-1 font-medium text-slate-900 hover:underline">
-            {item.title || 'Tin nháp chưa có tiêu đề'}
+            {item.title || UNTITLED_LISTING_TITLE}
           </Link>
           <p className="shrink-0 font-semibold text-slate-900">
             {item.price == null ? <span className="font-normal text-slate-400">Chưa nhập giá</span> : formatPrice(item.price)}
@@ -202,9 +204,19 @@ export default function MyListingsPage() {
     setSearchParams(next);
   };
 
-  const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    updateFilter('search', searchDraft.trim());
+  const suggestionFilters = new URLSearchParams({ listingScope: scope, sortBy, sortDirection });
+  if (statusesParam) suggestionFilters.set('statuses', statusesParam);
+
+  const loadSuggestions = async (term: string, signal: AbortSignal, limit: number) => {
+    const params = new URLSearchParams(suggestionFilters);
+    params.set('search', term);
+    params.set('page', '0');
+    params.set('size', String(limit));
+    const response = await listingApi.getMyListings<ListingPage>(params, scope, signal);
+    return (response.data?.content ?? []).map((listing) => ({
+      ...toListingSuggestion(listing),
+      href: `/listings/${listing.id}/edit`,
+    }));
   };
 
   const retryShop = async () => {
@@ -267,10 +279,20 @@ export default function MyListingsPage() {
           </nav>
 
           <div className="flex items-center justify-between gap-3">
-            <form onSubmit={submitSearch} className="flex max-w-md flex-1 gap-2">
-              <Input value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder="Tìm theo tên tin đăng" aria-label="Tìm theo tên tin đăng" />
-              <Button type="submit" aria-label="Tìm kiếm"><Search className="h-4 w-4" /></Button>
-            </form>
+            <SearchAutocomplete
+              id="managed-listing-search"
+              label="Tìm theo tên tin đăng"
+              className="flex min-w-0 max-w-md flex-1 gap-2"
+              value={searchDraft}
+              onChange={setSearchDraft}
+              onSearch={(term) => updateFilter('search', term)}
+              enabled={queryEnabled}
+              queryKey={[...listingQueryKeys.mine(user?.id ?? 'anonymous', scope), suggestionFilters.toString()]}
+              loadSuggestions={loadSuggestions}
+              noResultsMessage="Không tìm thấy tin phù hợp."
+              renderInput={(props) => <Input {...props} className="pr-10" placeholder="Tìm theo tên tin đăng" />}
+              submitButton={<Button type="submit" aria-label="Tìm kiếm"><Search aria-hidden="true" className="size-4" /></Button>}
+            />
             <SortMenu
               options={SORT_OPTIONS}
               value={`${sortBy}:${sortDirection}`}

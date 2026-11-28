@@ -41,7 +41,7 @@ export const adminApi = {
     apiRequest<T>({ url: '/admin/refunds', params: { status, page, size: 20 } }),
   confirmRefund: <T>(orderId: number, reference: string) =>
     apiRequest<T>({ url: `/admin/refunds/${orderId}`, method: 'PUT', data: { reference } }),
-  getListings: <T>(params: URLSearchParams) => apiRequest<T>({ url: '/admin/listings', params }),
+  getListings: <T>(params: URLSearchParams, signal?: AbortSignal) => apiRequest<T>({ url: '/admin/listings', params, signal }),
   getListing: <T>(listingId: string) => apiRequest<T>({ url: `/admin/listings/${listingId}` }),
   approveListing: <T>(listingId: string, reviewId: string) =>
     apiRequest<T>({ url: `/admin/listings/${listingId}/approve`, method: 'PUT', data: { reviewId } }),

@@ -236,17 +236,19 @@ export const orderApi = {
       actorScope,
     }),
 
-  getBoughtOrders: (params?: Record<string, string>) =>
+  getBoughtOrders: (params?: Record<string, string>, signal?: AbortSignal) =>
     apiRequest<OrderPageData>({
       url: '/orders/bought',
       params,
+      signal,
       actorScope: 'PERSONAL',
     }),
 
-  getSoldOrders: (params?: Record<string, string>) =>
+  getSoldOrders: (params?: Record<string, string>, signal?: AbortSignal) =>
     apiRequest<OrderPageData>({
       url: '/orders/sold',
       params,
+      signal,
       actorScope: params?.listingScope === 'SHOP' ? 'SHOP' : 'PERSONAL',
     }),
 

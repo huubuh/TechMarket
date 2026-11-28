@@ -11,7 +11,15 @@ import {
 } from 'lucide-react';
 import { getProvinceCodeFromLocation, type ProvinceOption } from '@/features/address';
 import { SPEC_HIGHLIGHTS } from '../config/listingSpecHighlights';
-import type { CategorySpecField, FilterValues } from '../types';
+import type { CategorySpecField, FilterValues, ManagedListing } from '../types';
+
+export const UNTITLED_LISTING_TITLE = 'Tin nháp chưa có tiêu đề';
+
+export const toListingSuggestion = (listing: Pick<ManagedListing, 'id' | 'title' | 'primaryImageUrl'>) => ({
+  id: listing.id,
+  title: listing.title || UNTITLED_LISTING_TITLE,
+  imageUrl: listing.primaryImageUrl,
+});
 
 export function filtersFromParams(
   params: URLSearchParams,
