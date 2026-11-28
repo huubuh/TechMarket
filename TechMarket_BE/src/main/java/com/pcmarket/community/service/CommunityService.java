@@ -13,6 +13,8 @@ import com.pcmarket.community.repository.CommunityPostRepository;
 import com.pcmarket.listing.entity.Listing;
 import com.pcmarket.listing.entity.ListingStatus;
 import com.pcmarket.listing.repository.ListingRepository;
+import com.pcmarket.notification.entity.NotificationType;
+import com.pcmarket.notification.service.NotificationService;
 import com.pcmarket.user.entity.User;
 import com.pcmarket.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +41,7 @@ public class CommunityService {
     private final CommunityCommentRepository commentRepository;
     private final UserRepository userRepository;
     private final ListingRepository listingRepository;
+    private final NotificationService notificationService;
 
     @Transactional
     public CommunityChannelDto createChannel(CreateCommunityChannelDto dto) {
@@ -97,21 +100,7 @@ public class CommunityService {
         CommunityChannel channel = channelRepository.findById(channelUuid)
                 .orElseThrow(() -> new ResourceNotFoundException("Channel", "id", dto.getChannelId()));
 
-        Listing linkedListing = null;
-        if (dto.getLinkedListingId() != null && !dto.getLinkedListingId().isBlank()) {
-            UUID listingUuid;
-            try {
-                listingUuid = UUID.fromString(dto.getLinkedListingId().trim());
-            } catch (IllegalArgumentException ex) {
-                throw new IllegalArgumentException("Mã tin đăng đính kèm không hợp lệ.");
-            }
-            Listing candidate = listingRepository.findById(listingUuid)
-                    .orElseThrow(() -> new ResourceNotFoundException("Listing", "id", listingUuid));
-            if (candidate.getStatus() != ListingStatus.ACTIVE || candidate.isAdminRestricted()) {
-                throw new IllegalArgumentException("Chỉ có thể đính kèm sản phẩm đang hiển thị công khai trên sàn.");
-            }
-            linkedListing = candidate;
-        }
+        Listing linkedListing = resolveLinkedListing(dto.getLinkedListingId());
 
         CommunityPost post = CommunityPost.builder()
                 .channel(channel)
@@ -120,10 +109,60 @@ public class CommunityService {
                 .title(dto.getTitle().trim())
                 .content(dto.getContent().trim())
                 .imageUrl(dto.getImageUrl() != null && !dto.getImageUrl().isBlank() ? dto.getImageUrl().trim() : null)
+                .isEdited(false)
                 .build();
 
         post = postRepository.save(post);
         return toPostDto(post, authorId);
+    }
+
+    @Transactional
+    public CommunityPostDto updatePost(UUID postId, UUID userId, UpdateCommunityPostDto dto) {
+        CommunityPost post = postRepository.findById(postId)
+                .orElseThrow(() -> new ResourceNotFoundException("Post", "id", postId));
+
+        if (!post.getAuthor().getId().equals(userId)) {
+            throw new AccessDeniedException("Bạn chỉ có thể chỉnh sửa bài viết của chính mình.");
+        }
+
+        if (dto.getChannelId() != null && !dto.getChannelId().isBlank()) {
+            UUID channelUuid;
+            try {
+                channelUuid = UUID.fromString(dto.getChannelId().trim());
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Mã chuyên mục không hợp lệ.");
+            }
+            CommunityChannel channel = channelRepository.findById(channelUuid)
+                    .orElseThrow(() -> new ResourceNotFoundException("Channel", "id", dto.getChannelId()));
+            post.setChannel(channel);
+        }
+
+        post.setTitle(dto.getTitle().trim());
+        post.setContent(dto.getContent().trim());
+        post.setImageUrl(dto.getImageUrl() != null && !dto.getImageUrl().isBlank() ? dto.getImageUrl().trim() : null);
+        post.setLinkedListing(resolveLinkedListing(dto.getLinkedListingId()));
+        post.setIsEdited(true);
+
+        post = postRepository.save(post);
+        return toPostDto(post, userId);
+    }
+
+    private Listing resolveLinkedListing(String linkedListingId) {
+        if (linkedListingId == null || linkedListingId.isBlank()) {
+            return null;
+        }
+        UUID listingUuid;
+        try {
+            listingUuid = UUID.fromString(linkedListingId.trim());
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Mã tin đăng đính kèm không hợp lệ.");
+        }
+        Listing candidate = listingRepository.findById(listingUuid)
+                .orElseThrow(() -> new ResourceNotFoundException("Listing", "id", listingUuid));
+        if (candidate.getStatus() != ListingStatus.ACTIVE || candidate.isAdminRestricted()) {
+            throw new IllegalArgumentException("Chỉ có thể đính kèm sản phẩm đang hiển thị công khai trên sàn.");
+        }
+        return candidate;
     }
 
     @Transactional
@@ -214,6 +253,7 @@ public class CommunityService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", authorId));
 
         CommunityComment rootParent = null;
+        CommunityComment replyTarget = null;
         String replyToAuthorName = null;
         if (dto.getParentCommentId() != null && !dto.getParentCommentId().isBlank()) {
             UUID parentUuid;
@@ -228,6 +268,7 @@ public class CommunityService {
                 throw new IllegalArgumentException("Bình luận được trả lời không thuộc bài viết này.");
             }
             // Gom phản hồi về tối đa 2 cấp (bình luận gốc -> danh sách phản hồi) để tránh lồng nhau rối mắt
+            replyTarget = target;
             rootParent = target.getParentComment() != null ? target.getParentComment() : target;
             replyToAuthorName = target.getAuthor().getFullName();
         }
@@ -242,7 +283,38 @@ public class CommunityService {
                 .build();
 
         comment = commentRepository.save(comment);
+        notifyOnComment(post, author, replyTarget);
         return toCommentDto(comment);
+    }
+
+    private void notifyOnComment(CommunityPost post, User commenter, CommunityComment replyTarget) {
+        String targetUrl = "/community/thread/" + post.getId();
+        String shortTitle = post.getTitle().length() > 60
+                ? post.getTitle().substring(0, 60) + "…"
+                : post.getTitle();
+
+        UUID postAuthorId = post.getAuthor().getId();
+        UUID replyTargetAuthorId = replyTarget != null ? replyTarget.getAuthor().getId() : null;
+
+        if (replyTarget != null && !replyTargetAuthorId.equals(commenter.getId())) {
+            notificationService.createNotification(
+                    replyTarget.getAuthor(),
+                    "Phản hồi mới trong Cộng đồng",
+                    commenter.getFullName() + " đã trả lời bình luận của bạn trong \"" + shortTitle + "\"",
+                    NotificationType.NEW_MESSAGE,
+                    targetUrl
+            );
+        }
+
+        if (!postAuthorId.equals(commenter.getId()) && !postAuthorId.equals(replyTargetAuthorId)) {
+            notificationService.createNotification(
+                    post.getAuthor(),
+                    "Bình luận mới trong bài viết",
+                    commenter.getFullName() + " đã bình luận trong bài viết \"" + shortTitle + "\"",
+                    NotificationType.NEW_MESSAGE,
+                    targetUrl
+            );
+        }
     }
 
     @Transactional
@@ -356,9 +428,11 @@ public class CommunityService {
                 .viewCount(post.getViewCount() != null ? post.getViewCount() : 0)
                 .likeCount(post.getLikeCount() != null ? post.getLikeCount() : 0)
                 .isPinned(Boolean.TRUE.equals(post.getIsPinned()))
+                .edited(Boolean.TRUE.equals(post.getIsEdited()))
                 .isLikedByCurrentUser(isLiked)
                 .commentCount(commentCount)
                 .createdAt(post.getCreatedAt())
+                .updatedAt(post.getUpdatedAt())
                 .build();
     }
 

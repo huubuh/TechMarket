@@ -73,6 +73,15 @@ public class CommunityController {
         return ResponseEntity.ok(ApiResponse.success("Đăng bài viết thành công!", post));
     }
 
+    @PutMapping("/posts/{postId}")
+    public ResponseEntity<ApiResponse<CommunityPostDto>> updatePost(
+            @PathVariable UUID postId,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody UpdateCommunityPostDto dto) {
+        CommunityPostDto post = communityService.updatePost(postId, currentUser.getId(), dto);
+        return ResponseEntity.ok(ApiResponse.success("Đã cập nhật bài viết!", post));
+    }
+
     @DeleteMapping("/posts/{postId}")
     public ResponseEntity<ApiResponse<Void>> deleteOwnPost(
             @PathVariable UUID postId,

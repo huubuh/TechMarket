@@ -19,7 +19,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "listings", indexes = {
     @Index(name = "idx_listing_status", columnList = "status"),
-    @Index(name = "idx_listing_type", columnList = "listing_type"),
     @Index(name = "idx_listing_category", columnList = "category_id"),
     @Index(name = "idx_listing_seller", columnList = "seller_id"),
     @Index(name = "idx_listing_city", columnList = "city"),

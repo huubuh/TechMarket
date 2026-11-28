@@ -21,7 +21,9 @@ public class CommunityPostDto {
     private Integer viewCount;
     private Integer likeCount;
     private Boolean isPinned;
+    private Boolean edited;
     private Boolean isLikedByCurrentUser;
     private Long commentCount;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 }
