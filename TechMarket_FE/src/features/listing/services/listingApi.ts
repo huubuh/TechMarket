@@ -24,13 +24,14 @@ export const listingApi = {
       url: '/listings/facets',
       params,
     }),
-  getListings: <T>(params?: URLSearchParams) =>
+  getListings: <T>(params?: URLSearchParams, signal?: AbortSignal) =>
     apiRequest<T>({
       url: '/listings',
       params,
+      signal,
     }),
-  getMyListings: <T>(params?: URLSearchParams, actorScope?: ActorScope) =>
-    apiRequest<T>({ url: '/listings/mine', params, actorScope }),
+  getMyListings: <T>(params?: URLSearchParams, actorScope?: ActorScope, signal?: AbortSignal) =>
+    apiRequest<T>({ url: '/listings/mine', params, actorScope, signal }),
   getMyStatusCounts: <T>(listingScope: ActorScope) =>
     apiRequest<T>({ url: '/listings/mine/status-counts', params: { listingScope }, actorScope: listingScope }),
   getListing: <T>(listingId: string) =>
