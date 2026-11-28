@@ -1,20 +1,24 @@
 import { Pagination } from '@/components/ui/pagination';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ImageIcon, Search } from 'lucide-react';
 import { Button, Input, Select, Table, type TableColumnsType } from '@/components/ui/antd';
+import SearchAutocomplete from '@/components/ui/SearchAutocomplete';
 import ListingStatusBadge from '@/features/listing/components/ListingStatusBadge';
 import { LISTING_STATUS_LABELS } from '@/features/listing/config/listingStatusConfig';
 import type { ManagedListing } from '@/features/listing/types';
+import { UNTITLED_LISTING_TITLE } from '@/features/listing/utils/listingSearchUtils';
 import AdminListingReviewModal from '../components/AdminListingReviewModal';
 import { useAdminListings } from '../hooks/useAdminListings';
 
 export default function AdminListingsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const { listings, totalElements, loading, error, retry, search, status, scope, page, pageSize, handleSearch, changePage, updateFilter } = useAdminListings();
+  const { listings, totalElements, loading, error, retry, search, status, scope, page, pageSize, loadSuggestions, suggestionQueryKey, changePage, updateFilter } = useAdminListings();
+  const [searchDraft, setSearchDraft] = useState(search);
+  useEffect(() => setSearchDraft(search), [search]);
   const columns: TableColumnsType<ManagedListing> = [
     { title: 'Tin đăng', key: 'listing', width: 340, render: (_value, listing) => <div className="flex items-center gap-3">
       <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 text-slate-400">{listing.primaryImageUrl ? <img src={listing.primaryImageUrl} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="h-5 w-5" />}</div>
-      <div className="min-w-0"><button type="button" onClick={() => setSelectedId(listing.id)} className="admin-focus line-clamp-2 rounded text-left font-medium text-slate-900 hover:underline">{listing.title || 'Tin nháp chưa có tiêu đề'}</button><p className="mt-1 text-xs text-slate-500">{listing.categoryName || 'Chưa chọn danh mục'}</p></div>
+      <div className="min-w-0"><button type="button" onClick={() => setSelectedId(listing.id)} className="admin-focus line-clamp-2 rounded text-left font-medium text-slate-900 hover:underline">{listing.title || UNTITLED_LISTING_TITLE}</button><p className="mt-1 text-xs text-slate-500">{listing.categoryName || 'Chưa chọn danh mục'}</p></div>
     </div> },
     { title: 'Người đăng', dataIndex: 'sellerName', render: (name?: string) => name || 'Chưa cập nhật' },
     { title: 'Phạm vi', dataIndex: 'listingScope', render: (value: string) => value === 'SHOP' ? 'Cửa hàng' : 'Cá nhân' },
@@ -25,7 +29,20 @@ export default function AdminListingsPage() {
   ];
   return <section className="admin-panel min-w-0 space-y-5 rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><h2 className="text-base font-semibold text-slate-900">Quản lý và duyệt tin đăng</h2>
-      <form onSubmit={handleSearch} className="flex min-w-0 gap-2"><Input key={search} name="search" aria-label="Tìm tin đăng" placeholder="Tìm theo tiêu đề…" defaultValue={search} prefix={<Search className="h-4 w-4 text-slate-400" />} /><Button type="primary" htmlType="submit">Tìm kiếm</Button></form>
+      <SearchAutocomplete
+        id="admin-listing-search"
+        label="Tìm tin đăng"
+        className="flex w-full min-w-0 gap-2 sm:max-w-sm"
+        value={searchDraft}
+        onChange={setSearchDraft}
+        onSearch={(term) => updateFilter('search', term)}
+        onSelect={setSelectedId}
+        queryKey={suggestionQueryKey}
+        loadSuggestions={loadSuggestions}
+        noResultsMessage="Không tìm thấy tin phù hợp."
+        renderInput={(props) => <Input {...props} className="h-full pr-10" placeholder="Tìm theo tiêu đề…" prefix={<Search className="size-4 text-slate-400" aria-hidden="true" />} />}
+        submitButton={<Button type="primary" htmlType="submit">Tìm kiếm</Button>}
+      />
     </div>
     <div className="grid gap-3 sm:grid-cols-2">
       <Select aria-label="Lọc trạng thái tin" value={status} onChange={(value) => updateFilter('status', value)} options={[{ value: 'ALL', label: 'Tất cả trạng thái' }, ...Object.entries(LISTING_STATUS_LABELS).map(([value, label]) => ({ value, label }))]} />

@@ -6,7 +6,7 @@ import { useConfirm } from '@/components/ui/useConfirm';
 import type { ScopeIssue } from '@/features/identity/scope';
 import { needsMeetup } from '@/features/order/utils/meetup';
 import { orderApi, type MeetupPayload, type OrderItemData, type OrderMode, type OrderScope, type OrderStatus } from '@/features/order/services/orderApi';
-import { ORDER_PAGE_SIZE } from '@/features/order/config/orderStatus';
+import { ORDER_PAGE_SIZE, ORDER_STATUS_LABELS } from '@/features/order/config/orderStatus';
 import { orderQueryKeys } from '@/features/order/queryKeys';
 import { listingQueryKeys } from '@/features/listing/queryKeys';
 
@@ -49,25 +49,25 @@ export function useOrderManagement({
   if (shippingMethod) orderParams.shippingMethod = shippingMethod;
   if (mode === 'sold') orderParams.listingScope = scope;
 
+  const ordersKey = mode === 'bought' ? orderQueryKeys.bought(userId) : orderQueryKeys.sold(userId, scope);
+  const ordersEnabled = Boolean(user?.id) && scopeReady && !scopeIssue && (mode !== 'sold' || scope !== 'SHOP' || shopAvailable);
+  const fetchOrders = (params: Record<string, string>, signal?: AbortSignal) => mode === 'bought'
+    ? orderApi.getBoughtOrders(params, signal)
+    : orderApi.getSoldOrders(params, signal);
+
   const ordersQuery = useQuery({
-    queryKey: mode === 'bought'
-      ? [...orderQueryKeys.bought(userId), orderParams]
-      : [...orderQueryKeys.sold(userId, scope), orderParams],
-    enabled: Boolean(user?.id) && scopeReady && !scopeIssue && (mode !== 'sold' || scope !== 'SHOP' || shopAvailable),
-    queryFn: async () => {
-      const response = mode === 'bought'
-        ? await orderApi.getBoughtOrders(orderParams)
-        : await orderApi.getSoldOrders(orderParams);
+    queryKey: [...ordersKey, orderParams],
+    enabled: ordersEnabled,
+    queryFn: async ({ signal }) => {
+      const response = await fetchOrders(orderParams, signal);
       if (!response.data) throw new Error('Không tải được danh sách đơn hàng.');
       return response.data;
     },
   });
 
   const countsQuery = useQuery({
-    queryKey: mode === 'bought'
-      ? [...orderQueryKeys.bought(userId), 'status-counts']
-      : [...orderQueryKeys.sold(userId, scope), 'status-counts'],
-    enabled: Boolean(user?.id) && scopeReady && !scopeIssue && (mode !== 'sold' || scope !== 'SHOP' || shopAvailable),
+    queryKey: [...ordersKey, 'status-counts'],
+    enabled: ordersEnabled,
     queryFn: async () => {
       const response = mode === 'bought'
         ? await orderApi.getBoughtStatusCounts()
@@ -77,6 +77,16 @@ export function useOrderManagement({
       return counts;
     },
   });
+
+  const loadSuggestions = async (term: string, signal: AbortSignal, limit: number) => {
+    const response = await fetchOrders({ ...orderParams, page: '0', size: String(limit), search: term }, signal);
+    return (response.data?.content ?? []).map((order) => ({
+      id: String(order.id),
+      title: order.listing.title || `#${order.orderCode}`,
+      imageUrl: order.listing.primaryImageUrl,
+      subtitle: order.listing.title ? `#${order.orderCode} · ${ORDER_STATUS_LABELS[order.status]}` : ORDER_STATUS_LABELS[order.status],
+    }));
+  };
 
   const fetchDetail = async (orderId: string) => {
     const response = await orderApi.getOrder(Number(orderId), scope);
@@ -158,6 +168,9 @@ export function useOrderManagement({
 
   return {
     ordersQuery,
+    ordersEnabled,
+    suggestionQueryKey: [...ordersKey, status, shippingMethod],
+    loadSuggestions,
     countsQuery,
     detailQuery,
     pendingOrderIds,

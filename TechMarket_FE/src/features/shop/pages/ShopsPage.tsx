@@ -1,6 +1,7 @@
 import { Pagination } from '@/components/ui/pagination';
 import { Button } from '@/components/ui/button';
 import { SearchInput } from '@/components/ui/search-input';
+import SearchAutocomplete from '@/components/ui/SearchAutocomplete';
 import { LoadingState } from '@/components/ui/loading-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useState } from "react";
@@ -62,9 +63,8 @@ export default function ShopDirectoryPage() {
   const totalPages = Math.max(shopsQuery.data?.totalPages ?? 0, 1);
   const loading = shopsQuery.isPending;
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAppliedKeyword(keyword);
+  const handleSearch = (term: string) => {
+    setAppliedKeyword(term);
     setPage(0);
   };
 
@@ -82,20 +82,27 @@ export default function ShopDirectoryPage() {
               </h1>
             </div>
 
-            <form
-              onSubmit={handleSearch}
+            <SearchAutocomplete
+              id="shop-search"
+              label="Tìm gian hàng"
               className="flex w-full gap-2 md:max-w-md"
-              role="search"
-            >
-              <SearchInput
-                id="shop-search"
-                aria-label="Tìm gian hàng"
-                placeholder="Tìm theo tên gian hàng"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-              />
-              <Button type="submit" className="shrink-0 rounded-xl">Tìm kiếm</Button>
-            </form>
+              value={keyword}
+              onChange={setKeyword}
+              onSearch={handleSearch}
+              queryKey={shopQueryKeys.shopSuggestions(provinceOptions.length)}
+              loadSuggestions={async (term, signal, limit) => {
+                const result = await shopService.getShops<ShopPage>(term, 0, limit, signal);
+                return (result.data?.content ?? []).map((shop) => ({
+                  id: shop.id,
+                  title: shop.shopName,
+                  imageUrl: shop.avatarUrl,
+                  subtitle: shop.provinceCode ? getProvinceName(shop.provinceCode, provinceOptions) : 'Toàn quốc',
+                  href: `/shops/${shop.id}`,
+                }));
+              }}
+              renderInput={(props) => <SearchInput {...props} className="pr-10" placeholder="Tìm theo tên gian hàng" />}
+              submitButton={<Button type="submit" className="shrink-0 rounded-xl">Tìm kiếm</Button>}
+            />
           </div>
 
           {shopsQuery.isError ? (

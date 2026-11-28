@@ -9,8 +9,8 @@ function requestForm(payload: SellerRequestPayload, files: SellerRequestFiles) {
 }
 
 export const shopService = {
-  getShops: <T>(keyword = '', page = 0) =>
-    apiRequest<T>({ url: '/shops', params: { page, ...(keyword ? { keyword } : {}) } }),
+  getShops: <T>(keyword = '', page = 0, size?: number, signal?: AbortSignal) =>
+    apiRequest<T>({ url: '/shops', params: { page, size, ...(keyword ? { keyword } : {}) }, signal }),
   getShop: <T>(shopId: string) => apiRequest<T>({ url: `/shops/${shopId}` }),
   getMyRequest: <T>() => apiRequest<T>({ url: '/seller-requests/me' }),
   createRequest: <T>(payload: SellerRequestPayload, files: SellerRequestFiles) =>
