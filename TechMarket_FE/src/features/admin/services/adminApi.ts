@@ -51,6 +51,10 @@ export const adminApi = {
     apiRequest<T>({ url: `/admin/listings/${listingId}/hide`, method: 'PUT', data: { reason } }),
   deleteCommunityPost: (postId: string) =>
     apiRequest<void>({ url: `/admin/community/posts/${postId}`, method: 'DELETE' }),
+  togglePinCommunityPost: <T>(postId: string) =>
+    apiRequest<T>({ url: `/admin/community/posts/${postId}/pin`, method: 'PATCH' }),
+  deleteCommunityChannel: (channelId: string) =>
+    apiRequest<void>({ url: `/admin/community/channels/${channelId}`, method: 'DELETE' }),
   createCommunityChannel: <T>(payload: {
     name: string;
     description: string;

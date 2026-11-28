@@ -63,11 +63,23 @@ export default function AiChatWidget() {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  const openPanel = () => {
+  const openPanel = useCallback(() => {
     openRef.current = true;
     setOpen(true);
     setUnread(0);
-  };
+  }, []);
+
+  useEffect(() => {
+    const onExternalOpen = (event: Event) => {
+      const detail = (event as CustomEvent<{ prompt?: string }>).detail;
+      openPanel();
+      if (detail?.prompt) {
+        setInput(detail.prompt);
+      }
+    };
+    window.addEventListener("techmarket:open-ai-assistant", onExternalOpen);
+    return () => window.removeEventListener("techmarket:open-ai-assistant", onExternalOpen);
+  }, [openPanel]);
 
   const closePanel = useCallback(() => {
     openRef.current = false;

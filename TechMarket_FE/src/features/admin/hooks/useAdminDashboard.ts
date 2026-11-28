@@ -43,7 +43,7 @@ export function useAdminDashboard() {
   const [showChannelModal, setShowChannelModal] = useState(false);
   const [newBoxName, setNewBoxName] = useState("");
   const [newBoxDesc, setNewBoxDesc] = useState("");
-  const [newBoxCategory, setNewBoxCategory] = useState("BUILD PC & TƯ VẤN");
+  const [newBoxCategory, setNewBoxCategory] = useState("BUILD_PC");
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [adminErrorState, setAdminError] = useState<string | null>(null);
@@ -119,14 +119,13 @@ export function useAdminDashboard() {
       return response.success ? (response.data ?? []) : [];
     },
   });
-  const firstChannelId = channelsQuery.data?.[0]?.id;
   const threadsQuery = useQuery({
-    queryKey: adminQueryKeys.forumThreads(firstChannelId ?? "none"),
-    enabled: canLoadAdminData && Boolean(firstChannelId),
+    queryKey: adminQueryKeys.forumThreads("all"),
+    enabled: canLoadAdminData,
     queryFn: async () => {
-      const response = await communityApi.getThreads<{
+      const response = await communityApi.getPosts<{
         content: ForumThreadItem[];
-      }>(firstChannelId!, 50);
+      }>({ size: 50, sort: "latest" });
       return response.success ? (response.data?.content ?? []) : [];
     },
   });
@@ -254,10 +253,48 @@ export function useAdminDashboard() {
           queryKey: adminQueryKeys.forumThreadsRoot,
         }),
         queryClient.invalidateQueries({
+          queryKey: adminQueryKeys.forumChannels(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: communityQueryKeys.threadsRoot,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: communityQueryKeys.channels(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: communityQueryKeys.thread(threadId),
+        }),
+      ]);
+    },
+  });
+  const togglePinThreadMutation = useMutation({
+    mutationFn: (threadId: string) =>
+      adminApi.togglePinCommunityPost<ForumThreadItem>(threadId),
+    onSuccess: async (response, threadId) => {
+      if (!response.success) return;
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: adminQueryKeys.forumThreadsRoot,
+        }),
+        queryClient.invalidateQueries({
           queryKey: communityQueryKeys.threadsRoot,
         }),
         queryClient.invalidateQueries({
           queryKey: communityQueryKeys.thread(threadId),
+        }),
+      ]);
+    },
+  });
+  const deleteChannelMutation = useMutation({
+    mutationFn: (channelId: string) => adminApi.deleteCommunityChannel(channelId),
+    onSuccess: async (response) => {
+      if (!response.success) return;
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: adminQueryKeys.forumChannels(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: communityQueryKeys.channels(),
         }),
       ]);
     },
@@ -273,6 +310,9 @@ export function useAdminDashboard() {
         ? Promise.all([
             queryClient.invalidateQueries({
               queryKey: adminQueryKeys.forumChannels(),
+            }),
+            queryClient.invalidateQueries({
+              queryKey: communityQueryKeys.channels(),
             }),
             queryClient.invalidateQueries({
               queryKey: adminQueryKeys.forumThreadsRoot,
@@ -468,19 +508,50 @@ export function useAdminDashboard() {
   // Forum Moderation Actions
   const handleDeleteThread = async (postId: string) => {
     Modal.confirm({
-      title: "Xóa thớt diễn đàn vi phạm?",
-      content: "Thớt sẽ bị xóa khỏi cộng đồng sau khi xác nhận.",
-      okText: "Xóa thớt",
+      title: "Xóa bài viết cộng đồng?",
+      content: "Bài viết và toàn bộ bình luận sẽ bị xóa khỏi cộng đồng sau khi xác nhận.",
+      okText: "Xóa bài viết",
       cancelText: "Hủy",
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
           const res = await deleteThreadMutation.mutateAsync(postId);
           if (res.success) {
-            setActionSuccess("Xóa thớt diễn đàn vi phạm thành công!");
+            setActionSuccess("Đã xóa bài viết cộng đồng thành công!");
           }
-        } catch {
-          message.error("Xóa thớt thất bại.");
+        } catch (error) {
+          message.error(getErrorMessage(error, "Xóa bài viết thất bại."));
+        }
+      },
+    });
+  };
+
+  const handleTogglePinThread = async (postId: string) => {
+    try {
+      const res = await togglePinThreadMutation.mutateAsync(postId);
+      if (res.success) {
+        setActionSuccess(res.message || "Đã cập nhật trạng thái ghim bài viết.");
+      }
+    } catch (error) {
+      message.error(getErrorMessage(error, "Không thể cập nhật trạng thái ghim."));
+    }
+  };
+
+  const handleDeleteChannel = async (channelId: string, channelName: string) => {
+    Modal.confirm({
+      title: `Xóa chuyên mục "${channelName}"?`,
+      content: "Chỉ có thể xóa chuyên mục chưa có bài viết nào.",
+      okText: "Xóa chuyên mục",
+      cancelText: "Hủy",
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          const res = await deleteChannelMutation.mutateAsync(channelId);
+          if (res.success) {
+            setActionSuccess("Đã xóa chuyên mục thành công!");
+          }
+        } catch (error) {
+          message.error(getErrorMessage(error, "Không thể xóa chuyên mục."));
         }
       },
     });
@@ -497,13 +568,13 @@ export function useAdminDashboard() {
       });
 
       if (res.success && res.data) {
-        setActionSuccess("Tạo Box Diễn Đàn mới thành công!");
+        setActionSuccess("Tạo chuyên mục mới thành công!");
         setShowChannelModal(false);
         setNewBoxName("");
         setNewBoxDesc("");
       }
-    } catch {
-      message.error("Tạo Box thất bại.");
+    } catch (error) {
+      message.error(getErrorMessage(error, "Tạo chuyên mục thất bại."));
     }
   };
 
@@ -560,6 +631,8 @@ export function useAdminDashboard() {
     handleResolveReport,
     handleDeleteReportedListing,
     handleDeleteThread,
+    handleTogglePinThread,
+    handleDeleteChannel,
     handleCreateBoxChannel,
   };
 }

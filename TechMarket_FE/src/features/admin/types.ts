@@ -79,18 +79,23 @@ export interface ReportItem {
 export interface ChannelItem {
   id: string;
   name: string;
-  description: string;
+  description: string | null;
   categoryName: string;
+  iconUrl?: string | null;
+  isPinned?: boolean;
+  postCount?: number;
 }
 
 export interface ForumThreadItem {
   id: string;
+  channelId?: string;
   channelName: string;
   authorFullName: string;
-  prefix: string;
   title: string;
   viewCount: number;
+  likeCount?: number;
   commentCount: number;
+  isPinned?: boolean;
   createdAt: string;
 }
 
