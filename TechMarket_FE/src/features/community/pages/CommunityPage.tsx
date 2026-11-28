@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@/app/hooks';
 import { useAuthStore } from '@/features/auth/authStore';
@@ -58,6 +59,7 @@ function openAiAssistant(prompt?: string) {
 
 export default function CommunityPage() {
   const router = useRouter();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const openAuthModal = useAuthModalStore((state) => state.openAuthModal);
   const queryClient = useQueryClient();
@@ -107,6 +109,42 @@ export default function CommunityPage() {
   const [newImages, setNewImages] = useState<Array<{ url: string; publicId: string }>>([]);
   const [linkedListing, setLinkedListing] = useState<LinkedListingSummary | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  // Nhận bản nháp cấu hình chia sẻ từ trợ lý AI Mortal
+  useEffect(() => {
+    if (searchParams.get('compose') !== 'ai-build' || channels.length === 0) return;
+    try {
+      const raw = sessionStorage.getItem('techmarket:community-ai-draft');
+      if (raw) {
+        const draft = JSON.parse(raw) as {
+          channelCategory?: string;
+          title?: string;
+          content?: string;
+          linkedListing?: LinkedListingSummary | null;
+        };
+        const targetChannel =
+          channels.find((c) => c.categoryName === draft.channelCategory) ?? channels[0];
+        if (targetChannel) setPostChannelId(targetChannel.id);
+        if (draft.title) setNewTitle(draft.title);
+        if (draft.content) setNewContent(draft.content);
+        if (draft.linkedListing) setLinkedListing(draft.linkedListing);
+        sessionStorage.removeItem('techmarket:community-ai-draft');
+      }
+    } catch {
+      // Ignore malformed draft
+    }
+
+    const next = new URLSearchParams(searchParams);
+    next.delete('compose');
+    setSearchParams(next, { replace: true });
+
+    if (!isAuthenticated) {
+      openAuthModal('login');
+      message.info('Vui lòng đăng nhập để chia sẻ cấu hình lên Cộng đồng.');
+    } else {
+      setShowCreateModal(true);
+    }
+  }, [channels, isAuthenticated, openAuthModal, searchParams, setSearchParams]);
 
   const createPostMutation = useMutation({
     mutationFn: (payload: CreatePostPayload) => communityApi.createThread<CommunityPost>(payload),

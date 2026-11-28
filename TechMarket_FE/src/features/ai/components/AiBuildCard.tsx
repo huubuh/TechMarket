@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { ImageIcon, TriangleAlert } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ImageIcon, Share2, TriangleAlert } from "lucide-react";
 import Link from "@/components/ui/Link";
 import { getProvinceDisplayName, useProvinceDetails } from "@/features/address";
 import { CONDITION_OPTIONS } from "@/features/listing/config/listingSearchConfig";
 import { formatPrice } from "@/lib/format";
 import type { BuildCard, BuildCardItem } from "../services/aiApi";
+
+const COMMUNITY_DRAFT_KEY = "techmarket:community-ai-draft";
 
 const CONDITION_LABELS = Object.fromEntries(
   CONDITION_OPTIONS.map((option) => [option.value, option.label]),
@@ -12,9 +15,62 @@ const CONDITION_LABELS = Object.fromEntries(
 
 // Thẻ cấu hình gợi ý hiện dưới câu trả lời của trợ lý.
 export default function AiBuildCard({ build }: { build: BuildCard }) {
+  const navigate = useNavigate();
   const total = build.total;
   const overBudget = total !== null && total > build.budget;
   const used = total !== null && build.budget > 0 ? Math.min(100, (total / build.budget) * 100) : 0;
+
+  const handleShareToCommunity = () => {
+    const budgetText = formatPrice(total ?? build.budget);
+    const title = total !== null
+      ? `Nhờ cộng đồng góp ý cấu hình ${build.platform ? `${build.platform} ` : ""}tầm ${budgetText}`
+      : `Nhờ góp ý lựa chọn ${build.items[0]?.categoryLabel ?? "linh kiện"} tầm ${budgetText}`;
+
+    const lines: string[] = [
+      total !== null
+        ? `Mình vừa nhờ trợ lý AI Mortal gợi ý cấu hình${build.platform ? ` (${build.platform})` : ""} với ngân sách ${formatPrice(build.budget)}:`
+        : `Mình vừa nhờ trợ lý AI Mortal gợi ý một số lựa chọn sản phẩm trên sàn:`,
+      "",
+      ...build.items.map((item, idx) => {
+        const reason = item.reason ? ` — ${item.reason}` : "";
+        return `${idx + 1}. [${item.categoryLabel}] ${item.listing.title} (${formatPrice(item.listing.price)})${reason}`;
+      }),
+    ];
+
+    if (total !== null) {
+      lines.push("", `Tổng chi phí dự kiến: ${formatPrice(total)} / ngân sách ${formatPrice(build.budget)}.`);
+    }
+    if (build.warnings.length > 0) {
+      lines.push("", "Lưu ý từ AI:", ...build.warnings.map((w) => `- ${w}`));
+    }
+    lines.push("", "Mọi người xem giúp mình cấu hình này đã hợp lý về hiệu năng và giá thành chưa nhé!");
+
+    const first = build.items[0]?.listing;
+    const draft = {
+      channelCategory: "BUILD_PC",
+      title,
+      content: lines.join("\n"),
+      linkedListing: first
+        ? {
+            id: first.id,
+            title: first.title,
+            price: first.price,
+            imageUrl: first.primaryImageUrl ?? null,
+            condition: first.itemCondition ?? null,
+            status: "ACTIVE",
+            city: first.city ?? null,
+            categoryName: build.items[0]?.categoryLabel ?? null,
+          }
+        : null,
+    };
+
+    try {
+      sessionStorage.setItem(COMMUNITY_DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      // Ignore storage quota errors
+    }
+    navigate("/community?compose=ai-build");
+  };
 
   return (
     <div className="overflow-hidden rounded-[12px] border border-slate-200 bg-white">
@@ -61,6 +117,19 @@ export default function AiBuildCard({ build }: { build: BuildCard }) {
               <li key={warning}>{warning}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {build.items.length > 0 && (
+        <div className="border-t border-slate-200 bg-slate-50/70 px-3.5 py-2">
+          <button
+            type="button"
+            onClick={handleShareToCommunity}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Chia sẻ cấu hình lên Cộng đồng
+          </button>
         </div>
       )}
     </div>

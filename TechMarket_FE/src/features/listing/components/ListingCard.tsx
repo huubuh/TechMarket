@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ImageIcon, Store } from 'lucide-react';
+import { Check, ImageIcon, Scale, Store } from 'lucide-react';
 import Link from '@/components/ui/Link';
 import { getProvinceDisplayName, useProvinceDetails } from '@/features/address';
 import FavoriteButton from '@/features/favorite/components/FavoriteButton';
@@ -32,9 +32,12 @@ interface ListingCardProps {
   item: ListingCardItem;
   /** Trạng thái yêu thích đã biết từ nguồn dữ liệu của trang chứa card. */
   knownFavorited?: boolean;
+  compared?: boolean;
+  compareDisabled?: boolean;
+  onToggleCompare?: (item: ListingCardItem) => void;
 }
 
-export default function ListingCard({ item, knownFavorited }: ListingCardProps) {
+export default function ListingCard({ item, knownFavorited, compared, compareDisabled, onToggleCompare }: ListingCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const specSummary = getSpecSummary(item.categorySlug, item.specifications);
   const condition = conditionLabel(item.itemCondition) ?? '';
@@ -87,6 +90,29 @@ export default function ListingCard({ item, knownFavorited }: ListingCardProps) 
         )}
 
         <FavoriteButton listingId={item.id} knownFavorited={knownFavorited} className="absolute right-3 top-3" />
+
+        {onToggleCompare && (
+          <button
+            type="button"
+            aria-pressed={Boolean(compared)}
+            title={compareDisabled ? 'Chỉ so sánh các sản phẩm cùng danh mục' : undefined}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onToggleCompare(item);
+            }}
+            className={`absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm transition ${
+              compared
+                ? 'bg-slate-900 text-white'
+                : compareDisabled
+                  ? 'border border-slate-200 bg-white/80 text-slate-400 hover:text-slate-600'
+                  : 'border border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-900 hover:text-white'
+            }`}
+          >
+            {compared ? <Check className="h-3 w-3" aria-hidden="true" /> : <Scale className="h-3 w-3" aria-hidden="true" />}
+            {compared ? 'Đã chọn' : 'So sánh'}
+          </button>
+        )}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">

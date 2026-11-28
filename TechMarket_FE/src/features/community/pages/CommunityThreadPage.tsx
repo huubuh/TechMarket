@@ -5,7 +5,8 @@ import { useAuthStore } from '@/features/auth/authStore';
 import { useAuthModalStore } from '@/features/auth/authModalStore';
 import { normalizeUserRole } from '@/features/auth/types';
 import Link from '@/components/ui/Link';
-import { Modal, message } from '@/components/ui/antd';
+import ImageUpload from '@/components/ui/ImageUpload';
+import { Button, Input, Modal, Select, message } from '@/components/ui/antd';
 import {
   ArrowLeft,
   Check,
@@ -26,7 +27,14 @@ import {
 import { communityApi } from '@/features/community/services/communityApi';
 import { communityQueryKeys } from '@/features/community/queryKeys';
 import LinkedListingCard from '@/features/community/components/LinkedListingCard';
-import type { CommunityComment, CommunityPost } from '@/features/community/types';
+import ListingPickerField from '@/features/community/components/ListingPickerField';
+import type {
+  CommunityChannel,
+  CommunityComment,
+  CommunityPost,
+  CreatePostPayload,
+  LinkedListingSummary,
+} from '@/features/community/types';
 
 interface ReplyTarget {
   /** Bình luận gốc chứa luồng trả lời (dùng để hiển thị khung nhập inline đúng chỗ) */
@@ -88,10 +96,27 @@ export default function CommunityThreadPage() {
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingContent, setEditingContent] = useState('');
 
+  const [showEditPostModal, setShowEditPostModal] = useState(false);
+  const [editChannelId, setEditChannelId] = useState('');
+  const [editTitle, setEditTitle] = useState('');
+  const [editContent, setEditContent] = useState('');
+  const [editImages, setEditImages] = useState<Array<{ url: string; publicId: string }>>([]);
+  const [editLinkedListing, setEditLinkedListing] = useState<LinkedListingSummary | null>(null);
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const channelsQuery = useQuery({
+    queryKey: communityQueryKeys.channels(),
+    enabled: showEditPostModal,
+    queryFn: async () => {
+      const response = await communityApi.getChannels<CommunityChannel[]>();
+      return response.success ? response.data ?? [] : [];
+    },
+  });
+
   const isAdmin = normalizeUserRole(currentUser?.role) === 'ADMIN';
-  const canDeletePost = Boolean(post && currentUser) && (currentUser?.id === post?.authorId || isAdmin);
+  const isPostAuthor = Boolean(post && currentUser && currentUser.id === post.authorId);
+  const canDeletePost = isPostAuthor || Boolean(post && currentUser && isAdmin);
 
   const showToast = (text: string) => {
     setToastMessage(text);
@@ -170,6 +195,24 @@ export default function CommunityThreadPage() {
     },
     onError: (error) => {
       message.error(error instanceof Error ? error.message : 'Xóa bình luận thất bại.');
+    },
+  });
+
+  const updatePostMutation = useMutation({
+    mutationFn: (payload: CreatePostPayload) => communityApi.updatePost<CommunityPost>(postId, payload),
+    onSuccess: async (response) => {
+      if (response.success && response.data) {
+        queryClient.setQueryData<CommunityPost>(communityQueryKeys.thread(postId), response.data);
+        setShowEditPostModal(false);
+        showToast('Đã cập nhật bài viết!');
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: communityQueryKeys.threadsRoot }),
+          queryClient.invalidateQueries({ queryKey: communityQueryKeys.channels() }),
+        ]);
+      }
+    },
+    onError: (error) => {
+      message.error(error instanceof Error ? error.message : 'Cập nhật bài viết thất bại.');
     },
   });
 
@@ -283,6 +326,31 @@ export default function CommunityThreadPage() {
   const handleShare = () => {
     void navigator.clipboard.writeText(window.location.href);
     showToast('Đã sao chép liên kết bài viết!');
+  };
+
+  const handleOpenEditPost = () => {
+    if (!post) return;
+    setEditChannelId(post.channelId);
+    setEditTitle(post.title);
+    setEditContent(post.content);
+    setEditImages(post.imageUrl ? [{ url: post.imageUrl, publicId: '' }] : []);
+    setEditLinkedListing(post.linkedListing ?? null);
+    setShowEditPostModal(true);
+  };
+
+  const handleSaveEditPost = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editTitle.trim() || !editContent.trim()) {
+      message.warning('Vui lòng nhập đầy đủ tiêu đề và nội dung.');
+      return;
+    }
+    await updatePostMutation.mutateAsync({
+      channelId: editChannelId || post?.channelId || '',
+      title: editTitle.trim(),
+      content: editContent.trim(),
+      imageUrl: editImages.length > 0 ? editImages[0].url : null,
+      linkedListingId: editLinkedListing?.id ?? null,
+    });
   };
 
   const handleConfirmDeletePost = () => {
@@ -507,6 +575,7 @@ export default function CommunityThreadPage() {
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
               <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleString('vi-VN')}</time>
+              {post.edited && <span className="italic text-slate-400">(đã chỉnh sửa)</span>}
               <span className="inline-flex items-center gap-1.5">
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                 {post.viewCount || 0} lượt xem
@@ -593,6 +662,16 @@ export default function CommunityThreadPage() {
                 <Share2 className="h-4 w-4" aria-hidden="true" />
                 Chia sẻ
               </button>
+              {isPostAuthor && (
+                <button
+                  type="button"
+                  onClick={handleOpenEditPost}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                  Sửa bài
+                </button>
+              )}
               {canDeletePost && (
                 <button
                   type="button"
@@ -761,6 +840,93 @@ export default function CommunityThreadPage() {
           </div>
         </section>
       </div>
+
+      {showEditPostModal && (
+        <Modal
+          open
+          onCancel={() => setShowEditPostModal(false)}
+          title={
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">Chỉnh sửa bài viết</h2>
+              <p className="text-sm font-normal text-slate-500">Cập nhật nội dung, chuyên mục hoặc sản phẩm đính kèm.</p>
+            </div>
+          }
+          footer={null}
+          width={580}
+          centered
+          styles={{ body: { maxHeight: '78vh', overflowY: 'auto' } }}
+        >
+          <form onSubmit={handleSaveEditPost} className="space-y-4 pt-2">
+            {(channelsQuery.data?.length ?? 0) > 0 && (
+              <div className="space-y-1.5">
+                <label htmlFor="edit-post-channel" className="text-sm font-medium text-slate-700">
+                  Chuyên mục <span className="text-red-500">*</span>
+                </label>
+                <Select
+                  id="edit-post-channel"
+                  className="w-full"
+                  value={editChannelId}
+                  onChange={(channelId: string) => setEditChannelId(channelId)}
+                  options={(channelsQuery.data ?? []).map((channel) => ({
+                    value: channel.id,
+                    label: channel.name,
+                  }))}
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label htmlFor="edit-post-title" className="text-sm font-medium text-slate-700">
+                Tiêu đề <span className="text-red-500">*</span>
+              </label>
+              <Input
+                id="edit-post-title"
+                required
+                maxLength={200}
+                value={editTitle}
+                onChange={(event) => setEditTitle(event.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="edit-post-content" className="text-sm font-medium text-slate-700">
+                Nội dung <span className="text-red-500">*</span>
+              </label>
+              <Input.TextArea
+                id="edit-post-content"
+                rows={6}
+                required
+                maxLength={5000}
+                value={editContent}
+                onChange={(event) => setEditContent(event.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-slate-700">
+                Sản phẩm đính kèm <span className="font-normal text-slate-400">(không bắt buộc)</span>
+              </p>
+              <ListingPickerField value={editLinkedListing} onChange={setEditLinkedListing} />
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-slate-700">
+                Ảnh minh họa <span className="font-normal text-slate-400">(không bắt buộc)</span>
+              </p>
+              <ImageUpload images={editImages} onChange={setEditImages} maxFiles={1} />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <Button htmlType="button" onClick={() => setShowEditPostModal(false)}>
+                Hủy
+              </Button>
+              <Button type="primary" htmlType="submit" loading={updatePostMutation.isPending}>
+                {updatePostMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

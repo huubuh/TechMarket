@@ -33,6 +33,8 @@ export const communityApi = {
     }),
   createThread: <T>(payload: CreatePostPayload) =>
     personalRequest<T>({ url: '/community/posts', method: 'POST', data: payload }),
+  updatePost: <T>(postId: string, payload: CreatePostPayload) =>
+    personalRequest<T>({ url: `/community/posts/${postId}`, method: 'PUT', data: payload }),
   deletePost: (postId: string) =>
     personalRequest<void>({ url: `/community/posts/${postId}`, method: 'DELETE' }),
   getThread: <T>(threadId: string) =>

@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Loader2, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Download, Loader2, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 
 import Link from '@/components/ui/Link';
 import type { ChartConfig } from '@/components/ui/chart';
@@ -11,6 +11,7 @@ import RatingDistribution from '@/features/order/components/dashboard/RatingDist
 import TopListingsTable from '@/features/order/components/dashboard/TopListingsTable';
 import { useSellerDashboard } from '@/features/order/hooks/useSellerDashboard';
 import type { OrderScope, SellerDashboardPeriod, ShippingMethod } from '@/features/order/services/orderApi';
+import { downloadCsv } from '@/lib/exportReport';
 import { formatPrice } from '@/lib/format';
 import { formatShortDate, trendOf } from '@/lib/stats';
 
@@ -69,6 +70,47 @@ export default function SellerDashboardPage() {
     setSearchParams(next, { replace: true });
   };
 
+  const handleExportCsv = () => {
+    if (!data) return;
+    downloadCsv(`bao-cao-ban-hang-${scope.toLowerCase()}-${days}ngay.csv`, [
+      {
+        title: `TỔNG QUAN BÁN HÀNG (${scope === 'SHOP' ? 'Cửa hàng' : 'Cá nhân'} · ${data.from} đến ${data.to})`,
+        headers: ['Chỉ số', 'Giá trị'],
+        rows: [
+          ['Doanh thu hoàn tất (VNĐ)', data.completed.amount],
+          ['Doanh thu kỳ trước (VNĐ)', data.previousRevenue],
+          ['Số đơn hoàn tất', data.completed.count],
+          ['Giá trị trung bình/đơn (VNĐ)', Math.round(average)],
+          ['Doanh thu đang xử lý (VNĐ)', data.processing.amount],
+          ['Số đơn đang xử lý', data.processing.count],
+          ['Điểm đánh giá trung bình', data.rating.average],
+          ['Tổng số lượt đánh giá', data.rating.count],
+        ],
+      },
+      {
+        title: 'DOANH THU THEO NGÀY',
+        headers: ['Ngày', 'Số đơn', 'Doanh thu (VNĐ)'],
+        rows: data.daily.map((item) => [item.date, item.orders, item.amount]),
+      },
+      {
+        title: 'DOANH THU THEO DANH MỤC',
+        headers: ['Danh mục', 'Số đơn', 'Doanh thu (VNĐ)'],
+        rows: data.categories.map((cat) => [cat.name, cat.orders, cat.amount]),
+      },
+      {
+        title: 'TOP SẢN PHẨM BÁN CHẠY',
+        headers: ['Tên sản phẩm', 'Số đơn', 'Số lượng bán', 'Lượt xem', 'Doanh thu (VNĐ)'],
+        rows: data.topListings.map((item) => [
+          item.title || 'Tin đăng đã ẩn',
+          item.orders,
+          item.quantity,
+          item.viewCount,
+          item.amount,
+        ]),
+      },
+    ]);
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -105,6 +147,15 @@ export default function SellerDashboardPage() {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            disabled={!data}
+            onClick={handleExportCsv}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 hover:text-slate-900 disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Xuất CSV
+          </button>
           <button
             type="button"
             aria-label="Làm mới thống kê"

@@ -35,9 +35,11 @@ export interface CommunityPost {
   viewCount: number;
   likeCount: number;
   isPinned: boolean;
+  edited?: boolean;
   isLikedByCurrentUser?: boolean;
   commentCount: number;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface CommunityComment {

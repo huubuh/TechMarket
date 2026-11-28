@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileText, Loader2, MapPin, MessageCircle, Package, Truck } from 'lucide-react';
+import { FileText, Loader2, MapPin, MessageCircle, Package, Printer, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { chatApi } from '@/features/chat/services/chatApi';
 import { useActiveIdentityStore } from '@/features/identity/activeIdentityStore';
@@ -17,6 +17,7 @@ import { ORDER_STATUS_LABELS } from '@/features/order/config/orderStatus';
 import type { OrderItemData } from '@/features/order/services/orderApi';
 import { carrierReported, DELIVERING_STATUSES, PICKED_STATUSES } from '@/features/order/utils/carrierProgress';
 import { formatTime } from '@/features/order/utils/orderFormatters';
+import { printOrderReceipt } from '@/features/order/utils/printOrderReceipt';
 import { formatPrice } from '@/lib/format';
 
 interface OrderDetailsProps {
@@ -130,12 +131,16 @@ export default function OrderDetails({ order, isLoading, error }: OrderDetailsPr
               <p className="shrink-0 text-sm font-semibold text-slate-900">{formatPrice(subtotal)}</p>
             </div>
             {(isBuyer || isSeller) && (
-              <div className="mt-3">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button type="button" size="sm" variant="outline" disabled={openingChat} onClick={() => void openChat()}>
                   {openingChat ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />}
                   {isSeller ? 'Nhắn người mua' : 'Nhắn người bán'}
                 </Button>
-                {chatError && <p role="alert" className="mt-2 text-xs text-status-danger-strong">{chatError}</p>}
+                <Button type="button" size="sm" variant="outline" onClick={() => printOrderReceipt(order)}>
+                  <Printer className="h-4 w-4" />
+                  In phiếu đơn
+                </Button>
+                {chatError && <p role="alert" className="w-full text-xs text-status-danger-strong">{chatError}</p>}
               </div>
             )}
           </OrderSectionCard>

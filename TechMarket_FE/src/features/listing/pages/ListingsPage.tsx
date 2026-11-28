@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pagination } from '@/components/ui/pagination';
 import {
   Filter,
@@ -12,8 +13,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { CheckboxList } from '@/components/ui/checkbox-list';
 import { FilterChip } from '@/components/ui/filter-chip';
 import { SortMenu } from '@/components/ui/sort-menu';
-import { Modal } from '@/components/ui/antd';
-import ListingCard from '@/features/listing/components/ListingCard';
+import { Modal, message } from '@/components/ui/antd';
+import ListingCard, { type ListingCardItem } from '@/features/listing/components/ListingCard';
+import ListingCompareBar from '@/features/listing/components/ListingCompareBar';
 import CategoryChip from '@/features/listing/components/filters/CategoryChip';
 import CategoryChipRail from '@/features/listing/components/filters/CategoryChipRail';
 import FilterSection from '@/features/listing/components/filters/FilterSection';
@@ -28,6 +30,16 @@ import {
   getSpecFilterOptions,
 } from '../utils/listingSearchUtils';
 import type { CategorySpecField } from '../types';
+
+function getCompareGroup(item: ListingCardItem) {
+  const slug = (item.categorySlug ?? '').toLowerCase();
+  if (slug.startsWith('laptop')) return { key: 'laptop', label: 'Laptop' };
+  if (slug.startsWith('pc-')) return { key: 'pc', label: 'PC nguyên bộ' };
+  return {
+    key: slug || item.categoryName || 'unknown',
+    label: item.categoryName || 'cùng danh mục',
+  };
+}
 
 export default function ListingsPage() {
   const {
@@ -58,6 +70,34 @@ export default function ListingsPage() {
     changePage,
     selectedCategoryName,
   } = useListingsPage();
+
+  const [compareItems, setCompareItems] = useState<ListingCardItem[]>([]);
+  const activeCompareGroup = compareItems.length > 0 ? getCompareGroup(compareItems[0]) : null;
+
+  const handleToggleCompare = (item: ListingCardItem) => {
+    const alreadySelected = compareItems.some((existing) => existing.id === item.id);
+    if (alreadySelected) {
+      setCompareItems((prev) => prev.filter((existing) => existing.id !== item.id));
+      return;
+    }
+
+    if (activeCompareGroup) {
+      const incomingGroup = getCompareGroup(item);
+      if (incomingGroup.key !== activeCompareGroup.key) {
+        message.warning(
+          `Chỉ có thể so sánh các sản phẩm cùng danh mục (${activeCompareGroup.label}). Hãy xóa danh sách hiện tại nếu muốn so sánh ${incomingGroup.label}.`,
+        );
+        return;
+      }
+    }
+
+    if (compareItems.length >= 3) {
+      message.info('Bạn chỉ có thể chọn tối đa 3 sản phẩm để so sánh cùng lúc.');
+      return;
+    }
+
+    setCompareItems((prev) => [...prev, item]);
+  };
 
   const hasPriceFilter = Boolean(filters.minPrice || filters.maxPrice);
   const provinceChipValue = provinceOptions.find((province) => province.code === filters.provinceCode)?.name ?? '';
@@ -303,9 +343,22 @@ export default function ListingsPage() {
           </EmptyState>
         ) : (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-            {listings.map((item) => (
-              <ListingCard key={item.id} item={item} />
-            ))}
+            {listings.map((item) => {
+              const isCompared = compareItems.some((c) => c.id === item.id);
+              const isDifferentCategory =
+                Boolean(activeCompareGroup) &&
+                !isCompared &&
+                getCompareGroup(item).key !== activeCompareGroup?.key;
+              return (
+                <ListingCard
+                  key={item.id}
+                  item={item}
+                  compared={isCompared}
+                  compareDisabled={isDifferentCategory}
+                  onToggleCompare={handleToggleCompare}
+                />
+              );
+            })}
           </div>
         )}
 
@@ -352,6 +405,13 @@ export default function ListingsPage() {
           </div>
         </Modal>
       )}
+
+      <ListingCompareBar
+        items={compareItems}
+        categoryLabel={activeCompareGroup?.label}
+        onRemove={(id) => setCompareItems((prev) => prev.filter((item) => item.id !== id))}
+        onClear={() => setCompareItems([])}
+      />
     </div>
   );
 }
