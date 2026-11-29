@@ -1,23 +1,28 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  Bookmark,
   Box,
   CheckCircle2,
   CircuitBoard,
+  Cloud,
   Cpu,
   ExternalLink,
   Fan,
+  FolderOpen,
   HardDrive,
   HelpCircle,
   ImageIcon,
   Loader2,
+  LogIn,
   MemoryStick,
   Monitor,
   Plus,
   Printer,
   RotateCcw,
+  Save,
   Search,
   Share2,
   ShieldAlert,
@@ -27,17 +32,74 @@ import {
   Zap,
 } from 'lucide-react';
 import Link from '@/components/ui/Link';
-import { Input, Modal } from '@/components/ui/antd';
+import { Button, Input, Modal, message } from '@/components/ui/antd';
+import { useAuthStore } from '@/features/auth/authStore';
+import { useAuthModalStore } from '@/features/auth/authModalStore';
 import { listingApi } from '@/features/listing/services/listingApi';
 import type { ListingCardItem } from '@/features/listing/components/ListingCard';
 import { getSpecSummary } from '@/features/listing/utils/listingSearchUtils';
 import { conditionLabel } from '@/features/listing/config/listingFormConfig';
 import { formatPrice } from '@/lib/format';
-import { pcBuilderApi, type PcBuilderCheckItem } from '../services/pcBuilderApi';
+import {
+  pcBuilderApi,
+  type PcBuilderCheckItem,
+  type SavedPcBuildDto,
+} from '../services/pcBuilderApi';
 import { printPcBuildQuote } from '../utils/printPcBuildQuote';
+import {
+  loadActiveBuildBudget,
+  loadActiveBuildParts,
+  loadGuestSavedBuilds,
+  removeGuestSavedBuild,
+  saveActiveBuildBudget,
+  saveActiveBuildParts,
+  upsertGuestSavedBuild,
+  type SavedPcBuild,
+  type SelectedPcPartsMap,
+} from '../utils/pcBuilderStorage';
 
-const STORAGE_KEY = 'techmarket:pc-builder-slots-v1';
 const COMMUNITY_DRAFT_KEY = 'techmarket:community-ai-draft';
+
+const UNAVAILABLE_STATUS_LABELS: Record<string, string> = {
+  SOLD: 'Đã bán hết',
+  HIDDEN: 'Người bán đã ẩn',
+  ADMIN_HIDDEN: 'Tin đã bị gỡ',
+  ARCHIVED: 'Tin đã lưu trữ',
+  DELETED: 'Tin không còn tồn tại',
+};
+
+function mapServerBuild(dto: SavedPcBuildDto): SavedPcBuild {
+  const parts: SelectedPcPartsMap = {};
+  const unavailableSlots: Record<string, string> = {};
+  for (const [slot, item] of Object.entries(dto.parts ?? {})) {
+    parts[slot] = {
+      id: item.id,
+      title: item.title,
+      price: Number(item.price || 0),
+      primaryImageUrl: item.primaryImageUrl ?? undefined,
+      categoryName: item.categoryName ?? undefined,
+      categorySlug: item.categorySlug || slot,
+      itemCondition: item.itemCondition ?? undefined,
+      city: item.city ?? undefined,
+      listingScope: item.listingScope ?? undefined,
+      sellerName: item.sellerName ?? undefined,
+      specifications: item.specifications,
+    };
+    if (!item.available) {
+      unavailableSlots[slot] = UNAVAILABLE_STATUS_LABELS[item.status] ?? 'Không còn bán';
+    }
+  }
+  return {
+    id: dto.id,
+    name: dto.name,
+    parts,
+    budget: dto.budget !== null && dto.budget !== undefined ? Number(dto.budget) : null,
+    totalPrice: Number(dto.totalPrice || 0),
+    unavailableCount: dto.unavailableCount || 0,
+    unavailableSlots,
+    updatedAt: dto.updatedAt,
+  };
+}
 
 interface PartSlot {
   slug: string;
@@ -64,35 +126,108 @@ const QUICK_BUDGETS = [
   { label: '35 triệu', value: 35_000_000 },
 ];
 
-type SelectedPartsMap = Record<string, ListingCardItem>;
-
-function loadSavedParts(): SelectedPartsMap {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as SelectedPartsMap) : {};
-  } catch {
-    return {};
-  }
-}
-
 export default function PcBuilderPage() {
   const navigate = useNavigate();
-  const [selectedParts, setSelectedParts] = useState<SelectedPartsMap>(() => loadSavedParts());
-  const [budgetText, setBudgetText] = useState<string>('');
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  const openAuthModal = useAuthModalStore((state) => state.openAuthModal);
+
+  const [selectedParts, setSelectedParts] = useState<SelectedPcPartsMap>(() => loadActiveBuildParts(userId));
+  const [budgetText, setBudgetText] = useState<string>(() => loadActiveBuildBudget(userId));
+  const [guestSavedBuilds, setGuestSavedBuilds] = useState<SavedPcBuild[]>(() => loadGuestSavedBuilds());
+  const [activeSavedId, setActiveSavedId] = useState<string | null>(null);
+  const [unavailableSlots, setUnavailableSlots] = useState<Record<string, string>>({});
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [saveNameDraft, setSaveNameDraft] = useState('');
+  const [saveMode, setSaveMode] = useState<'new' | 'update'>('new');
   const [pickingSlot, setPickingSlot] = useState<PartSlot | null>(null);
   const [pickerSearch, setPickerSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [pickerSort, setPickerSort] = useState<'price_asc' | 'price_desc'>('price_asc');
+  const lastUserIdRef = useRef<string | null>(userId);
+
+  // Tách biệt bản nháp đang dựng khi đổi tài khoản hoặc đăng nhập / đăng xuất
+  useEffect(() => {
+    if (lastUserIdRef.current === userId) return;
+    lastUserIdRef.current = userId;
+    setSelectedParts(loadActiveBuildParts(userId));
+    setBudgetText(loadActiveBuildBudget(userId));
+    setActiveSavedId(null);
+    setUnavailableSlots({});
+  }, [userId]);
+
+  // Nạp lại khi được điều hướng từ trợ lý AI Mortal sang
+  useEffect(() => {
+    if (searchParams.get('from') !== 'ai') return;
+    setSelectedParts(loadActiveBuildParts(userId));
+    setBudgetText(loadActiveBuildBudget(userId));
+    setActiveSavedId(null);
+    setUnavailableSlots({});
+    message.success('Đã nạp cấu hình từ trợ lý AI Mortal — bạn có thể tùy chỉnh từng linh kiện ngay!');
+    const next = new URLSearchParams(searchParams);
+    next.delete('from');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, userId]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(selectedParts));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [selectedParts]);
+    saveActiveBuildParts(selectedParts, userId);
+  }, [selectedParts, userId]);
+
+  useEffect(() => {
+    saveActiveBuildBudget(budgetText, userId);
+  }, [budgetText, userId]);
+
+  const savedBuildsQueryKey = useMemo(
+    () => ['pc-builder', 'saved-builds', userId ?? 'guest'] as const,
+    [userId],
+  );
+
+  // Đã đăng nhập -> đồng bộ danh sách cấu hình đã lưu từ PostgreSQL (tự cập nhật giá & tồn kho mới nhất)
+  const serverSavedBuildsQuery = useQuery({
+    queryKey: savedBuildsQueryKey,
+    enabled: Boolean(isAuthenticated && userId),
+    queryFn: async () => {
+      const response = await pcBuilderApi.getSavedBuilds();
+      return response.success && response.data ? response.data.map(mapServerBuild) : [];
+    },
+  });
+
+  const savedBuilds: SavedPcBuild[] = isAuthenticated
+    ? (serverSavedBuildsQuery.data ?? [])
+    : guestSavedBuilds;
+
+  const saveBuildMutation = useMutation({
+    mutationFn: async (input: { id?: string | null; name: string; budget: number | null; slots: Record<string, string> }) => {
+      const payload = { name: input.name, budget: input.budget, slots: input.slots };
+      const response = input.id
+        ? await pcBuilderApi.updateSavedBuild(input.id, payload)
+        : await pcBuilderApi.createSavedBuild(payload);
+      if (!response.success || !response.data) {
+        throw new Error(response.message || 'Không thể lưu cấu hình PC.');
+      }
+      return mapServerBuild(response.data);
+    },
+    onSuccess: async (saved) => {
+      setActiveSavedId(saved.id);
+      setUnavailableSlots(saved.unavailableSlots ?? {});
+      setSaveModalOpen(false);
+      await queryClient.invalidateQueries({ queryKey: savedBuildsQueryKey });
+    },
+  });
+
+  const deleteBuildMutation = useMutation({
+    mutationFn: async (buildId: string) => {
+      const response = await pcBuilderApi.deleteSavedBuild(buildId);
+      if (!response.success) {
+        throw new Error(response.message || 'Không thể xóa cấu hình PC.');
+      }
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: savedBuildsQueryKey });
+    },
+  });
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(pickerSearch.trim()), 250);
@@ -145,6 +280,12 @@ export default function PcBuilderPage() {
 
   const handleSelectPart = (slotSlug: string, item: ListingCardItem) => {
     setSelectedParts((prev) => ({ ...prev, [slotSlug]: item }));
+    setUnavailableSlots((prev) => {
+      if (!prev[slotSlug]) return prev;
+      const next = { ...prev };
+      delete next[slotSlug];
+      return next;
+    });
     setPickingSlot(null);
     setPickerSearch('');
   };
@@ -155,11 +296,128 @@ export default function PcBuilderPage() {
       delete next[slotSlug];
       return next;
     });
+    setUnavailableSlots((prev) => {
+      if (!prev[slotSlug]) return prev;
+      const next = { ...prev };
+      delete next[slotSlug];
+      return next;
+    });
   };
 
   const handleReset = () => {
     setSelectedParts({});
     setBudgetText('');
+    setActiveSavedId(null);
+    setUnavailableSlots({});
+  };
+
+  const activeSavedBuild = useMemo(
+    () => (activeSavedId ? savedBuilds.find((b) => b.id === activeSavedId) ?? null : null),
+    [activeSavedId, savedBuilds],
+  );
+
+  const openSaveBuildModal = () => {
+    if (selectedList.length === 0) return;
+    const total = checkQuery.data?.total ?? clientTotal;
+    const defaultLabel = activeSavedBuild
+      ? activeSavedBuild.name
+      : `Cấu hình PC ${Math.max(1, Math.round(total / 1_000_000))} triệu`;
+    setSaveNameDraft(defaultLabel);
+    setSaveMode(activeSavedBuild ? 'update' : 'new');
+    setSaveModalOpen(true);
+  };
+
+  const handleConfirmSaveBuild = async () => {
+    const name = saveNameDraft.trim();
+    if (!name) {
+      message.warning('Vui lòng nhập tên cấu hình.');
+      return;
+    }
+
+    if (isAuthenticated) {
+      const slots: Record<string, string> = {};
+      for (const entry of selectedList) {
+        slots[entry.slot.slug] = entry.item.id;
+      }
+      try {
+        const saved = await saveBuildMutation.mutateAsync({
+          id: saveMode === 'update' ? activeSavedId : null,
+          name,
+          budget: budgetNumber,
+          slots,
+        });
+        message.success(
+          saveMode === 'update'
+            ? `Đã cập nhật cấu hình "${saved.name}" vào tài khoản.`
+            : `Đã lưu cấu hình "${saved.name}" vào tài khoản.`,
+        );
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : 'Không thể lưu cấu hình PC.');
+      }
+      return;
+    }
+
+    const { saved, list } = upsertGuestSavedBuild({
+      id: saveMode === 'update' ? activeSavedId : null,
+      name,
+      parts: selectedParts,
+      budget: budgetNumber,
+    });
+    setGuestSavedBuilds(list);
+    setActiveSavedId(saved.id);
+    setSaveModalOpen(false);
+    message.success(
+      saveMode === 'update'
+        ? `Đã cập nhật cấu hình "${saved.name}" trên trình duyệt.`
+        : `Đã lưu cấu hình "${saved.name}" trên trình duyệt.`,
+    );
+  };
+
+  const handleLoadSavedBuild = (build: SavedPcBuild) => {
+    setSelectedParts({ ...build.parts });
+    setBudgetText(build.budget ? String(build.budget) : '');
+    setActiveSavedId(build.id);
+    setUnavailableSlots(build.unavailableSlots ?? {});
+    if ((build.unavailableCount ?? 0) > 0) {
+      message.warning(
+        `Đã mở "${build.name}" — có ${build.unavailableCount} linh kiện đã bán hoặc ngừng bán, bạn nên đổi sang món khác.`,
+      );
+    } else {
+      message.success(`Đã mở cấu hình "${build.name}".`);
+    }
+  };
+
+  const handleDeleteSavedBuild = (build: SavedPcBuild) => {
+    Modal.confirm({
+      title: `Xóa cấu hình "${build.name}"?`,
+      content: isAuthenticated
+        ? 'Cấu hình này sẽ bị xóa vĩnh viễn khỏi tài khoản của bạn.'
+        : 'Cấu hình này sẽ bị xóa khỏi danh sách đã lưu trên trình duyệt.',
+      okText: 'Xóa',
+      cancelText: 'Hủy',
+      okButtonProps: { danger: true },
+      centered: true,
+      onOk: async () => {
+        if (isAuthenticated) {
+          try {
+            await deleteBuildMutation.mutateAsync(build.id);
+            if (activeSavedId === build.id) {
+              setActiveSavedId(null);
+              setUnavailableSlots({});
+            }
+            message.success(`Đã xóa cấu hình "${build.name}".`);
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Không thể xóa cấu hình.');
+            throw err;
+          }
+          return;
+        }
+        const next = removeGuestSavedBuild(build.id);
+        setGuestSavedBuilds(next);
+        if (activeSavedId === build.id) setActiveSavedId(null);
+        message.success(`Đã xóa cấu hình "${build.name}".`);
+      },
+    });
   };
 
   const handleAskAiComplete = () => {
@@ -270,17 +528,121 @@ export default function PcBuilderPage() {
               Nhờ AI Mortal tư vấn
             </button>
             {selectedList.length > 0 && (
-              <button
-                type="button"
-                onClick={handleReset}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Làm mới
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={openSaveBuildModal}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+                >
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  Lưu cấu hình
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  Tạo bộ mới
+                </button>
+              </>
             )}
           </div>
         </header>
+
+        {/* Saved Builds Bar */}
+        {(savedBuilds.length > 0 || (isAuthenticated && serverSavedBuildsQuery.isLoading)) && (
+          <section
+            aria-label="Cấu hình PC đã lưu"
+            className="rounded-2xl border border-slate-200 bg-white p-4"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <FolderOpen className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                <span>Cấu hình đã lưu ({savedBuilds.length})</span>
+                {isAuthenticated ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                    <Cloud className="h-3 w-3" aria-hidden="true" />
+                    Đồng bộ theo tài khoản
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal()}
+                    className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 transition hover:bg-slate-200 hover:text-slate-900"
+                  >
+                    <LogIn className="h-3 w-3" aria-hidden="true" />
+                    Lưu tạm trình duyệt · Đăng nhập để đồng bộ
+                  </button>
+                )}
+              </div>
+              <span className="text-xs text-slate-500">
+                {isAuthenticated
+                  ? 'Tự cập nhật giá mới nhất & kiểm tra tồn kho'
+                  : 'Bấm để chuyển nhanh giữa các cấu hình'}
+              </span>
+            </div>
+            {serverSavedBuildsQuery.isLoading && savedBuilds.length === 0 ? (
+              <div className="flex items-center gap-2 py-2 text-xs text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Đang tải cấu hình đã lưu từ tài khoản...
+              </div>
+            ) : (
+              <div className="flex gap-2.5 overflow-x-auto pb-1">
+                {savedBuilds.map((saved) => {
+                  const partEntries = Object.values(saved.parts);
+                  const savedTotal =
+                    saved.totalPrice ??
+                    partEntries.reduce((sum, p) => sum + (p.price || 0), 0);
+                  const isActive = activeSavedId === saved.id;
+                  const unavailableCount = saved.unavailableCount ?? 0;
+                  return (
+                    <div
+                      key={saved.id}
+                      className={`flex shrink-0 items-center gap-2.5 rounded-xl border px-3.5 py-2.5 transition ${
+                        isActive
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-400'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleLoadSavedBuild(saved)}
+                        className="text-left"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <Bookmark className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-400'}`} />
+                          <span className="max-w-[190px] truncate text-xs font-bold">{saved.name}</span>
+                        </div>
+                        <p className={`mt-0.5 text-[11px] ${isActive ? 'text-slate-300' : 'text-slate-500'}`}>
+                          {partEntries.length}/8 món • {formatPrice(savedTotal)}
+                          {unavailableCount > 0 && (
+                            <span className={`ml-1.5 font-semibold ${isActive ? 'text-amber-300' : 'text-amber-700'}`}>
+                              • {unavailableCount} hết hàng/ẩn
+                            </span>
+                          )}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        title="Xóa cấu hình đã lưu"
+                        aria-label={`Xóa cấu hình ${saved.name}`}
+                        onClick={() => handleDeleteSavedBuild(saved)}
+                        className={`rounded-lg p-1 transition ${
+                          isActive
+                            ? 'text-slate-300 hover:bg-white/15 hover:text-white'
+                            : 'text-slate-400 hover:bg-rose-50 hover:text-rose-600'
+                        }`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           {/* Left: 8 Component Slots */}
@@ -332,6 +694,12 @@ export default function PcBuilderPage() {
                             </Link>
                             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
                               <span className="font-bold text-slate-900">{formatPrice(chosen.price)}</span>
+                              {unavailableSlots[slot.slug] && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                                  <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                                  {unavailableSlots[slot.slug]} — nên đổi món khác
+                                </span>
+                              )}
                               {specLine && (
                                 <>
                                   <span aria-hidden="true">•</span>
@@ -537,6 +905,79 @@ export default function PcBuilderPage() {
           </aside>
         </div>
       </div>
+
+      {/* Save Named Build Modal */}
+      <Modal
+        open={saveModalOpen}
+        centered
+        title="Lưu cấu hình PC"
+        okText={saveMode === 'update' ? 'Cập nhật cấu hình' : 'Lưu cấu hình'}
+        cancelText="Hủy"
+        confirmLoading={saveBuildMutation.isPending}
+        cancelButtonProps={{ disabled: saveBuildMutation.isPending }}
+        onCancel={() => {
+          if (!saveBuildMutation.isPending) setSaveModalOpen(false);
+        }}
+        onOk={() => void handleConfirmSaveBuild()}
+      >
+        <div className="space-y-4 pt-1 text-sm">
+          {activeSavedBuild && (
+            <div className="flex gap-2">
+              <Button
+                type={saveMode === 'update' ? 'primary' : 'default'}
+                size="small"
+                onClick={() => {
+                  setSaveMode('update');
+                  setSaveNameDraft(activeSavedBuild.name);
+                }}
+              >
+                Cập nhật "{activeSavedBuild.name}"
+              </Button>
+              <Button
+                type={saveMode === 'new' ? 'primary' : 'default'}
+                size="small"
+                onClick={() => setSaveMode('new')}
+              >
+                Lưu thành bản mới
+              </Button>
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <label htmlFor="pc-builder-save-name" className="block font-medium text-slate-700">
+              Tên cấu hình *
+            </label>
+            <Input
+              id="pc-builder-save-name"
+              autoFocus
+              maxLength={100}
+              placeholder="VD: PC Gaming 20 triệu, PC Văn phòng 12 triệu..."
+              value={saveNameDraft}
+              onChange={(event) => setSaveNameDraft(event.target.value)}
+              onPressEnter={() => void handleConfirmSaveBuild()}
+            />
+          </div>
+          {isAuthenticated ? (
+            <p className="flex items-center gap-1.5 text-xs text-emerald-700">
+              <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Cấu hình ({selectedList.length} linh kiện · {formatPrice(totalAmount)}) sẽ được đồng bộ vào tài khoản của bạn.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <span>Bạn chưa đăng nhập — cấu hình sẽ lưu tạm trên trình duyệt này.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSaveModalOpen(false);
+                  openAuthModal();
+                }}
+                className="font-semibold text-cyan-700 hover:underline"
+              >
+                Đăng nhập để đồng bộ
+              </button>
+            </div>
+          )}
+        </div>
+      </Modal>
 
       {/* Part Picker Modal */}
       {pickingSlot && (

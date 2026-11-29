@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ImageIcon, Share2, TriangleAlert } from "lucide-react";
+import { Cpu, ImageIcon, Share2, TriangleAlert } from "lucide-react";
 import Link from "@/components/ui/Link";
 import { getProvinceDisplayName, useProvinceDetails } from "@/features/address";
 import { CONDITION_OPTIONS } from "@/features/listing/config/listingSearchConfig";
 import { formatPrice } from "@/lib/format";
 import type { BuildCard, BuildCardItem } from "../services/aiApi";
+import { importBuildFromAiCard, resolvePcBuilderSlot } from "../utils/pcBuilderStorage";
 
 const COMMUNITY_DRAFT_KEY = "techmarket:community-ai-draft";
 
@@ -19,6 +20,15 @@ export default function AiBuildCard({ build }: { build: BuildCard }) {
   const total = build.total;
   const overBudget = total !== null && total > build.budget;
   const used = total !== null && build.budget > 0 ? Math.min(100, (total / build.budget) * 100) : 0;
+  const hasPcParts =
+    total !== null && build.items.some((item) => resolvePcBuilderSlot(item.category) !== null);
+
+  const handleCustomizeInPcBuilder = () => {
+    const imported = importBuildFromAiCard(build);
+    if (imported > 0) {
+      navigate("/pc-builder?from=ai");
+    }
+  };
 
   const handleShareToCommunity = () => {
     const budgetText = formatPrice(total ?? build.budget);
@@ -121,7 +131,17 @@ export default function AiBuildCard({ build }: { build: BuildCard }) {
       )}
 
       {build.items.length > 0 && (
-        <div className="border-t border-slate-200 bg-slate-50/70 px-3.5 py-2">
+        <div className="space-y-1.5 border-t border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+          {hasPcParts && (
+            <button
+              type="button"
+              onClick={handleCustomizeInPcBuilder}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+            >
+              <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
+              Tùy chỉnh trong Tự Build PC
+            </button>
+          )}
           <button
             type="button"
             onClick={handleShareToCommunity}

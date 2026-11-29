@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Check,
+  Cpu,
   Edit3,
   ExternalLink,
   Flag,
@@ -36,11 +37,16 @@ import type { OrderItemData } from "@/features/order/services/orderApi";
 import ListingOfferBox from "@/features/offer/components/ListingOfferBox";
 import type { Offer } from "@/features/offer/types";
 import { formatProvinceAndWard, useProvinceDetails } from "@/features/address";
-import { Button, Input, Modal, Select } from "@/components/ui/antd";
+import { Button, Input, Modal, Select, message } from "@/components/ui/antd";
 import { formatPrice } from "@/lib/format";
 import { getSpecSummary } from "@/features/listing/utils/listingSearchUtils";
 import { REPORT_REASON_OPTIONS } from "@/features/listing/config/reportReasonConfig";
 import { conditionLabel } from "@/features/listing/config/listingFormConfig";
+import {
+  PC_PART_SLOT_LABELS,
+  addPartToActiveBuild,
+  resolvePcBuilderSlot,
+} from "@/features/ai/utils/pcBuilderStorage";
 
 interface SpecField {
   key: string;
@@ -214,6 +220,7 @@ export default function ListingDetailPage() {
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutOffer, setCheckoutOffer] = useState<Offer | null>(null);
   const [createdOrder, setCreatedOrder] = useState<OrderItemData | null>(null);
+  const [addedToBuilder, setAddedToBuilder] = useState(false);
   const reportMutation = useMutation({
     mutationFn: (payload: {
       listingId: string;
@@ -259,6 +266,7 @@ export default function ListingDetailPage() {
   useEffect(() => {
     setActiveImage("");
     setPreviewImage("");
+    setAddedToBuilder(false);
   }, [id]);
 
   useEffect(() => {
@@ -395,6 +403,39 @@ export default function ListingDetailPage() {
   const openEdit = () => {
     if (!listing) return;
     router.push(`/listings/${listing.id}/edit`);
+  };
+
+  const pcBuilderSlot = resolvePcBuilderSlot(listing?.category?.slug);
+
+  const handleAddToPcBuilder = () => {
+    if (!listing || !pcBuilderSlot) return;
+    if (addedToBuilder) {
+      router.push("/pc-builder");
+      return;
+    }
+    const primary =
+      listing.images?.find((image) => image.isPrimary) ?? listing.images?.[0];
+    addPartToActiveBuild(pcBuilderSlot, {
+      id: listing.id,
+      title: listing.title,
+      price: listing.price,
+      primaryImageUrl: primary?.url,
+      categoryName: listing.category?.name,
+      categorySlug: pcBuilderSlot,
+      itemCondition: listing.itemCondition,
+      city: listing.city,
+      listingScope: listing.listingScope,
+      specifications: listing.specifications,
+      sellerName:
+        listing.listingScope === "SHOP"
+          ? listing.shop?.shopName || listing.seller?.fullName
+          : listing.seller?.fullName,
+      createdAt: listing.createdAt,
+    });
+    setAddedToBuilder(true);
+    message.success(
+      `Đã thêm vào khe ${PC_PART_SLOT_LABELS[pcBuilderSlot]} trong Tự Build PC.`,
+    );
   };
 
   if (loading) {
@@ -747,6 +788,28 @@ export default function ListingDetailPage() {
                     <MessageCircle className="w-4 h-4" /> Chat
                   </button>
                 </div>
+                {pcBuilderSlot && listing.status === "ACTIVE" && (
+                  <button
+                    type="button"
+                    onClick={handleAddToPcBuilder}
+                    className={`flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition ${
+                      addedToBuilder
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                        : "border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300 hover:bg-slate-100"
+                    }`}
+                  >
+                    {addedToBuilder ? (
+                      <>
+                        <Check className="w-4 h-4" /> Đã thêm vào Build PC · Mở ngay
+                      </>
+                    ) : (
+                      <>
+                        <Cpu className="w-4 h-4" /> Thêm vào Build PC (
+                        {PC_PART_SLOT_LABELS[pcBuilderSlot]})
+                      </>
+                    )}
+                  </button>
+                )}
                 {contactPhone && (
                   <a
                     href={`tel:${contactPhone}`}
