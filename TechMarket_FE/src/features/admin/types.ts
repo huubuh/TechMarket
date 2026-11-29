@@ -46,17 +46,31 @@ export interface OverviewRecentActivity {
   occurredAt: string;
 }
 
+export type UserLockDuration = "7_DAYS" | "30_DAYS" | "PERMANENT";
+
 export interface UserAdmin {
   id: string;
   email: string;
   fullName: string;
-  avatarUrl: string;
-  phone: string;
+  avatarUrl?: string | null;
+  phone?: string | null;
   role: "USER" | "SELLER" | "ADMIN";
-  city: string;
+  city?: string | null;
+  district?: string | null;
+  ward?: string | null;
+  address?: string | null;
+  fullAddress?: string | null;
   isVerified: boolean;
+  isLocked?: boolean;
+  currentlyLocked?: boolean;
+  lockedUntil?: string | null;
+  lockReason?: string | null;
+  lockedAt?: string | null;
+  hasShop?: boolean;
+  shopName?: string | null;
   provider: string;
   createdAt: string;
+  lastSeenAt?: string | null;
 }
 
 export type SellerRequestItem = SellerRequestData;

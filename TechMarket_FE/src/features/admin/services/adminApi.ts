@@ -1,10 +1,47 @@
 import { apiRequest } from '@/services/axiosClient';
-import type { CategoryReorderPayload, CategoryUpsertPayload } from '../types';
+import type { CategoryReorderPayload, CategoryUpsertPayload, UserLockDuration } from '../types';
+
+export interface AdminUserQueryParams {
+  keyword?: string;
+  role?: string;
+  lockStatus?: string;
+  verified?: boolean;
+  page?: number;
+  size?: number;
+}
 
 export const adminApi = {
   getStats: <T>(days?: 7 | 30) => apiRequest<T>({ url: '/admin/stats', params: days ? { days } : undefined }),
-  getUsers: <T>(keyword = '') =>
-    apiRequest<T>({ url: '/admin/users', params: keyword ? { keyword } : undefined }),
+  getUsers: <T>(params?: string | AdminUserQueryParams) => {
+    if (typeof params === 'string') {
+      return apiRequest<T>({ url: '/admin/users', params: params ? { keyword: params } : undefined });
+    }
+    const cleanParams: Record<string, string | number | boolean> = {};
+    if (params?.keyword?.trim()) cleanParams.keyword = params.keyword.trim();
+    if (params?.role && params.role !== 'ALL') cleanParams.role = params.role;
+    if (params?.lockStatus && params.lockStatus !== 'ALL') cleanParams.lockStatus = params.lockStatus;
+    if (typeof params?.verified === 'boolean') cleanParams.verified = params.verified;
+    if (typeof params?.page === 'number') cleanParams.page = params.page;
+    if (typeof params?.size === 'number') cleanParams.size = params.size;
+    return apiRequest<T>({ url: '/admin/users', params: cleanParams });
+  },
+  updateAdminPrivilege: <T>(userId: string, grantAdmin: boolean) =>
+    apiRequest<T>({
+      url: `/admin/users/${userId}/admin-privilege`,
+      method: 'PUT',
+      data: { grantAdmin },
+    }),
+  lockUser: <T>(userId: string, payload: { duration: UserLockDuration; reason: string }) =>
+    apiRequest<T>({
+      url: `/admin/users/${userId}/lock`,
+      method: 'PUT',
+      data: payload,
+    }),
+  unlockUser: <T>(userId: string) =>
+    apiRequest<T>({
+      url: `/admin/users/${userId}/unlock`,
+      method: 'PUT',
+    }),
   getSellerRequests: <T>(status?: string) =>
     apiRequest<T>({ url: '/admin/seller-requests', params: { size: 50, ...(status ? { status } : {}) } }),
   getSellerRequest: <T>(id: string) => apiRequest<T>({ url: `/admin/seller-requests/${id}` }),

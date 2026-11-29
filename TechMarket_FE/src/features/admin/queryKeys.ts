@@ -8,6 +8,8 @@ export const adminQueryKeys = {
       ? (["admin", "stats"] as const)
       : (["admin", "stats", days] as const),
   users: (keyword: string) => ["admin", "users", keyword] as const,
+  usersFiltered: (params: Record<string, unknown>) =>
+    ["admin", "users", "filtered", params] as const,
   sellerRequests: (status: string) =>
     ["admin", "seller-requests", status] as const,
   sellerRequest: (requestId: string) =>
