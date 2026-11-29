@@ -59,6 +59,7 @@ public class SecurityConfig {
                 .requestMatchers("/auth/**").permitAll()
                 .requestMatchers("/ai/listing-analyses", "/ai/listing-analyses/**").authenticated()
                 .requestMatchers("/ai/conversations", "/ai/conversations/**").authenticated()
+                .requestMatchers("/ai/pc-builder/builds", "/ai/pc-builder/builds/**").authenticated()
                 .requestMatchers("/ai/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers(HttpMethod.GET, "/listings/mine", "/listings/mine/**").authenticated()

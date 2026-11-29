@@ -4,6 +4,8 @@ import com.pcmarket.ai.assistant.dto.AiChatRequest;
 import com.pcmarket.ai.assistant.dto.AiChatResponse;
 import com.pcmarket.ai.assistant.dto.PcBuilderCheckRequest;
 import com.pcmarket.ai.assistant.dto.PcBuilderCheckResponse;
+import com.pcmarket.ai.assistant.dto.SavePcBuildRequest;
+import com.pcmarket.ai.assistant.dto.SavedPcBuildResponse;
 import com.pcmarket.ai.assistant.service.AiAssistantService;
 import com.pcmarket.ai.assistant.service.PcBuilderService;
 import com.pcmarket.auth.security.CustomUserDetails;
@@ -13,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import com.pcmarket.ai.assistant.dto.AiConversationDetail;
 import com.pcmarket.ai.assistant.dto.AiConversationSummary;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/ai")
@@ -66,5 +70,36 @@ public class AiAssistantController {
     public ResponseEntity<ApiResponse<PcBuilderCheckResponse>> checkPcBuild(
             @Valid @RequestBody PcBuilderCheckRequest request) {
         return ResponseEntity.ok(ApiResponse.success(pcBuilderService.checkBuild(request)));
+    }
+
+    @GetMapping("/pc-builder/builds")
+    public ResponseEntity<ApiResponse<List<SavedPcBuildResponse>>> listSavedPcBuilds(
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        return ResponseEntity.ok(ApiResponse.success(pcBuilderService.listSavedBuilds(currentUser.getId())));
+    }
+
+    @PostMapping("/pc-builder/builds")
+    public ResponseEntity<ApiResponse<SavedPcBuildResponse>> createSavedPcBuild(
+            @Valid @RequestBody SavePcBuildRequest request,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        return ResponseEntity.ok(ApiResponse.success("Đã lưu cấu hình PC",
+                pcBuilderService.createSavedBuild(currentUser.getId(), request)));
+    }
+
+    @PutMapping("/pc-builder/builds/{buildId}")
+    public ResponseEntity<ApiResponse<SavedPcBuildResponse>> updateSavedPcBuild(
+            @PathVariable UUID buildId,
+            @Valid @RequestBody SavePcBuildRequest request,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        return ResponseEntity.ok(ApiResponse.success("Đã cập nhật cấu hình PC",
+                pcBuilderService.updateSavedBuild(currentUser.getId(), buildId, request)));
+    }
+
+    @DeleteMapping("/pc-builder/builds/{buildId}")
+    public ResponseEntity<ApiResponse<Void>> deleteSavedPcBuild(
+            @PathVariable UUID buildId,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        pcBuilderService.deleteSavedBuild(currentUser.getId(), buildId);
+        return ResponseEntity.ok(ApiResponse.success("Đã xóa cấu hình PC", null));
     }
 }
