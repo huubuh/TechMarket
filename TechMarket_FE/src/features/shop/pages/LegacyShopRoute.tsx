@@ -32,11 +32,9 @@ export default function LegacyShopRoute({ destination }: { destination: 'profile
 
       setShopIssue(null);
       if (destination === 'listings') {
-        const params = new URLSearchParams(location.search);
-        params.set('scope', 'SHOP');
-        navigate('/my/listings?' + params.toString(), { replace: true });
+        navigate('/seller-center/listings' + location.search, { replace: true });
       } else {
-        navigate('/profile', { replace: true });
+        navigate('/seller-center/profile', { replace: true });
       }
     };
 
@@ -57,7 +55,7 @@ export default function LegacyShopRoute({ destination }: { destination: 'profile
           variant="outline"
           onClick={() => {
             setScope('PERSONAL');
-            navigate(destination === 'listings' ? '/my/listings' : '/profile', { replace: true });
+            navigate('/my/listings?scope=PERSONAL', { replace: true });
           }}
         >
           Về cá nhân

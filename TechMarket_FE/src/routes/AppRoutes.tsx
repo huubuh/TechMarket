@@ -10,6 +10,8 @@ import AuthModal from '@/features/auth/components/AuthModal';
 
 const AdminPage = lazy(() => import('@/features/admin/pages/AdminPage'));
 const AdminLayout = lazy(() => import('@/layouts/AdminLayout'));
+const SellerCenterLayout = lazy(() => import('@/layouts/SellerCenterLayout'));
+const ShopManagementPage = lazy(() => import('@/features/shop/pages/ShopManagementPage'));
 const AdminUsersPage = lazy(() => import('@/features/admin/pages/AdminUsersPage'));
 const AdminSellersPage = lazy(() => import('@/features/admin/pages/AdminSellersPage'));
 const AdminListingsPage = lazy(() => import('@/features/admin/pages/AdminListingsPage'));
@@ -22,7 +24,6 @@ const CommunityPage = lazy(() => import('@/features/community/pages/CommunityPag
 const CommunityThreadPage = lazy(
   () => import('@/features/community/pages/CommunityThreadPage'),
 );
-const ProfilePage = lazy(() => import('@/features/auth/pages/ProfilePage'));
 const PublicProfilePage = lazy(() => import('@/features/auth/pages/PublicProfilePage'));
 const CreateListingPage = lazy(() => import('@/features/listing/pages/CreateListingPage'));
 const EditListingPage = lazy(() => import('@/features/listing/pages/EditListingPage'));
@@ -66,6 +67,14 @@ export default function AppRoutes() {
       </Route>
 
       <Route element={<ProtectedRoute />}>
+        <Route path="/seller-center" element={<SellerCenterLayout />}>
+          <Route index element={<SellerDashboardPage />} />
+          <Route path="listings" element={<MyListingsPage />} />
+          <Route path="listings/create" element={<CreateListingPage />} />
+          <Route path="orders" element={<OrdersPage mode="sold" />} />
+          <Route path="profile" element={<ShopManagementPage />} />
+          <Route path="*" element={<p className="text-sm text-slate-500">Không tìm thấy trang. <Link to="/seller-center" className="font-semibold text-cyan-700 underline">Về Tổng quan cửa hàng</Link></p>} />
+        </Route>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminPage />} />
           <Route path="users" element={<AdminUsersPage />} />
@@ -87,7 +96,6 @@ export default function AppRoutes() {
           <Route path="/seller/register" element={<SellerRegisterPage />} />
           {/* Giữ layout tài khoản khi đổi tab; các đường dẫn và guard vẫn như cũ. */}
           <Route element={<AccountAreaLayout />}>
-            <Route path="/profile" element={<ProfilePage />} />
             <Route path="/my/listings" element={<MyListingsPage />} />
             <Route path="/my/orders" element={<OrdersPage mode="bought" />} />
             <Route path="/my/sales" element={<OrdersPage mode="sold" />} />

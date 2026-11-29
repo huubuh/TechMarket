@@ -160,9 +160,15 @@ export default function NotificationBell() {
     const orderId = params.get('orderId');
     const appendOrderId = (url: string) => orderId ? `${url}${url.includes('?') ? '&' : '?'}orderId=${encodeURIComponent(orderId)}` : url;
 
-    if (pathname === '/profile' && params.get('tab') === 'orders') {
+    const fallbackProfileUrl = user?.id ? `/users/${user.id}` : '/my/listings';
+
+    if (pathname === '/profile') {
       setScope('PERSONAL');
-      navigate(appendOrderId('/my/orders'));
+      if (params.get('tab') === 'orders') {
+        navigate(appendOrderId('/my/orders'));
+      } else {
+        navigate(fallbackProfileUrl);
+      }
       return;
     }
 
@@ -185,7 +191,7 @@ export default function NotificationBell() {
       if (result.status === 'issue') {
         navigate(result.issue === 'SHOP_MISSING'
           ? '/seller/register'
-          : isOrderNotification ? `/my/sales?scope=SHOP${orderId ? `&orderId=${encodeURIComponent(orderId)}` : ''}` : '/profile');
+          : isOrderNotification ? `/my/sales?scope=SHOP${orderId ? `&orderId=${encodeURIComponent(orderId)}` : ''}` : fallbackProfileUrl);
         return;
       }
       if (isOrderNotification) {

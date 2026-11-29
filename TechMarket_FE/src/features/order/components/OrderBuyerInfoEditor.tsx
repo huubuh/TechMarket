@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import Link from '@/components/ui/Link';
+import EditProfileModal from '@/features/auth/components/EditProfileModal';
 import { useAuthStore } from '@/features/auth/authStore';
 import { addressQueryKeys } from '@/features/address/queryKeys';
 import UserAddressFormDialog from '@/features/address/components/UserAddressFormDialog';
@@ -27,6 +27,7 @@ function OrderInfoForm({ order, onClose }: { order: OrderItemData; onClose: () =
   const [addressId, setAddressId] = useState('');
   const [note, setNote] = useState(order.buyerNote ?? '');
   const [addressForm, setAddressForm] = useState<{ initial: UserAddress | null } | null>(null);
+  const [addressBookModalOpen, setAddressBookModalOpen] = useState(false);
   const delivery = order.shippingMethod === 'DELIVERY';
   const addresses = useQuery({
     queryKey: addressQueryKeys.mine(userId ?? 'anonymous'),
@@ -101,7 +102,16 @@ function OrderInfoForm({ order, onClose }: { order: OrderItemData; onClose: () =
               })}>Sửa địa chỉ đã chọn</Button>
             )}
           </div>
-          <p className="text-xs text-slate-500">Địa chỉ được lưu vào sổ địa chỉ. Chỉ cập nhật đơn khi bấm Lưu thay đổi. <Link href="/profile" className="underline">Xem hồ sơ</Link></p>
+          <p className="text-xs text-slate-500">
+            Địa chỉ được lưu vào sổ địa chỉ. Chỉ cập nhật đơn khi bấm Lưu thay đổi.{' '}
+            <button
+              type="button"
+              onClick={() => setAddressBookModalOpen(true)}
+              className="underline"
+            >
+              Mở sổ địa chỉ
+            </button>
+          </p>
           {order.paymentMethod === 'VNPAY' && <p className="text-xs text-slate-500">Đơn VNPay chỉ đổi địa chỉ khi phí giao hàng không đổi để giữ đúng số tiền thanh toán.</p>}
           {addressId && quote.isFetching && <p className="text-xs text-slate-500">Đang tính lại phí vận chuyển...</p>}
           {addressId && quote.isError && <p role="alert" className="text-xs text-status-danger-strong">{quote.error.message}</p>}
@@ -128,6 +138,11 @@ function OrderInfoForm({ order, onClose }: { order: OrderItemData; onClose: () =
       </div>
       {addressForm && <UserAddressFormDialog open initial={addressForm.initial} submitting={saveAddress.isPending}
         onClose={() => setAddressForm(null)} onSubmit={(payload) => saveAddress.mutateAsync(payload)} />}
+      <EditProfileModal
+        open={addressBookModalOpen}
+        initialTab="address"
+        onClose={() => setAddressBookModalOpen(false)}
+      />
     </form>
   );
 }

@@ -1,13 +1,21 @@
 import { type FormEvent, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  ArrowLeftRight,
   CheckCircle2,
   Loader2,
+  Store,
+  User as UserIcon,
 } from "lucide-react";
 import { useRouter } from "@/app/hooks";
+import { useAuthStore } from "@/features/auth/authStore";
+import { normalizeUserRole } from "@/features/auth/types";
 import { useMyProfile } from "@/features/auth/hooks/useMyProfile";
-import Link from "@/components/ui/Link";
+import { useShopScopeAction } from "@/features/identity/hooks/useShopScopeAction";
+import { SCOPE_ISSUE_MESSAGES, type ScopeIssue } from "@/features/identity/scope";
+import EditProfileModal from "@/features/auth/components/EditProfileModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,12 +52,47 @@ const EMPTY_CATEGORIES: CategoryOption[] = [];
 
 export default function CreateListingPage() {
   const router = useRouter();
+  const { pathname } = useLocation();
+  const inSellerCenter = pathname.startsWith("/seller-center");
   const queryClient = useQueryClient();
   // Thiếu thông tin liên hệ vẫn lưu nháp được.
   const { profile, hasContactInfo, isLoading: loadingProfile } = useMyProfile();
   const contactMissing = !loadingProfile && !hasContactInfo;
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const user = useAuthStore((state) => state.user);
+  const userRole = normalizeUserRole(user?.role);
   const identity = useActiveIdentity();
   const scope = useActiveIdentityStore((state) => state.scope);
+  const setScope = useActiveIdentityStore((state) => state.setScope);
+  const activateShop = useShopScopeAction({
+    ensureShop: identity.ensureShop,
+    setScope,
+  });
+  const [switchingScope, setSwitchingScope] = useState(false);
+  const [scopeSwitchError, setScopeSwitchError] = useState<ScopeIssue | null>(null);
+
+  const handleToggleListingScope = async () => {
+    if (switchingScope) return;
+    setScopeSwitchError(null);
+    if (scope === "SHOP") {
+      setScope("PERSONAL");
+      setQuantity("1");
+      return;
+    }
+    setSwitchingScope(true);
+    try {
+      const result = await activateShop();
+      if (result.status === "issue") {
+        if (result.issue === "SHOP_MISSING") {
+          router.push("/seller/register");
+        } else {
+          setScopeSwitchError(result.issue);
+        }
+      }
+    } finally {
+      setSwitchingScope(false);
+    }
+  };
   const {
     provinceOptions,
     isLoading: provinceOptionsLoading,
@@ -249,7 +292,10 @@ export default function CreateListingPage() {
         queryClient.invalidateQueries({ queryKey: [key] })));
       if (response.data?.id) {
         const result = draft ? 'draft' : response.data.status === 'MODERATION' ? 'submitted' : 'published';
-        router.push(`/my/listings?scope=${listingScope}&listingId=${response.data.id}&result=${result}`);
+        const targetList = inSellerCenter
+          ? `/seller-center/listings?listingId=${response.data.id}&result=${result}`
+          : `/my/listings?scope=${listingScope}&listingId=${response.data.id}&result=${result}`;
+        router.push(targetList);
       }
     } catch (requestError) {
       setError(
@@ -261,7 +307,67 @@ export default function CreateListingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-8 pt-3 sm:px-6">
+    <div className={inSellerCenter ? "max-w-3xl pb-8" : "mx-auto max-w-3xl px-4 pb-8 pt-3 sm:px-6"}>
+      {/* Banner xác nhận tư cách đăng tin (chỉ hiện ngoài Kênh Cửa hàng) */}
+      {!inSellerCenter && (
+      <div
+        className={`mt-3 flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+          listingScope === "SHOP"
+            ? "border-cyan-200 bg-cyan-50/70"
+            : "border-slate-200 bg-white"
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${
+              listingScope === "SHOP" ? "bg-cyan-600" : "bg-slate-900"
+            }`}
+          >
+            {listingScope === "SHOP" ? (
+              <Store className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <UserIcon className="h-5 w-5" aria-hidden="true" />
+            )}
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-slate-900">
+              Đang đăng tin với tư cách{" "}
+              <span className={listingScope === "SHOP" ? "text-cyan-700" : "text-slate-900"}>
+                {listingScope === "SHOP"
+                  ? `Cửa hàng: ${identity.displayName}`
+                  : `Cá nhân: ${identity.displayName || user?.fullName || "Tài khoản cá nhân"}`}
+              </span>
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {listingScope === "SHOP"
+                ? "Tin cửa hàng cho phép nhập số lượng tồn kho và hiển thị trên gian hàng."
+                : "Tin cá nhân áp dụng cho đồ dùng/linh kiện lẻ (số lượng 1, tối đa 10 tin đang mở)."}
+            </p>
+            {scopeSwitchError && (
+              <p role="alert" className="mt-1 text-xs font-medium text-status-danger">
+                {SCOPE_ISSUE_MESSAGES[scopeSwitchError]}
+              </p>
+            )}
+          </div>
+        </div>
+        {(listingScope === "SHOP" || userRole === "SELLER") && (
+          <button
+            type="button"
+            disabled={switchingScope || loading}
+            onClick={() => void handleToggleListingScope()}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+          >
+            {switchingScope ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {listingScope === "SHOP" ? "Đổi sang Cá nhân" : "Đổi sang Cửa hàng"}
+          </button>
+        )}
+      </div>
+      )}
+
       {pageError && (
         <div
           role="alert"
@@ -285,7 +391,13 @@ export default function CreateListingPage() {
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span className="flex-1">
             Cần có số điện thoại và địa chỉ trong hồ sơ để đăng tin.{" "}
-            <Link href="/profile" className="font-semibold underline">Cập nhật hồ sơ</Link>
+            <button
+              type="button"
+              onClick={() => setEditProfileOpen(true)}
+              className="font-semibold underline"
+            >
+              Cập nhật hồ sơ
+            </button>
           </span>
         </div>
       )}
@@ -417,6 +529,7 @@ export default function CreateListingPage() {
           </Button>
         </div>
       </form>
+      <EditProfileModal open={editProfileOpen} onClose={() => setEditProfileOpen(false)} />
     </div>
   );
 }

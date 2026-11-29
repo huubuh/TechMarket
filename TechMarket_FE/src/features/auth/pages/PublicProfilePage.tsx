@@ -2,18 +2,24 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Calendar,
+  ExternalLink,
   Loader2,
   MapPin,
   MessageCircle,
-  Settings,
+  Package,
+  Pencil,
+  Plus,
+  Share2,
+  Star,
   UserRound,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import Link from "@/components/ui/Link";
+import { message } from "@/components/ui/antd";
 import { useParams } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
 import { authApi } from "@/features/auth/services/authApi";
 import { authQueryKeys } from "@/features/auth/queryKeys";
+import EditProfileModal from "@/features/auth/components/EditProfileModal";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { listingApi } from "@/features/listing/services/listingApi";
 import { reviewService } from "@/features/review/services/reviewService";
@@ -24,6 +30,7 @@ import {
   IdentityPublicProfileCard,
   IdentityPublicProfileTabs,
   IdentityPublicReviewCard,
+  IdentityPublicReviewSummary,
   type PublicListingCardData,
   type PublicReviewCardData,
 } from "@/features/identity/components/IdentityPublicProfile";
@@ -50,9 +57,11 @@ export default function PublicProfilePage() {
   const scope = useActiveIdentityStore((state) => state.scope);
   const isShop = scope === "SHOP";
   const setScope = useActiveIdentityStore((state) => state.setScope);
-  const navigate = useNavigate();
   const isOwnProfile = isAuthenticated && user?.id === id;
+
   const [activeTab, setActiveTab] = useState<"listings" | "reviews">("listings");
+  const [selectedStar, setSelectedStar] = useState<number | null>(null);
+  const [editModalOpen, setEditModalOpen] = useState(false);
 
   const profileQuery = useQuery({
     queryKey: authQueryKeys.publicProfile(id),
@@ -117,10 +126,18 @@ export default function PublicProfilePage() {
   const listings = listingsQuery.data ?? [];
   const reviews = reviewsQuery.data?.content ?? [];
   const reviewCount = reviewsQuery.data?.totalElements ?? reviews.length;
+  const visibleReviews =
+    selectedStar === null
+      ? reviews
+      : reviews.filter((r) => Math.round(r.rating) === selectedStar);
 
-  const handleEditProfile = () => {
-    if (isShop) setScope("PERSONAL");
-    navigate("/profile");
+  const handleShareProfile = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      message.success("Đã sao chép liên kết trang cá nhân!");
+    } catch {
+      message.info("Bạn có thể sao chép trực tiếp đường dẫn trên thanh địa chỉ.");
+    }
   };
 
   if (profileQuery.isPending) {
@@ -140,59 +157,106 @@ export default function PublicProfilePage() {
     );
   }
 
+  const areaText =
+    [profile.district, profile.city].filter(Boolean).join(", ") || "Chưa cập nhật";
+
   return (
-    <main className="marketplace-container pb-12 pt-2 text-slate-900">
+    <main className="marketplace-container pb-12 pt-4 text-slate-900">
       <div className="space-y-6">
         <IdentityPublicProfileCard
           headingId="profile-name"
+          variant="personal"
           name={profile.fullName}
           avatarUrl={profile.avatarUrl}
-          avatarFallback={<UserRound className="h-8 w-8" aria-hidden="true" />}
-          subtitle="Thành viên"
-          metadata={
-            <>
-              <div className="flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                <dt className="sr-only">Khu vực</dt>
-                <dd>{[profile.city, profile.district].filter(Boolean).join(", ") || "Chưa cập nhật khu vực"}</dd>
-              </div>
-              <div className="flex items-center">
-                <dt className="sr-only">Đánh giá</dt>
-                <dd><SellerRatingSummary sellerId={profile.id} scope="PERSONAL" /></dd>
-              </div>
-              {profile.createdAt && (
-                <div className="flex items-center gap-1.5">
-                  <Calendar className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                  <dt className="sr-only">Tham gia</dt>
-                  <dd>Tham gia {new Date(profile.createdAt).toLocaleDateString("vi-VN")}</dd>
-                </div>
-              )}
-            </>
+          avatarFallback={<UserRound className="h-9 w-9" aria-hidden="true" />}
+          subtitle={isOwnProfile ? "Trang cá nhân của bạn" : "Thành viên TechMarket"}
+          stats={[
+            {
+              label: "Đánh giá uy tín",
+              icon: <Star className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />,
+              value: <SellerRatingSummary sellerId={profile.id} scope="PERSONAL" />,
+            },
+            {
+              label: "Tin đăng cá nhân",
+              icon: <Package className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
+              value: `${listings.length} sản phẩm`,
+            },
+            {
+              label: "Khu vực",
+              icon: <MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
+              value: areaText,
+            },
+            {
+              label: "Tham gia",
+              icon: <Calendar className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
+              value: profile.createdAt
+                ? new Date(profile.createdAt).toLocaleDateString("vi-VN")
+                : "—",
+            },
+          ]}
+          actions={
+            isOwnProfile ? (
+              <>
+                <Link
+                  href="/listings/create"
+                  onClick={() => {
+                    if (isShop) setScope("PERSONAL");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Đăng tin
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setEditModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  Chỉnh sửa hồ sơ
+                </button>
+                <Link
+                  href="/my/listings?scope=PERSONAL"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Package className="h-3.5 w-3.5" aria-hidden="true" />
+                  Quản lý tin
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleShareProfile()}
+                  title="Sao chép liên kết trang cá nhân"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                >
+                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href={`/chat?sellerId=${profile.id}&scope=PERSONAL`}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  Nhắn tin
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleShareProfile()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Chia sẻ
+                </button>
+              </>
+            )
           }
-          actions={isOwnProfile ? (
-            <button
-              type="button"
-              onClick={handleEditProfile}
-              aria-label="Hồ sơ"
-              title="Hồ sơ"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-cyan-200 hover:bg-cyan-50 hover:text-cyan-700"
-            >
-              <Settings className="h-5 w-5" aria-hidden="true" />
-            </button>
-          ) : (
-            <Link
-              href={`/chat?sellerId=${profile.id}&scope=PERSONAL`}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-cyan-700"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              Nhắn tin
-            </Link>
-          )}
         >
           {profile.bio && (
-            <p className="mt-5 border-t border-slate-100 pt-5 text-sm leading-6 text-slate-600">
-              {profile.bio}
-            </p>
+            <div className="mt-5 border-t border-slate-100 pt-4 text-sm leading-6 text-slate-700">
+              <p className="text-xs font-semibold text-slate-500">Giới thiệu</p>
+              <p className="mt-1 whitespace-pre-line">{profile.bio}</p>
+            </div>
           )}
         </IdentityPublicProfileCard>
 
@@ -240,7 +304,12 @@ export default function PublicProfilePage() {
             ) : (
               <IdentityPublicListingGrid
                 listings={listings}
-                emptyMessage="Người dùng chưa có tin đăng cá nhân."
+                searchPlaceholder="Tìm sản phẩm của người bán này..."
+                emptyMessage={
+                  isOwnProfile
+                    ? "Bạn chưa có tin đăng cá nhân nào."
+                    : "Người dùng chưa có tin đăng cá nhân."
+                }
               />
             )}
           </section>
@@ -251,12 +320,20 @@ export default function PublicProfilePage() {
             id="reviews-panel"
             role="tabpanel"
             aria-labelledby="reviews-tab"
-            className={isOwnProfile ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]"}
+            className={
+              isOwnProfile
+                ? "space-y-4"
+                : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]"
+            }
           >
-            <div className="space-y-3">
-              <h2 className="text-lg font-semibold text-slate-900">
-                Đánh giá từ người mua
-              </h2>
+            <div className="space-y-4">
+              <IdentityPublicReviewSummary
+                reviews={reviews}
+                totalReviews={reviewCount}
+                selectedStar={selectedStar}
+                onSelectStar={setSelectedStar}
+              />
+
               {reviewsQuery.isPending ? (
                 <div
                   className="flex min-h-32 items-center justify-center gap-2 text-sm text-slate-500"
@@ -279,31 +356,46 @@ export default function PublicProfilePage() {
                     Thử lại
                   </button>
                 </div>
-              ) : reviews.length === 0 ? (
+              ) : visibleReviews.length === 0 ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-                  Chưa có đánh giá cho hồ sơ này.
+                  {selectedStar !== null
+                    ? `Chưa có đánh giá ${selectedStar} sao.`
+                    : "Chưa có đánh giá cho hồ sơ này."}
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {reviews.map((review) => <IdentityPublicReviewCard key={review.id} review={review} />)}
+                  {visibleReviews.map((review) => (
+                    <IdentityPublicReviewCard key={review.id} review={review} />
+                  ))}
                 </div>
               )}
             </div>
 
             {!isOwnProfile && (
-              <div className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 className="text-lg font-semibold text-slate-900">Đánh giá người bán</h2>
-                <p className="mt-3 text-sm text-slate-500">
-                  Đánh giá được gửi từ đơn hàng đã hoàn tất.
+              <div className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <h2 className="text-base font-semibold text-slate-900">
+                  Đánh giá người bán
+                </h2>
+                <p className="mt-2 text-sm text-slate-500">
+                  Để đảm bảo minh bạch, bạn chỉ có thể gửi đánh giá từ đơn hàng đã mua và hoàn tất.
                 </p>
-                <Link href="/my/orders?status=COMPLETED" className="mt-4 inline-flex font-medium text-cyan-700 hover:underline">
+                <Link
+                  href="/my/orders?status=COMPLETED"
+                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-700 hover:underline"
+                >
                   Đánh giá từ đơn đã mua
+                  <ExternalLink className="h-3.5 w-3.5" />
                 </Link>
               </div>
             )}
           </section>
         )}
       </div>
+
+      <EditProfileModal
+        open={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+      />
     </main>
   );
 }

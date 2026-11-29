@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowLeftRight,
+  ChevronDown,
   Cpu,
   Globe2,
+  KeyRound,
   LogOut,
   MapPin,
   Menu,
   MessageCircle,
   Plus,
+  Settings,
   ShieldCheck,
   Store,
   Heart,
@@ -21,6 +25,8 @@ import {
 
 import { useAuthStore } from "@/features/auth/authStore";
 import { useAuthModalStore } from "@/features/auth/authModalStore";
+import EditProfileModal from "@/features/auth/components/EditProfileModal";
+import ChangePasswordModal from "@/features/auth/components/ChangePasswordModal";
 import { useActiveIdentity } from "@/features/identity/useActiveIdentity";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { useShopScopeAction } from "@/features/identity/hooks/useShopScopeAction";
@@ -97,6 +103,8 @@ export default function Header() {
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showEditProfileModal, setShowEditProfileModal] = useState(false);
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [switchError, setSwitchError] = useState<ScopeIssue | null>(null);
   const [switchTarget, setSwitchTarget] = useState<IdentitySwitchTarget | null>(
     null,
@@ -316,10 +324,20 @@ export default function Header() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  aria-label="Menu tài khoản"
-                  className="flex items-center justify-center w-10 h-10 ml-auto rounded-full shrink-0 lg:ml-0"
+                  aria-label={`Menu tài khoản — đang dùng ${isShop ? "Cửa hàng" : "Cá nhân"} ${displayName}`}
+                  className={`ml-auto flex shrink-0 items-center gap-2 rounded-full border p-1 pr-2.5 transition lg:ml-0 ${
+                    isShop
+                      ? "border-lavender-200 bg-lavender-100/70 hover:bg-lavender-100"
+                      : "border-slate-200 bg-white hover:bg-slate-50"
+                  }`}
                 >
-                  <span className="flex items-center justify-center w-10 h-10 overflow-hidden text-sm font-semibold rounded-full shrink-0 bg-cyan-50 text-cyan-700">
+                  <span
+                    className={`relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-semibold ${
+                      isShop
+                        ? "bg-lavender-200 text-lavender-900"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
                     {avatarUrl ? (
                       <img
                         src={avatarUrl}
@@ -332,66 +350,207 @@ export default function Header() {
                       displayName?.charAt(0).toUpperCase() || "U"
                     )}
                   </span>
+                  <span className="hidden min-w-0 text-left leading-tight sm:block">
+                    <span className="block max-w-[116px] truncate text-xs font-semibold text-slate-900">
+                      {displayName}
+                    </span>
+                    <span
+                      className={`block text-[10px] font-semibold ${
+                        isShop ? "text-lavender-900" : "text-slate-500"
+                      }`}
+                    >
+                      {isShop ? "Cửa hàng" : "Cá nhân"}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className="hidden h-3.5 w-3.5 shrink-0 text-slate-400 sm:block"
+                    aria-hidden="true"
+                  />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 p-1.5">
-                {publicPageHref && (
-                  <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
-                    <Link href={publicPageHref} onClick={closeMenus}>
-                      <UserIcon
+              <DropdownMenuContent align="end" className="w-64 p-2">
+                {/* Identity Summary & Seller Center Shortcut */}
+                <div
+                  className={`mb-1.5 rounded-xl border p-2.5 ${
+                    isShop
+                      ? "border-lavender-200 bg-lavender-100/50"
+                      : "border-slate-200 bg-slate-50/80"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white text-xs font-bold text-slate-700 ring-1 ring-slate-200">
+                      {avatarUrl ? (
+                        <img
+                          src={avatarUrl}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      ) : isShop ? (
+                        <Store className="h-4 w-4 text-lavender-900" aria-hidden="true" />
+                      ) : (
+                        displayName?.charAt(0).toUpperCase() || "U"
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-slate-900">
+                        {displayName}
+                      </p>
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                          isShop ? "text-lavender-900" : "text-slate-500"
+                        }`}
+                      >
+                        {isShop ? (
+                          <>
+                            <Store className="h-3 w-3" aria-hidden="true" />
+                            Đang dùng chế độ Cửa hàng
+                          </>
+                        ) : (
+                          <>
+                            <UserIcon className="h-3 w-3" aria-hidden="true" />
+                            Tài khoản Cá nhân
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+
+                  {(isShop || userRole === "SELLER") ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleSwitchIdentity()}
+                      className={`mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                        isShop
+                          ? "bg-white text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50"
+                          : "border border-lavender-200 bg-lavender-100/80 text-lavender-900 hover:bg-lavender-100"
+                      }`}
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      {isShop ? "Chuyển về Cá nhân" : "Chuyển sang Cửa hàng"}
+                    </button>
+                  ) : userRole === "USER" ? (
+                    <Link
+                      href="/seller/register"
+                      onClick={closeMenus}
+                      className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-lavender-200 bg-lavender-100/70 px-2.5 py-1.5 text-xs font-semibold text-lavender-900 transition hover:bg-lavender-100"
+                    >
+                      <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                      Đăng ký mở Cửa hàng
+                    </Link>
+                  ) : null}
+
+                  {switchError && (
+                    <p
+                      role="alert"
+                      className="mt-2 text-xs text-status-danger"
+                    >
+                      {SCOPE_ISSUE_MESSAGES[switchError]}
+                    </p>
+                  )}
+                </div>
+
+                {isShop ? (
+                  <>
+                    <DropdownMenuItem asChild className="gap-2.5 px-3 py-2 font-semibold text-slate-900">
+                      <Link href="/seller-center" onClick={closeMenus}>
+                        <Store
+                          className="w-4 h-4 text-lavender-900"
+                          aria-hidden="true"
+                        />
+                        Kênh Cửa hàng
+                      </Link>
+                    </DropdownMenuItem>
+                    {publicPageHref && (
+                      <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
+                        <Link href={publicPageHref} onClick={closeMenus}>
+                          <UserIcon
+                            className="w-4 h-4 text-slate-500"
+                            aria-hidden="true"
+                          />
+                          Trang cửa hàng
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {publicPageHref && (
+                      <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
+                        <Link href={publicPageHref} onClick={closeMenus}>
+                          <UserIcon
+                            className="w-4 h-4 text-slate-500"
+                            aria-hidden="true"
+                          />
+                          Trang cá nhân
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        closeMenus();
+                        setShowEditProfileModal(true);
+                      }}
+                      className="gap-2.5 px-3 py-2"
+                    >
+                      <Settings
                         className="w-4 h-4 text-slate-500"
                         aria-hidden="true"
                       />
-                      {isShop ? "Trang cửa hàng" : "Trang cá nhân"}
-                    </Link>
-                  </DropdownMenuItem>
+                      Chỉnh sửa hồ sơ
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
+                      <Link href="/my/listings?scope=PERSONAL" onClick={closeMenus}>
+                        <Package
+                          className="w-4 h-4 text-slate-500"
+                          aria-hidden="true"
+                        />
+                        Quản lý tin
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
+                      <Link href="/favorites" onClick={closeMenus}>
+                        <Heart
+                          className="w-4 h-4 text-slate-500"
+                          aria-hidden="true"
+                        />
+                        Yêu thích
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={openBoughtOrders}
+                      className="gap-2.5 px-3 py-2"
+                    >
+                      <FileText
+                        className="w-4 h-4 text-slate-500"
+                        aria-hidden="true"
+                      />
+                      Đơn mua
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={openSoldOrders}
+                      className="gap-2.5 px-3 py-2"
+                    >
+                      <TrendingUp
+                        className="w-4 h-4 text-slate-500"
+                        aria-hidden="true"
+                      />
+                      Đơn bán
+                    </DropdownMenuItem>
+                    {userRole === "SELLER" && (
+                      <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
+                        <Link href="/seller-center" onClick={closeMenus}>
+                          <Store
+                            className="w-4 h-4 text-lavender-900"
+                            aria-hidden="true"
+                          />
+                          Kênh Cửa hàng
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                  </>
                 )}
-                <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
-                  <Link
-                    href={`/my/listings?scope=${isShop ? "SHOP" : "PERSONAL"}`}
-                    onClick={closeMenus}
-                  >
-                    <Package
-                      className="w-4 h-4 text-slate-500"
-                      aria-hidden="true"
-                    />
-                    Quản lý tin
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
-                  <Link href="/favorites" onClick={closeMenus}>
-                    <Heart
-                      className="w-4 h-4 text-slate-500"
-                      aria-hidden="true"
-                    />
-                    Yêu thích
-                  </Link>
-                </DropdownMenuItem>
-                {/* Đơn mua thuộc tài khoản cá nhân nên chỉ hiện khi đang ở chế độ cá nhân. */}
-                {!isShop && (
-                  <DropdownMenuItem
-                    onSelect={openBoughtOrders}
-                    className="gap-2.5 px-3 py-2.5"
-                  >
-                    <FileText
-                      className="w-4 h-4 text-slate-500"
-                      aria-hidden="true"
-                    />
-                    Đơn mua
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  onSelect={openSoldOrders}
-                  className="gap-2.5 px-3 py-2.5"
-                >
-                  <TrendingUp
-                    className="w-4 h-4 text-slate-500"
-                    aria-hidden="true"
-                  />
-                  Đơn bán
-                </DropdownMenuItem>
                 {userRole === "ADMIN" && (
-                  <DropdownMenuItem asChild className="gap-2.5 px-3 py-2.5">
+                  <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
                     <Link href="/admin" onClick={closeMenus}>
                       <ShieldCheck
                         className="w-4 h-4 text-slate-500"
@@ -401,34 +560,20 @@ export default function Header() {
                     </Link>
                   </DropdownMenuItem>
                 )}
-                {(isShop || userRole === "SELLER" || userRole === "USER") && (
-                  <DropdownMenuItem
-                    onSelect={(event) => {
-                      // Giữ menu mở để hiển thị lỗi nếu chuyển danh tính thất bại.
-                      event.preventDefault();
-                      void handleSwitchIdentity();
-                    }}
-                    className="gap-2.5 px-3 py-2.5"
-                  >
-                    <Store
-                      className="w-4 h-4 text-slate-500"
-                      aria-hidden="true"
-                    />
-                    {isShop ? "Chuyển về cá nhân" : "Chuyển sang cửa hàng"}
-                  </DropdownMenuItem>
-                )}
-                {switchError && (
-                  <p
-                    role="alert"
-                    className="px-3 py-2 text-xs text-status-danger"
-                  >
-                    {SCOPE_ISSUE_MESSAGES[switchError]}
-                  </p>
-                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
+                  onSelect={() => {
+                    closeMenus();
+                    setShowChangePasswordModal(true);
+                  }}
+                  className="gap-2.5 px-3 py-2"
+                >
+                  <KeyRound className="w-4 h-4 text-slate-500" aria-hidden="true" />
+                  Đổi mật khẩu
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   onSelect={handleLogout}
-                  className="gap-2.5 px-3 py-2.5 text-status-danger focus:bg-status-danger-soft-strong focus:text-status-danger"
+                  className="gap-2.5 px-3 py-2 text-status-danger focus:bg-status-danger-soft-strong focus:text-status-danger"
                 >
                   <LogOut className="w-4 h-4" aria-hidden="true" />
                   Đăng xuất
@@ -620,6 +765,14 @@ export default function Header() {
         </div>
       )}
       <IdentitySwitchOverlay target={switchTarget} />
+      <EditProfileModal
+        open={showEditProfileModal}
+        onClose={() => setShowEditProfileModal(false)}
+      />
+      <ChangePasswordModal
+        open={showChangePasswordModal}
+        onClose={() => setShowChangePasswordModal(false)}
+      />
     </header>
   );
 }

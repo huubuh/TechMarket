@@ -4,7 +4,7 @@ import { ShoppingBag, Truck, Store, AlertCircle, Banknote, CreditCard } from 'lu
 
 import { useAuthStore } from '@/features/auth/authStore';
 import { useMyProfile } from '@/features/auth/hooks/useMyProfile';
-import Link from '@/components/ui/Link';
+import EditProfileModal from '@/features/auth/components/EditProfileModal';
 import {
   orderApi,
   type CreateOrderPayload,
@@ -75,6 +75,7 @@ export default function CheckoutModal({ listing, offer, onClose, onSuccess }: Ch
   const addressBook = useUserAddresses();
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [addressFormOpen, setAddressFormOpen] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const selectedAddress = addressBook.addresses.find((address) => address.id === selectedAddressId)
     ?? addressBook.defaultAddress;
   const [quantity, setQuantity] = useState(1);
@@ -187,7 +188,13 @@ export default function CheckoutModal({ listing, offer, onClose, onSuccess }: Ch
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-danger" />
               <span>
                 Cần có số điện thoại trong hồ sơ để đặt mua.{' '}
-                <Link href="/profile" className="font-semibold !text-inherit underline">Cập nhật hồ sơ</Link>
+                <button
+                  type="button"
+                  onClick={() => setEditProfileOpen(true)}
+                  className="font-semibold text-inherit underline"
+                >
+                  Cập nhật hồ sơ
+                </button>
               </span>
             </div>
           )}
@@ -330,6 +337,7 @@ export default function CheckoutModal({ listing, offer, onClose, onSuccess }: Ch
             setSelectedAddressId(created.id);
           }}
         />
+        <EditProfileModal open={editProfileOpen} onClose={() => setEditProfileOpen(false)} />
     </Modal>
   );
 }

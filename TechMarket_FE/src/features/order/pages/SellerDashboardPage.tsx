@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Download, Loader2, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 
 import Link from '@/components/ui/Link';
@@ -40,10 +40,16 @@ function SubMetric({ label, value, note }: { label: string; value: string; note?
 
 /** Trang thống kê bán hàng của người bán. */
 export default function SellerDashboardPage() {
+  const { pathname } = useLocation();
+  const inSellerCenter = pathname.startsWith('/seller-center');
   const activeScope = useActiveIdentityStore((state) => state.scope);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedScope = searchParams.get('scope');
-  const scope: OrderScope = requestedScope === 'SHOP' || requestedScope === 'PERSONAL' ? requestedScope : activeScope;
+  const scope: OrderScope = inSellerCenter
+    ? 'SHOP'
+    : requestedScope === 'SHOP' || requestedScope === 'PERSONAL'
+      ? requestedScope
+      : activeScope;
   const requestedDays = Number(searchParams.get('days'));
   const days: SellerDashboardPeriod = PERIODS.includes(requestedDays as SellerDashboardPeriod)
     ? (requestedDays as SellerDashboardPeriod)
@@ -115,14 +121,18 @@ export default function SellerDashboardPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Link
-            href={`/my/sales?scope=${scope}${shippingMethod ? `&shippingMethod=${shippingMethod}` : ''}`}
-            className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Đơn bán
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Thống kê bán hàng</h1>
+          {!inSellerCenter && (
+            <>
+              <Link
+                href={`/my/sales?scope=${scope}${shippingMethod ? `&shippingMethod=${shippingMethod}` : ''}`}
+                className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Đơn bán
+              </Link>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Thống kê bán hàng</h1>
+            </>
+          )}
           <p className="mt-0.5 text-sm text-slate-500">
             {scope === 'SHOP' ? 'Cửa hàng' : 'Cá nhân'}
             {data && ` · ${formatShortDate(data.from, true)} – ${formatShortDate(data.to, true)}`}

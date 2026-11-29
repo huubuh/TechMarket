@@ -1,24 +1,27 @@
-import { Suspense, useId } from 'react';
+import { Suspense, useId, useState } from 'react';
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { Outlet, useLocation } from 'react-router-dom';
+import { ArrowRight, Pencil, Store, User as UserIcon } from 'lucide-react';
 import Link from '@/components/ui/Link';
+import { useAuthStore } from '@/features/auth/authStore';
+import { normalizeUserRole } from '@/features/auth/types';
 import { useActiveIdentityStore } from '@/features/identity/activeIdentityStore';
+import EditProfileModal from '@/features/auth/components/EditProfileModal';
 
 export default function AccountAreaLayout() {
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const animationId = useId();
   const shouldReduceMotion = useReducedMotion();
+  const user = useAuthStore((state) => state.user);
+  const userRole = normalizeUserRole(user?.role);
   const activeScope = useActiveIdentityStore((state) => state.scope);
-  const requestedScope = new URLSearchParams(search).get('scope');
-  const scope = requestedScope === 'SHOP' || requestedScope === 'PERSONAL'
-    ? requestedScope
-    : activeScope;
+  const isShop = activeScope === 'SHOP';
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+
   const tabs = [
-    { label: 'Hồ sơ', path: '/profile', href: '/profile' },
-    { label: 'Tin đăng', path: '/my/listings', href: `/my/listings?scope=${scope}` },
-    // Đơn mua thuộc tài khoản cá nhân nên ẩn khi đang ở chế độ cửa hàng.
-    ...(scope === 'SHOP' ? [] : [{ label: 'Đơn mua', path: '/my/orders', href: '/my/orders' }]),
-    { label: 'Đơn bán', path: '/my/sales', href: `/my/sales?scope=${scope}` },
+    { label: 'Tin đăng cá nhân', path: '/my/listings', href: '/my/listings?scope=PERSONAL' },
+    { label: 'Đơn mua', path: '/my/orders', href: '/my/orders' },
+    { label: 'Đơn bán cá nhân', path: '/my/sales', href: '/my/sales?scope=PERSONAL' },
     { label: 'Yêu thích', path: '/favorites', href: '/favorites' },
   ];
 
@@ -27,7 +30,74 @@ export default function AccountAreaLayout() {
 
   return (
     <main className="marketplace-container min-h-screen bg-slate-50 py-6 text-slate-900">
-      <div className="space-y-6">
+      <div className="space-y-5">
+        {/* Personal Account Header + Direct Shortcut to Seller Center */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              href={user?.id ? `/users/${user.id}` : '/my/listings'}
+              className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-900 text-sm font-bold text-white transition hover:opacity-90"
+            >
+              {user?.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                (user?.fullName || 'U').charAt(0).toUpperCase()
+              )}
+            </Link>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={user?.id ? `/users/${user.id}` : '/my/listings'}
+                  className="truncate text-sm font-bold text-slate-900 hover:underline"
+                >
+                  {user?.fullName || 'Tài khoản cá nhân'}
+                </Link>
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                  <UserIcon className="h-3 w-3" aria-hidden="true" />
+                  Tài khoản Cá nhân
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Quản lý tin đăng lẻ, đơn mua, đơn bán cá nhân và danh sách yêu thích của bạn.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEditProfileOpen(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              Chỉnh sửa hồ sơ
+            </button>
+
+            {(isShop || userRole === 'SELLER') ? (
+              <Link
+                href="/seller-center"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-lavender-200 bg-lavender-100/70 px-4 py-2 text-xs font-semibold text-lavender-900 transition hover:bg-lavender-100"
+              >
+                <Store className="h-4 w-4" aria-hidden="true" />
+                Mở Kênh Cửa hàng
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            ) : userRole === 'USER' ? (
+              <Link
+                href="/seller/register"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-lavender-200 bg-lavender-100/70 px-3.5 py-2 text-xs font-semibold text-lavender-900 transition hover:bg-lavender-100"
+              >
+                <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                Đăng ký mở cửa hàng
+              </Link>
+            ) : null}
+          </div>
+        </div>
+
         {/* Layout được giữ giữa các trang để underline trượt liên tục giữa tab cũ và mới. */}
         <LayoutGroup id={animationId}>
           <motion.nav layoutScroll aria-label="Quản lý tài khoản" className="overflow-x-auto border-b border-slate-200">
@@ -74,6 +144,7 @@ export default function AccountAreaLayout() {
           </motion.div>
         </Suspense>
       </div>
+      <EditProfileModal open={editProfileOpen} onClose={() => setEditProfileOpen(false)} />
     </main>
   );
 }

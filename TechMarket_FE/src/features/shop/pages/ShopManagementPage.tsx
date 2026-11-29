@@ -114,7 +114,7 @@ export default function ShopManagementPage() {
         <p role="alert" className="text-sm text-status-danger-strong">{missing ? 'Cửa hàng không còn hoạt động.' : 'Không tải được hồ sơ cửa hàng.'}</p>
         <div className="mt-4 flex justify-center gap-2">
           <Button variant="outline" onClick={() => void shopQuery.refetch()}>{missing ? 'Kiểm tra lại' : 'Thử lại'}</Button>
-          <Button onClick={() => { setScope('PERSONAL'); router.push('/profile'); }}>Chuyển về hồ sơ cá nhân</Button>
+          <Button onClick={() => { setScope('PERSONAL'); router.push(user?.id ? `/users/${user.id}` : '/my/listings'); }}>Về trang cá nhân</Button>
         </div>
       </main>
     );
