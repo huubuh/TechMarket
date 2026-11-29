@@ -1,7 +1,9 @@
 package com.pcmarket.admin.controller;
 
 import com.pcmarket.admin.dto.AdminStatsDto;
+import com.pcmarket.admin.dto.LockUserRequest;
 import com.pcmarket.admin.dto.RejectSellerRequest;
+import com.pcmarket.admin.dto.UpdateAdminPrivilegeRequest;
 import com.pcmarket.listing.dto.request.*;
 import com.pcmarket.listing.dto.response.*;
 import com.pcmarket.listing.service.ListingService;
@@ -48,10 +50,14 @@ public class AdminController {
     @GetMapping("/users")
     public ResponseEntity<ApiResponse<PagedResponse<UserAdminDto>>> getAllUsers(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String role,
+            @RequestParam(required = false) String lockStatus,
+            @RequestParam(required = false) Boolean verified,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Page<UserAdminDto> userPage = adminService.getAllUsers(keyword, pageable);
+            @RequestParam(defaultValue = "15") int size) {
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), safeSize, Sort.by("createdAt").descending());
+        Page<UserAdminDto> userPage = adminService.getAllUsers(keyword, role, lockStatus, verified, pageable);
 
         PagedResponse<UserAdminDto> pagedResponse = PagedResponse.<UserAdminDto>builder()
                 .content(userPage.getContent())
@@ -65,6 +71,33 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success(pagedResponse));
     }
 
+    @PutMapping("/users/{id}/admin-privilege")
+    public ResponseEntity<ApiResponse<UserAdminDto>> updateAdminPrivilege(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody UpdateAdminPrivilegeRequest request) {
+        UserAdminDto updatedUser = adminService.updateAdminPrivilege(id, currentUser.getId(), Boolean.TRUE.equals(request.getGrantAdmin()));
+        String msg = Boolean.TRUE.equals(request.getGrantAdmin())
+                ? "Đã cấp quyền Quản trị viên (Admin) thành công"
+                : "Đã thu hồi quyền Quản trị viên thành công";
+        return ResponseEntity.ok(ApiResponse.success(msg, updatedUser));
+    }
+
+    @PutMapping("/users/{id}/lock")
+    public ResponseEntity<ApiResponse<UserAdminDto>> lockUser(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody LockUserRequest request) {
+        UserAdminDto updatedUser = adminService.lockUser(id, currentUser.getId(), request);
+        return ResponseEntity.ok(ApiResponse.success("Đã khóa tài khoản thành công", updatedUser));
+    }
+
+    @PutMapping("/users/{id}/unlock")
+    public ResponseEntity<ApiResponse<UserAdminDto>> unlockUser(@PathVariable UUID id) {
+        UserAdminDto updatedUser = adminService.unlockUser(id);
+        return ResponseEntity.ok(ApiResponse.success("Đã mở khóa tài khoản thành công", updatedUser));
+    }
+
     @PutMapping("/users/{id}/role")
     public ResponseEntity<ApiResponse<UserAdminDto>> updateUserRole(
             @PathVariable UUID id,
@@ -76,7 +109,7 @@ public class AdminController {
     @PutMapping("/users/{id}/verify")
     public ResponseEntity<ApiResponse<UserAdminDto>> toggleUserVerification(@PathVariable UUID id) {
         UserAdminDto updatedUser = adminService.toggleUserVerification(id);
-        return ResponseEntity.ok(ApiResponse.success("Thay đổi trạng thái xác thực thành công", updatedUser));
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái xác thực Email thành công", updatedUser));
     }
 
     @DeleteMapping("/users/{id}")

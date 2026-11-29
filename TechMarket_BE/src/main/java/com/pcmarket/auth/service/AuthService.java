@@ -22,8 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.security.authentication.LockedException;
 
 @Service
 @RequiredArgsConstructor
@@ -65,14 +67,26 @@ public class AuthService {
         return user.getEmail();
     }
 
+    private static final DateTimeFormatter LOCK_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
     // Kiểm mật khẩu trước, đúng mật khẩu mới báo chưa xác thực để không lộ trạng thái tài khoản.
     public AuthResponse login(LoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
-        );
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
+            );
+        } catch (LockedException ex) {
+            User lockedUser = userRepository.findByEmail(request.getEmail()).orElse(null);
+            throw new IllegalArgumentException(buildLockedMessage(lockedUser));
+        }
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
         User user = userRepository.findById(userDetails.getId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        if (user.isCurrentlyLocked()) {
+            throw new IllegalArgumentException(buildLockedMessage(user));
+        }
 
         if (!Boolean.TRUE.equals(user.getIsVerified())) {
             issueVerifyOtp(user.getEmail());
@@ -99,6 +113,10 @@ public class AuthService {
                 .isVerified(true)
                 .build()));
 
+        if (user.isCurrentlyLocked()) {
+            throw new IllegalArgumentException(buildLockedMessage(user));
+        }
+
         if (user.getAvatarUrl() == null && profile.picture() != null) {
             user.setAvatarUrl(profile.picture());
         }
@@ -123,11 +141,28 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
 
+        if (user.isCurrentlyLocked()) {
+            throw new IllegalArgumentException(buildLockedMessage(user));
+        }
+
         String newAccessToken = tokenProvider.generateAccessToken(
                 user.getId(), user.getEmail(), user.getRole().name());
         String newRefreshToken = tokenProvider.generateRefreshToken(user.getId());
 
         return buildAuthResponse(user, newAccessToken, newRefreshToken);
+    }
+
+    private String buildLockedMessage(User user) {
+        if (user == null) {
+            return "Tài khoản của bạn hiện đang bị khóa. Vui lòng liên hệ quản trị viên.";
+        }
+        String duration = user.getLockedUntil() == null
+                ? "vô thời hạn"
+                : "đến " + user.getLockedUntil().format(LOCK_DATE_FORMAT);
+        String reason = user.getLockReason() != null && !user.getLockReason().isBlank()
+                ? " Lý do: " + user.getLockReason()
+                : "";
+        return "Tài khoản của bạn đã bị khóa " + duration + "." + reason;
     }
 
     // Chỉ gửi lại cho tài khoản chưa xác thực, email lạ thì bỏ qua để không lộ tài khoản.

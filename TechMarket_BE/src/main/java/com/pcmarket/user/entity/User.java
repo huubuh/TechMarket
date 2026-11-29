@@ -81,6 +81,19 @@ public class User {
     @Builder.Default
     private Boolean isVerified = false;
 
+    @Column(name = "is_locked", nullable = false)
+    @Builder.Default
+    private Boolean isLocked = false;
+
+    @Column(name = "locked_until")
+    private LocalDateTime lockedUntil;
+
+    @Column(name = "lock_reason", length = 500)
+    private String lockReason;
+
+    @Column(name = "locked_at")
+    private LocalDateTime lockedAt;
+
     @Enumerated(EnumType.STRING)
     @Builder.Default
     private AuthProvider provider = AuthProvider.LOCAL;
@@ -106,6 +119,12 @@ public class User {
     /** Khu vực hiển thị công khai, không có số nhà. */
     public String publicArea() {
         return hasText(ward) && hasText(city) ? ward.trim() + ", " + city.trim() : null;
+    }
+
+    /** Kiểm tra tài khoản hiện có đang trong thời gian bị khóa hay không. */
+    public boolean isCurrentlyLocked() {
+        if (!Boolean.TRUE.equals(isLocked)) return false;
+        return lockedUntil == null || lockedUntil.isAfter(LocalDateTime.now());
     }
 
     private static boolean hasText(String value) {

@@ -14,8 +14,19 @@ public class UserAdminDto {
     private String phone;
     private String role;
     private String city;
+    private String district;
+    private String ward;
     private String address;
+    private String fullAddress;
     private Boolean isVerified;
+    private Boolean isLocked;
+    private Boolean currentlyLocked;
+    private LocalDateTime lockedUntil;
+    private String lockReason;
+    private LocalDateTime lockedAt;
+    private Boolean hasShop;
+    private String shopName;
     private String provider;
     private LocalDateTime createdAt;
+    private LocalDateTime lastSeenAt;
 }

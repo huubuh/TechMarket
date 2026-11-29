@@ -21,6 +21,7 @@ public class CustomUserDetails implements UserDetails {
     private final String fullName;
     private final String role;
     private final boolean isVerified;
+    private final boolean accountNonLocked;
 
     public static CustomUserDetails fromUser(User user) {
         return new CustomUserDetails(
@@ -29,7 +30,8 @@ public class CustomUserDetails implements UserDetails {
                 user.getPasswordHash(),
                 user.getFullName(),
                 user.getRole().name(),
-                user.getIsVerified()
+                Boolean.TRUE.equals(user.getIsVerified()),
+                !user.isCurrentlyLocked()
         );
     }
 
@@ -50,7 +52,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        return accountNonLocked;
     }
 
     @Override

@@ -1,7 +1,13 @@
 package com.pcmarket.admin.service;
 
 import com.pcmarket.admin.dto.AdminStatsDto;
+import com.pcmarket.admin.dto.LockUserRequest;
 import com.pcmarket.admin.dto.UserAdminDto;
+import jakarta.persistence.criteria.Predicate;
+import java.util.function.Function;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Stream;
 import com.pcmarket.common.projection.DailyCount;
 import com.pcmarket.common.exception.ResourceNotFoundException;
 import com.pcmarket.common.exception.AppException;
@@ -118,19 +124,142 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
-    public Page<UserAdminDto> getAllUsers(String keyword, Pageable pageable) {
-        Page<User> users;
-        if (keyword != null && !keyword.isBlank()) {
-            users = userRepository.findAll((root, query, cb) -> cb.or(
-                    cb.like(cb.lower(root.get("fullName")), "%" + keyword.toLowerCase() + "%"),
-                    cb.like(cb.lower(root.get("email")), "%" + keyword.toLowerCase() + "%"),
-                    cb.like(cb.lower(root.get("phone")), "%" + keyword.toLowerCase() + "%")
-            ), pageable);
+    public Page<UserAdminDto> getAllUsers(
+            String keyword,
+            String roleFilter,
+            String lockStatus,
+            Boolean verified,
+            Pageable pageable
+    ) {
+        LocalDateTime now = LocalDateTime.now();
+        Page<User> users = userRepository.findAll((root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (keyword != null && !keyword.isBlank()) {
+                String pattern = "%" + keyword.trim().toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(cb.coalesce(root.get("fullName"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(root.get("email"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(root.get("phone"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(root.get("city"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(root.get("ward"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(root.get("address"), "")), pattern)
+                ));
+            }
+
+            if (roleFilter != null && !roleFilter.isBlank() && !"ALL".equalsIgnoreCase(roleFilter)) {
+                try {
+                    predicates.add(cb.equal(root.get("role"), User.Role.valueOf(roleFilter.trim().toUpperCase())));
+                } catch (IllegalArgumentException ignored) {
+                    // Bỏ qua giá trị bộ lọc không hợp lệ
+                }
+            }
+
+            if (lockStatus != null && !lockStatus.isBlank() && !"ALL".equalsIgnoreCase(lockStatus)) {
+                if ("LOCKED".equalsIgnoreCase(lockStatus)) {
+                    predicates.add(cb.and(
+                            cb.isTrue(root.get("isLocked")),
+                            cb.or(
+                                    cb.isNull(root.get("lockedUntil")),
+                                    cb.greaterThan(root.get("lockedUntil"), now)
+                            )
+                    ));
+                } else if ("ACTIVE".equalsIgnoreCase(lockStatus)) {
+                    predicates.add(cb.or(
+                            cb.isFalse(root.get("isLocked")),
+                            cb.isNull(root.get("isLocked")),
+                            cb.and(
+                                    cb.isNotNull(root.get("lockedUntil")),
+                                    cb.lessThanOrEqualTo(root.get("lockedUntil"), now)
+                            )
+                    ));
+                }
+            }
+
+            if (verified != null) {
+                predicates.add(verified
+                        ? cb.isTrue(root.get("isVerified"))
+                        : cb.or(cb.isFalse(root.get("isVerified")), cb.isNull(root.get("isVerified"))));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        }, pageable);
+
+        Set<UUID> userIds = users.getContent().stream().map(User::getId).collect(Collectors.toSet());
+        Map<UUID, Shop> shopMap = userIds.isEmpty()
+                ? Map.of()
+                : shopRepository.findAllById(userIds).stream()
+                        .collect(Collectors.toMap(Shop::getId, Function.identity()));
+
+        return users.map(user -> toUserAdminDto(user, shopMap.get(user.getId())));
+    }
+
+    @Transactional
+    public UserAdminDto updateAdminPrivilege(UUID targetUserId, UUID adminId, boolean grantAdmin) {
+        if (targetUserId.equals(adminId)) {
+            throw new IllegalArgumentException("Bạn không thể tự thay đổi quyền quản trị của chính mình.");
+        }
+        User user = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", targetUserId));
+        Shop shop = shopRepository.findById(targetUserId).orElse(null);
+
+        if (grantAdmin) {
+            if (user.isCurrentlyLocked()) {
+                throw new IllegalArgumentException("Không thể cấp quyền Admin cho tài khoản đang bị khóa.");
+            }
+            user.setRole(User.Role.ADMIN);
         } else {
-            users = userRepository.findAll(pageable);
+            boolean hasActiveShop = shop != null && shop.getStatus() == ShopStatus.ACTIVE;
+            user.setRole(hasActiveShop ? User.Role.SELLER : User.Role.USER);
         }
 
-        return users.map(this::toUserAdminDto);
+        user = userRepository.save(user);
+        return toUserAdminDto(user, shop);
+    }
+
+    @Transactional
+    public UserAdminDto lockUser(UUID targetUserId, UUID adminId, LockUserRequest request) {
+        if (targetUserId.equals(adminId)) {
+            throw new IllegalArgumentException("Bạn không thể tự khóa tài khoản của chính mình.");
+        }
+        User user = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", targetUserId));
+        if (user.getRole() == User.Role.ADMIN) {
+            throw new IllegalArgumentException("Không thể khóa tài khoản Admin. Hãy thu hồi quyền Admin trước.");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        String duration = request.getDuration().trim().toUpperCase();
+        LocalDateTime lockedUntil = switch (duration) {
+            case "7_DAYS" -> now.plusDays(7);
+            case "30_DAYS" -> now.plusDays(30);
+            case "PERMANENT" -> null;
+            default -> throw new IllegalArgumentException("Thời hạn khóa chỉ hỗ trợ 7 ngày, 30 ngày hoặc vô thời hạn.");
+        };
+
+        user.setIsLocked(true);
+        user.setLockedAt(now);
+        user.setLockedUntil(lockedUntil);
+        user.setLockReason(request.getReason().trim());
+        user = userRepository.save(user);
+
+        Shop shop = shopRepository.findById(targetUserId).orElse(null);
+        return toUserAdminDto(user, shop);
+    }
+
+    @Transactional
+    public UserAdminDto unlockUser(UUID targetUserId) {
+        User user = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", targetUserId));
+
+        user.setIsLocked(false);
+        user.setLockedAt(null);
+        user.setLockedUntil(null);
+        user.setLockReason(null);
+        user = userRepository.save(user);
+
+        Shop shop = shopRepository.findById(targetUserId).orElse(null);
+        return toUserAdminDto(user, shop);
     }
 
     @Transactional
@@ -161,7 +290,7 @@ public class AdminService {
 
         user.setRole(newRole);
         user = userRepository.save(user);
-        return toUserAdminDto(user);
+        return toUserAdminDto(user, shop);
     }
 
     @Transactional
@@ -171,7 +300,8 @@ public class AdminService {
 
         user.setIsVerified(!Boolean.TRUE.equals(user.getIsVerified()));
         user = userRepository.save(user);
-        return toUserAdminDto(user);
+        Shop shop = shopRepository.findById(userId).orElse(null);
+        return toUserAdminDto(user, shop);
     }
 
     @Transactional
@@ -211,7 +341,15 @@ public class AdminService {
         }
     }
 
-    private UserAdminDto toUserAdminDto(User user) {
+    private UserAdminDto toUserAdminDto(User user, Shop shop) {
+        String fullAddress = Stream.of(user.getAddress(), user.getWard(), user.getDistrict(), user.getCity())
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .distinct()
+                .collect(Collectors.joining(", "));
+        boolean currentlyLocked = user.isCurrentlyLocked();
+
         return UserAdminDto.builder()
                 .id(user.getId().toString())
                 .email(user.getEmail())
@@ -220,10 +358,21 @@ public class AdminService {
                 .phone(user.getPhone())
                 .role(user.getRole().name())
                 .city(user.getCity())
+                .district(user.getDistrict())
+                .ward(user.getWard())
                 .address(user.getAddress())
-                .isVerified(user.getIsVerified())
+                .fullAddress(fullAddress.isEmpty() ? null : fullAddress)
+                .isVerified(Boolean.TRUE.equals(user.getIsVerified()))
+                .isLocked(Boolean.TRUE.equals(user.getIsLocked()))
+                .currentlyLocked(currentlyLocked)
+                .lockedUntil(currentlyLocked ? user.getLockedUntil() : null)
+                .lockReason(currentlyLocked ? user.getLockReason() : null)
+                .lockedAt(currentlyLocked ? user.getLockedAt() : null)
+                .hasShop(shop != null)
+                .shopName(shop != null ? shop.getShopName() : null)
                 .provider(user.getProvider() != null ? user.getProvider().name() : "LOCAL")
                 .createdAt(user.getCreatedAt())
+                .lastSeenAt(user.getLastSeenAt())
                 .build();
     }
 
