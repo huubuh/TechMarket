@@ -26,6 +26,30 @@ export interface AdminStats {
   recentActivity?: OverviewRecentActivity[];
 }
 
+export interface AdminAiBreakdownItem {
+  code: string;
+  label: string;
+  count: number;
+}
+
+export interface AdminAiStats {
+  totalConversations: number;
+  conversationsWithBuild: number;
+  totalUserPrompts: number;
+  uniqueAiUsers: number;
+  averageBudget: number;
+  totalSavedBuilds: number;
+  uniqueBuildOwners: number;
+  totalVisionAnalyses: number;
+  succeededVisionAnalyses: number;
+  failedVisionAnalyses: number;
+  autoApprovedListings: number;
+  adminReviewedListings: number;
+  pendingModerationListings: number;
+  purposeBreakdown: AdminAiBreakdownItem[];
+  budgetRanges: AdminAiBreakdownItem[];
+}
+
 export type OverviewPeriod = 7 | 30;
 export type OverviewSeries = "usersNew" | "listingsNew" | "shopsNew";
 export interface OverviewDailyActivity {

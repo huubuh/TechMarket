@@ -1,10 +1,14 @@
+import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { OverviewKpiCards } from "../components/overview/OverviewKpiCards";
 import { OverviewActionQueue } from "../components/overview/OverviewActionQueue";
 import { OverviewActivityChart } from "../components/overview/OverviewActivityChart";
 import { OverviewQualityMetrics } from "../components/overview/OverviewQualityMetrics";
 import { OverviewRecentActivity } from "../components/overview/OverviewRecentActivity";
+import { OverviewAiAnalytics } from "../components/overview/OverviewAiAnalytics";
 import { useAdminWorkspace } from "../hooks/useAdminWorkspace";
+import { adminApi } from "../services/adminApi";
+import type { AdminAiStats } from "../types";
 import { downloadCsv } from "@/lib/exportReport";
 
 export default function AdminDashboardPage() {
@@ -16,6 +20,16 @@ export default function AdminDashboardPage() {
     overviewDays,
     setOverviewDays,
   } = useAdminWorkspace();
+
+  const aiStatsQuery = useQuery({
+    queryKey: ["admin", "ai-stats"],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const response = await adminApi.getAiStats<AdminAiStats>();
+      return response.data ?? null;
+    },
+  });
+  const aiStats = aiStatsQuery.data ?? null;
 
   const handleExportAdminCsv = () => {
     if (!stats) return;
@@ -35,6 +49,26 @@ export default function AdminDashboardPage() {
           ["Báo cáo vi phạm chưa xử lý", stats.unresolvedReports ?? 0],
         ],
       },
+      ...(aiStats
+        ? [
+            {
+              title: "THỐNG KÊ HIỆU QUẢ HỆ THỐNG AI",
+              headers: ["Chỉ số AI", "Giá trị"],
+              rows: [
+                ["Tổng phiên tư vấn AI", aiStats.totalConversations],
+                ["Phiên AI gợi ý cấu hình PC", aiStats.conversationsWithBuild],
+                ["Tổng lượt hỏi AI", aiStats.totalUserPrompts],
+                ["Số người dùng chat AI", aiStats.uniqueAiUsers],
+                ["Ngân sách trung bình hỏi AI (VNĐ)", aiStats.averageBudget],
+                ["Cấu hình PC đã lưu", aiStats.totalSavedBuilds],
+                ["Tổng lượt phân tích ảnh AI Vision", aiStats.totalVisionAnalyses],
+                ["AI Vision thành công", aiStats.succeededVisionAnalyses],
+                ["Tin đăng AI duyệt tự động", aiStats.autoApprovedListings],
+                ["Tin đăng Admin duyệt tay", aiStats.adminReviewedListings],
+              ],
+            },
+          ]
+        : []),
       {
         title: "HOẠT ĐỘNG THEO NGÀY",
         headers: ["Ngày", "Người dùng mới", "Tin đăng mới", "Cửa hàng mới"],
@@ -54,7 +88,7 @@ export default function AdminDashboardPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900">Tổng quan hệ thống</h1>
           <p className="text-xs text-slate-500">
-            Theo dõi chỉ số tăng trưởng, hàng đợi kiểm duyệt và chất lượng nền tảng.
+            Theo dõi chỉ số tăng trưởng, hàng đợi kiểm duyệt, chất lượng nền tảng và hiệu quả hệ thống AI.
           </p>
         </div>
         <button
@@ -70,6 +104,7 @@ export default function AdminDashboardPage() {
 
       <OverviewKpiCards stats={stats} loading={loadingStats} />
       <OverviewActionQueue stats={stats} loading={loadingStats} />
+      <OverviewAiAnalytics aiStats={aiStats} loading={aiStatsQuery.isPending} />
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="min-w-0 xl:col-span-2">
           <OverviewActivityChart
@@ -78,7 +113,10 @@ export default function AdminDashboardPage() {
             period={overviewDays}
             onPeriodChange={setOverviewDays}
             refreshing={refreshingStats}
-            onRefresh={() => void refreshStats()}
+            onRefresh={() => {
+              void refreshStats();
+              void aiStatsQuery.refetch();
+            }}
           />
         </div>
         <OverviewQualityMetrics stats={stats} loading={loadingStats} />

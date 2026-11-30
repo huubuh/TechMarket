@@ -27,6 +27,7 @@ import {
   Share2,
   ShieldAlert,
   ShieldCheck,
+  ShoppingCart,
   Sparkles,
   Trash2,
   Zap,
@@ -35,6 +36,7 @@ import Link from '@/components/ui/Link';
 import { Button, Input, Modal, message } from '@/components/ui/antd';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useAuthModalStore } from '@/features/auth/authModalStore';
+import { useCartMutations } from '@/features/cart/hooks/useCart';
 import { listingApi } from '@/features/listing/services/listingApi';
 import type { ListingCardItem } from '@/features/listing/components/ListingCard';
 import { getSpecSummary } from '@/features/listing/utils/listingSearchUtils';
@@ -133,6 +135,7 @@ export default function PcBuilderPage() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const userId = useAuthStore((state) => state.user?.id ?? null);
   const openAuthModal = useAuthModalStore((state) => state.openAuthModal);
+  const { addItemsBatch } = useCartMutations();
 
   const [selectedParts, setSelectedParts] = useState<SelectedPcPartsMap>(() => loadActiveBuildParts(userId));
   const [budgetText, setBudgetText] = useState<string>(() => loadActiveBuildBudget(userId));
@@ -826,6 +829,48 @@ export default function PcBuilderPage() {
               <div className="space-y-2 border-t border-slate-100 pt-4">
                 <button
                   type="button"
+                  disabled={selectedList.length === 0 || addItemsBatch.isPending}
+                  onClick={async () => {
+                    if (!isAuthenticated) {
+                      openAuthModal();
+                      return;
+                    }
+                    const itemsToAdd = selectedList
+                      .filter((entry) => !unavailableSlots[entry.slot.slug])
+                      .map((entry) => ({ listingId: entry.item.id, quantity: 1 }));
+                    if (itemsToAdd.length === 0) {
+                      message.warning('Các linh kiện trong bộ hiện không còn khả dụng để thêm vào giỏ.');
+                      return;
+                    }
+                    try {
+                      const res = await addItemsBatch.mutateAsync(itemsToAdd);
+                      const data = res.data;
+                      const okCount = (data?.addedCount ?? 0) + (data?.updatedCount ?? 0);
+                      if (okCount > 0) {
+                        message.success(
+                          data?.skippedCount
+                            ? `Đã thêm ${okCount} linh kiện vào giỏ (bỏ qua ${data.skippedCount} món không khả dụng).`
+                            : `Đã thêm trọn bộ ${okCount} linh kiện vào giỏ hàng!`,
+                        );
+                        navigate('/cart');
+                      } else {
+                        message.warning(data?.skippedReasons?.[0] || 'Không thể thêm linh kiện vào giỏ.');
+                      }
+                    } catch (err) {
+                      message.error(err instanceof Error ? err.message : 'Không thể thêm cấu hình vào giỏ.');
+                    }
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-40"
+                >
+                  {addItemsBatch.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  Thêm cả bộ vào giỏ hàng
+                </button>
+                <button
+                  type="button"
                   disabled={selectedList.length === 0}
                   onClick={handlePrintQuote}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-40"
@@ -837,7 +882,7 @@ export default function PcBuilderPage() {
                   type="button"
                   disabled={selectedList.length === 0}
                   onClick={handleShareToCommunity}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-40"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
                 >
                   <Share2 className="h-4 w-4" aria-hidden="true" />
                   Chia sẻ cấu hình lên Cộng đồng

@@ -15,6 +15,7 @@ import {
   Share2,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Store,
   Video,
 } from "lucide-react";
@@ -29,6 +30,7 @@ import { listingApi } from "@/features/listing/services/listingApi";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
 import CheckoutModal from "@/features/order/components/CheckoutModal";
+import { useCartMutations } from "@/features/cart/hooks/useCart";
 import OrderSuccessModal from "@/features/order/components/OrderSuccessModal";
 import SimilarListingsSection from "@/features/listing/components/SimilarListingsSection";
 import RecentlyViewedSection from "@/features/listing/components/RecentlyViewedSection";
@@ -400,6 +402,18 @@ export default function ListingDetailPage() {
     });
   };
 
+  const { addItem: addCartItem } = useCartMutations();
+  const handleAddToCart = async () => {
+    if (!listing) return;
+    if (!requireAuth()) return;
+    try {
+      await addCartItem.mutateAsync({ listingId: listing.id, quantity: 1 });
+      message.success("Đã thêm sản phẩm vào giỏ hàng!");
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : "Không thể thêm vào giỏ hàng.");
+    }
+  };
+
   const openEdit = () => {
     if (!listing) return;
     router.push(`/listings/${listing.id}/edit`);
@@ -756,13 +770,24 @@ export default function ListingDetailPage() {
                     mua
                   </button>
                 ) : canOffer ? (
-                  <button
-                    type="button"
-                    onClick={handleBuyClick}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-status-danger px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-status-danger-strong transition"
-                  >
-                    <ShoppingBag className="w-5 h-5" /> Đặt mua ngay
-                  </button>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleBuyClick}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-status-danger px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-status-danger-strong transition"
+                    >
+                      <ShoppingBag className="w-5 h-5" /> Đặt mua ngay
+                    </button>
+                    <button
+                      type="button"
+                      disabled={addCartItem.isPending}
+                      onClick={() => void handleAddToCart()}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      <ShoppingCart className="w-4 h-4" />
+                      {addCartItem.isPending ? "Đang thêm..." : "Thêm vào giỏ hàng"}
+                    </button>
+                  </div>
                 ) : (
                   <button
                     type="button"

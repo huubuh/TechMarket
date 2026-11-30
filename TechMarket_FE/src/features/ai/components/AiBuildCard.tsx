@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Cpu, ImageIcon, Share2, TriangleAlert } from "lucide-react";
+import { Cpu, ImageIcon, Loader2, Share2, ShoppingCart, TriangleAlert } from "lucide-react";
 import Link from "@/components/ui/Link";
+import { message } from "@/components/ui/antd";
+import { useAuthStore } from "@/features/auth/authStore";
+import { useAuthModalStore } from "@/features/auth/authModalStore";
+import { useCartMutations } from "@/features/cart/hooks/useCart";
 import { getProvinceDisplayName, useProvinceDetails } from "@/features/address";
 import { CONDITION_OPTIONS } from "@/features/listing/config/listingSearchConfig";
 import { formatPrice } from "@/lib/format";
@@ -17,11 +21,40 @@ const CONDITION_LABELS = Object.fromEntries(
 // Thẻ cấu hình gợi ý hiện dưới câu trả lời của trợ lý.
 export default function AiBuildCard({ build }: { build: BuildCard }) {
   const navigate = useNavigate();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const openAuthModal = useAuthModalStore((state) => state.openAuthModal);
+  const { addItemsBatch } = useCartMutations();
   const total = build.total;
   const overBudget = total !== null && total > build.budget;
   const used = total !== null && build.budget > 0 ? Math.min(100, (total / build.budget) * 100) : 0;
   const hasPcParts =
     total !== null && build.items.some((item) => resolvePcBuilderSlot(item.category) !== null);
+
+  const handleAddBuildToCart = async () => {
+    if (!isAuthenticated) {
+      openAuthModal();
+      return;
+    }
+    try {
+      const res = await addItemsBatch.mutateAsync(
+        build.items.map((item) => ({ listingId: item.listing.id, quantity: 1 })),
+      );
+      const data = res.data;
+      const okCount = (data?.addedCount ?? 0) + (data?.updatedCount ?? 0);
+      if (okCount > 0) {
+        message.success(
+          data?.skippedCount
+            ? `Đã thêm ${okCount} sản phẩm vào giỏ (bỏ qua ${data.skippedCount} món không khả dụng).`
+            : `Đã thêm ${okCount} sản phẩm vào giỏ hàng!`,
+        );
+        navigate("/cart");
+      } else {
+        message.warning(data?.skippedReasons?.[0] || "Không thể thêm các sản phẩm này vào giỏ.");
+      }
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : "Không thể thêm vào giỏ hàng.");
+    }
+  };
 
   const handleCustomizeInPcBuilder = () => {
     const imported = importBuildFromAiCard(build);
@@ -132,11 +165,24 @@ export default function AiBuildCard({ build }: { build: BuildCard }) {
 
       {build.items.length > 0 && (
         <div className="space-y-1.5 border-t border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+          <button
+            type="button"
+            disabled={addItemsBatch.isPending}
+            onClick={() => void handleAddBuildToCart()}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+          >
+            {addItemsBatch.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {total !== null ? "Thêm cả bộ vào giỏ hàng" : "Thêm tất cả vào giỏ hàng"}
+          </button>
           {hasPcParts && (
             <button
               type="button"
               onClick={handleCustomizeInPcBuilder}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
             >
               <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
               Tùy chỉnh trong Tự Build PC

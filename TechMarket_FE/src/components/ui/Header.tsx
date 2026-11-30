@@ -14,6 +14,7 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  ShoppingCart,
   Store,
   Heart,
   Package,
@@ -42,6 +43,7 @@ import {
 import Link from "@/components/ui/Link";
 import { normalizeUserRole } from "@/features/auth/types";
 import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
+import { useCartCount } from "@/features/cart/hooks/useCart";
 import NotificationBell from "@/features/notification/components/NotificationBell";
 import CategoryMegaMenu from "@/components/ui/CategoryMegaMenu";
 import ListingSearch from "@/features/listing/components/ListingSearch";
@@ -74,6 +76,7 @@ export default function Header() {
   const logout = useAuthStore((state) => state.logout);
   const openAuthModal = useAuthModalStore((state) => state.openAuthModal);
   const { unreadCount } = useChatRealtime();
+  const { data: cartCount = 0 } = useCartCount();
   const {
     categories,
     isLoading: categoriesLoading,
@@ -267,6 +270,25 @@ export default function Header() {
                 >
                   <Heart className="w-5 h-5" />
                 </Link>
+
+                {/* Cart shortcut */}
+                {!isShop && (
+                  <Link
+                    href="/cart"
+                    aria-label="Giỏ hàng"
+                    title="Giỏ hàng"
+                    className="relative inline-flex items-center justify-center p-2 transition rounded-lg text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  >
+                    <span className="relative inline-flex">
+                      <ShoppingCart className="w-5 h-5" />
+                      {cartCount > 0 && (
+                        <span className="absolute px-1 text-xs font-bold leading-4 text-center text-white rounded-full shadow-sm -right-2 -top-2 min-w-4 bg-slate-900">
+                          {cartCount > 99 ? "99+" : cartCount}
+                        </span>
+                      )}
+                    </span>
+                  </Link>
+                )}
 
                 {/* Chat */}
                 <Link

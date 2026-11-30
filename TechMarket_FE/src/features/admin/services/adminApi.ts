@@ -12,6 +12,7 @@ export interface AdminUserQueryParams {
 
 export const adminApi = {
   getStats: <T>(days?: 7 | 30) => apiRequest<T>({ url: '/admin/stats', params: days ? { days } : undefined }),
+  getAiStats: <T>() => apiRequest<T>({ url: '/admin/ai-stats' }),
   getUsers: <T>(params?: string | AdminUserQueryParams) => {
     if (typeof params === 'string') {
       return apiRequest<T>({ url: '/admin/users', params: params ? { keyword: params } : undefined });

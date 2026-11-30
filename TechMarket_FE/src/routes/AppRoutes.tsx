@@ -41,6 +41,7 @@ const OrdersPage = lazy(() => import('@/features/order/pages/OrdersPage'));
 const SellerDashboardPage = lazy(() => import('@/features/order/pages/SellerDashboardPage'));
 const PaymentReturnPage = lazy(() => import('@/features/order/pages/PaymentReturnPage'));
 const FavoritesPage = lazy(() => import('@/features/favorite/pages/FavoritesPage'));
+const CartPage = lazy(() => import('@/features/cart/pages/CartPage'));
 
 export default function AppRoutes() {
   return (
@@ -90,6 +91,7 @@ export default function AppRoutes() {
           <Route path="/chat" element={<ChatPage />} />
         </Route>
         <Route element={<AppLayout />}>
+          <Route path="/cart" element={<CartPage />} />
           <Route path="/listings/create" element={<CreateListingPage />} />
           <Route path="/payment/vnpay-return" element={<PaymentReturnPage />} />
           <Route path="/listings/:id/edit" element={<EditListingPage />} />
