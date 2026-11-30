@@ -63,10 +63,24 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
             """, nativeQuery = true)
     List<DailyCount> countNewListingsByDay(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
+    @Query(value = """
+            SELECT COUNT(*) FILTER (WHERE status IN ('ACTIVE', 'SOLD') AND reviewed_by IS NULL) AS "autoApprovedListings",
+                   COUNT(*) FILTER (WHERE status <> 'DRAFT' AND reviewed_by IS NOT NULL) AS "adminReviewedListings",
+                   COUNT(*) FILTER (WHERE status = 'MODERATION' OR pending_content IS NOT NULL) AS "pendingModerationListings"
+            FROM listings
+            """, nativeQuery = true)
+    ModerationCounts getModerationCounts();
+
     interface OverviewCounts {
         long getTotalListings();
         long getActiveListings();
         long getNonDraftListings();
         long getPendingListings();
+    }
+
+    interface ModerationCounts {
+        long getAutoApprovedListings();
+        long getAdminReviewedListings();
+        long getPendingModerationListings();
     }
 }

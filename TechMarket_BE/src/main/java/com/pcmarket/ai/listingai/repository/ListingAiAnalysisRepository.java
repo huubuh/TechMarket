@@ -20,4 +20,6 @@ public interface ListingAiAnalysisRepository extends JpaRepository<ListingAiAnal
 
     @Query("select a.id from ListingAiAnalysis a where a.status = :status and a.createdAt < :cutoff")
     List<UUID> findIdsBefore(@Param("status") Status status, @Param("cutoff") LocalDateTime cutoff);
+
+    long countByStatus(Status status);
 }

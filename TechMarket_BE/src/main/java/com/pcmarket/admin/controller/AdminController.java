@@ -1,5 +1,6 @@
 package com.pcmarket.admin.controller;
 
+import com.pcmarket.admin.dto.AdminAiStatsDto;
 import com.pcmarket.admin.dto.AdminStatsDto;
 import com.pcmarket.admin.dto.LockUserRequest;
 import com.pcmarket.admin.dto.RejectSellerRequest;
@@ -10,6 +11,7 @@ import com.pcmarket.listing.service.ListingService;
 import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.admin.dto.UpdateUserRoleRequest;
 import com.pcmarket.admin.dto.UserAdminDto;
+import com.pcmarket.admin.service.AdminAiAnalyticsService;
 import com.pcmarket.admin.service.AdminService;
 import com.pcmarket.common.dto.ApiResponse;
 import com.pcmarket.common.dto.PagedResponse;
@@ -38,6 +40,7 @@ import java.util.UUID;
 public class AdminController {
 
     private final AdminService adminService;
+    private final AdminAiAnalyticsService adminAiAnalyticsService;
     private final ListingService listingService;
     private final SellerRequestService sellerRequestService;
 
@@ -45,6 +48,11 @@ public class AdminController {
     public ResponseEntity<ApiResponse<AdminStatsDto>> getStats(@RequestParam(defaultValue = "7") int days) {
         AdminStatsDto stats = adminService.getStats(days);
         return ResponseEntity.ok(ApiResponse.success(stats));
+    }
+
+    @GetMapping("/ai-stats")
+    public ResponseEntity<ApiResponse<AdminAiStatsDto>> getAiStats() {
+        return ResponseEntity.ok(ApiResponse.success(adminAiAnalyticsService.getAiStats()));
     }
 
     @GetMapping("/users")
