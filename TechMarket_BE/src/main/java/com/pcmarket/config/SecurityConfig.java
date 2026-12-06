@@ -70,6 +70,7 @@ public class SecurityConfig {
                 .requestMatchers("/shops/me").authenticated()
                 .requestMatchers(HttpMethod.GET, "/shops", "/shops/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/users/{id}").permitAll()
+                .requestMatchers(HttpMethod.GET, "/orders/public/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/reviews/seller/*", "/reviews/seller/*/rating").permitAll()
                 .requestMatchers(HttpMethod.GET, "/community/**").permitAll()
                 .requestMatchers("/ws-chat/**").permitAll()

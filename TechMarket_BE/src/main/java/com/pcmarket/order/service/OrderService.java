@@ -7,6 +7,7 @@ import com.pcmarket.order.dto.HandoverRequest;
 import com.pcmarket.order.dto.OrderFilterRequest;
 import com.pcmarket.order.dto.OrderResponse;
 import com.pcmarket.order.dto.OrderStatusCount;
+import com.pcmarket.order.dto.PublicSoldItemResponse;
 import com.pcmarket.order.dto.SellerDashboardResponse;
 import com.pcmarket.order.dto.ShippingQuoteResponse;
 import com.pcmarket.order.dto.UpdateMeetupRequest;
@@ -29,6 +30,7 @@ public interface OrderService {
     SellerDashboardResponse getSellerDashboard(UUID sellerId, ListingScope listingScope, int days, ShippingMethod shippingMethod);
     List<OrderStatusCount> countBoughtByStatus(UUID buyerId);
     List<OrderStatusCount> countSoldByStatus(UUID sellerId, ListingScope listingScope);
+    List<PublicSoldItemResponse> getPublicSoldItems(UUID sellerId, ListingScope listingScope);
     OrderResponse getOrder(UUID userId, Long orderId, ListingScope listingScope);
     OrderResponse updateOrderStatus(UUID userId, Long orderId, ListingScope listingScope, UpdateOrderStatusRequest request);
     OrderResponse confirmHandover(UUID userId, Long orderId, ListingScope listingScope, HandoverRequest request);

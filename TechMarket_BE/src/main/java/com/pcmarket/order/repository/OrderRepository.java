@@ -108,4 +108,18 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             group by o.status
             """)
     List<OrderStatusCount> countSoldByStatus(@Param("sellerId") UUID sellerId, @Param("scope") ListingScope scope);
+
+    // Danh sách đơn hàng đã bán thành công dùng cho trang hồ sơ / gian hàng công khai.
+    @Query("""
+            select o from Order o
+            join fetch o.listing l
+            left join fetch l.category c
+            where o.seller.id = :sellerId
+              and l.listingScope = :scope
+              and o.status = :status
+            order by coalesce(o.deliveredAt, o.updatedAt, o.createdAt) desc
+            """)
+    List<Order> findPublicCompletedBySeller(@Param("sellerId") UUID sellerId,
+                                            @Param("scope") ListingScope scope,
+                                            @Param("status") OrderStatus status);
 }

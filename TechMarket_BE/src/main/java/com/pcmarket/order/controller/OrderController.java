@@ -7,6 +7,7 @@ import com.pcmarket.order.dto.HandoverRequest;
 import com.pcmarket.order.dto.OrderResponse;
 import com.pcmarket.order.dto.OrderFilterRequest;
 import com.pcmarket.order.dto.OrderStatusCount;
+import com.pcmarket.order.dto.PublicSoldItemResponse;
 import com.pcmarket.order.dto.SellerDashboardResponse;
 import com.pcmarket.order.dto.ShippingQuoteResponse;
 import com.pcmarket.order.dto.UpdateMeetupRequest;
@@ -29,6 +30,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/orders")
@@ -54,6 +56,14 @@ public class OrderController {
             @Valid @RequestBody CreateOrderRequest request
     ) {
         return ResponseEntity.ok(ApiResponse.success(orderService.quoteShipping(currentUser.getId(), request)));
+    }
+
+    @GetMapping("/public/seller/{sellerId}/sold")
+    public ResponseEntity<ApiResponse<List<PublicSoldItemResponse>>> getPublicSoldItems(
+            @PathVariable UUID sellerId,
+            @RequestParam(defaultValue = "PERSONAL") ListingScope scope
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.getPublicSoldItems(sellerId, scope)));
     }
 
     @GetMapping("/bought")

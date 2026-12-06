@@ -16,6 +16,7 @@ import com.pcmarket.order.dto.OrderResponse;
 import com.pcmarket.order.dto.OrderAmountTotal;
 import com.pcmarket.order.dto.OrderStatusAmount;
 import com.pcmarket.order.dto.OrderStatusCount;
+import com.pcmarket.order.dto.PublicSoldItemResponse;
 import com.pcmarket.order.dto.SellerDashboardResponse;
 import com.pcmarket.order.dto.ShippingQuoteResponse;
 import com.pcmarket.order.dto.UpdateMeetupRequest;
@@ -364,6 +365,68 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public List<OrderStatusCount> countSoldByStatus(UUID sellerId, ListingScope listingScope) {
         return orderRepository.countSoldByStatus(sellerId, listingScope);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PublicSoldItemResponse> getPublicSoldItems(UUID sellerId, ListingScope listingScope) {
+        List<Order> completedOrders = orderRepository.findPublicCompletedBySeller(
+                sellerId, listingScope, OrderStatus.COMPLETED);
+        if (completedOrders.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> orderIds = completedOrders.stream().map(Order::getId).toList();
+        Map<Long, com.pcmarket.review.entity.Review> reviewByOrderId = reviewRepository
+                .findByPurchaseOrder_IdIn(orderIds)
+                .stream()
+                .filter(r -> r.getPurchaseOrder() != null)
+                .collect(Collectors.toMap(
+                        r -> r.getPurchaseOrder().getId(),
+                        r -> r,
+                        (first, second) -> first
+                ));
+
+        boolean shopSuspended = listingScope == ListingScope.SHOP
+                && !shopRepository.existsByIdAndStatus(sellerId, ShopStatus.ACTIVE);
+
+        return completedOrders.stream().map(order -> {
+            Listing listing = order.getListing();
+            com.pcmarket.review.entity.Review review = reviewByOrderId.get(order.getId());
+            boolean viewable = listing != null
+                    && (listing.getStatus() == ListingStatus.ACTIVE || listing.getStatus() == ListingStatus.SOLD)
+                    && !listing.isAdminRestricted()
+                    && !shopSuspended;
+            String imageUrl = order.getItemImageUrl() != null
+                    ? order.getItemImageUrl()
+                    : (listing != null ? listing.primaryImageUrl() : null);
+            String title = order.getItemTitle() != null
+                    ? order.getItemTitle()
+                    : (listing != null ? listing.getTitle() : "Sản phẩm");
+            LocalDateTime soldAt = order.getDeliveredAt() != null
+                    ? order.getDeliveredAt()
+                    : (order.getUpdatedAt() != null ? order.getUpdatedAt() : order.getCreatedAt());
+
+            return PublicSoldItemResponse.builder()
+                    .orderId(order.getId())
+                    .listingId(listing != null ? listing.getId() : null)
+                    .title(title)
+                    .imageUrl(imageUrl)
+                    .categoryName(listing != null && listing.getCategory() != null ? listing.getCategory().getName() : null)
+                    .categorySlug(listing != null && listing.getCategory() != null ? listing.getCategory().getSlug() : null)
+                    .itemCondition(order.getItemCondition() != null
+                            ? order.getItemCondition().name()
+                            : (listing != null && listing.getItemCondition() != null ? listing.getItemCondition().name() : null))
+                    .price(order.getPrice())
+                    .quantity(order.getQuantity())
+                    .city(listing != null ? listing.getCity() : null)
+                    .soldAt(soldAt)
+                    .listingViewable(viewable)
+                    .reviewRating(review != null ? review.getRating() : null)
+                    .reviewComment(review != null ? review.getComment() : null)
+                    .reviewerName(review != null && review.getReviewer() != null ? review.getReviewer().getFullName() : null)
+                    .build();
+        }).toList();
     }
 
     @Override
