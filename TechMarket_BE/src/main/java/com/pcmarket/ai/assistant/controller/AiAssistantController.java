@@ -2,11 +2,13 @@ package com.pcmarket.ai.assistant.controller;
 
 import com.pcmarket.ai.assistant.dto.AiChatRequest;
 import com.pcmarket.ai.assistant.dto.AiChatResponse;
+import com.pcmarket.ai.assistant.dto.ListingFactCheckResponse;
 import com.pcmarket.ai.assistant.dto.PcBuilderCheckRequest;
 import com.pcmarket.ai.assistant.dto.PcBuilderCheckResponse;
 import com.pcmarket.ai.assistant.dto.SavePcBuildRequest;
 import com.pcmarket.ai.assistant.dto.SavedPcBuildResponse;
 import com.pcmarket.ai.assistant.service.AiAssistantService;
+import com.pcmarket.ai.assistant.service.ListingFactCheckService;
 import com.pcmarket.ai.assistant.service.PcBuilderService;
 import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.common.dto.ApiResponse;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import com.pcmarket.ai.assistant.dto.AiConversationDetail;
 import com.pcmarket.ai.assistant.dto.AiConversationSummary;
 import java.util.List;
@@ -34,6 +37,7 @@ public class AiAssistantController {
 
     private final AiAssistantService aiAssistantService;
     private final PcBuilderService pcBuilderService;
+    private final ListingFactCheckService listingFactCheckService;
 
     @DeleteMapping("/conversations/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteConversation(
@@ -63,6 +67,15 @@ public class AiAssistantController {
         AiChatResponse response = aiAssistantService.processChat(request,
                 currentUser == null ? null : currentUser.getId());
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    // Kiểm chứng thông số kỹ thuật và mức giá sản phẩm bằng AI + đối chiếu Google Search.
+    @PostMapping("/listings/{listingId}/fact-check")
+    public ResponseEntity<ApiResponse<ListingFactCheckResponse>> factCheckListing(
+            @PathVariable UUID listingId,
+            @RequestParam(defaultValue = "false") boolean refresh) {
+        return ResponseEntity.ok(ApiResponse.success(
+                listingFactCheckService.factCheckListing(listingId, refresh)));
     }
 
     // Kiểm tra 10 quy tắc tương thích phần cứng trực tiếp cho trang Tự Build PC.
