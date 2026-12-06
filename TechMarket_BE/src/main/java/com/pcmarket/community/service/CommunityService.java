@@ -62,6 +62,22 @@ public class CommunityService {
     }
 
     @Transactional
+    public CommunityChannelDto updateChannel(UUID channelId, CreateCommunityChannelDto dto) {
+        CommunityChannel channel = channelRepository.findById(channelId)
+                .orElseThrow(() -> new ResourceNotFoundException("Channel", "id", channelId));
+        channel.setName(dto.getName().trim());
+        channel.setDescription(dto.getDescription() != null && !dto.getDescription().isBlank()
+                ? dto.getDescription().trim()
+                : null);
+        if (dto.getCategoryName() != null && !dto.getCategoryName().isBlank()) {
+            channel.setCategoryName(dto.getCategoryName().trim());
+        }
+        channel = channelRepository.save(channel);
+        long count = postRepository.countByChannelId(channelId);
+        return toChannelDto(channel, count);
+    }
+
+    @Transactional
     public void deleteChannel(UUID channelId) {
         CommunityChannel channel = channelRepository.findById(channelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Channel", "id", channelId));

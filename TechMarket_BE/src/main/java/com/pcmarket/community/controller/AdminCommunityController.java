@@ -30,6 +30,14 @@ public class AdminCommunityController {
         return ResponseEntity.ok(ApiResponse.success("Tạo chuyên mục thành công!", channel));
     }
 
+    @PutMapping("/channels/{channelId}")
+    public ResponseEntity<ApiResponse<CommunityChannelDto>> updateChannel(
+            @PathVariable UUID channelId,
+            @Valid @RequestBody CreateCommunityChannelDto dto) {
+        CommunityChannelDto channel = communityService.updateChannel(channelId, dto);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật chuyên mục thành công!", channel));
+    }
+
     @DeleteMapping("/channels/{channelId}")
     public ResponseEntity<ApiResponse<Void>> deleteChannel(@PathVariable UUID channelId) {
         communityService.deleteChannel(channelId);
