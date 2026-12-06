@@ -99,19 +99,60 @@ export interface UserAdmin {
 
 export type SellerRequestItem = SellerRequestData;
 
+export interface AdminShopItem {
+  id: string;
+  shopName: string;
+  avatarUrl?: string | null;
+  contactPhone?: string | null;
+  ownerFullName: string;
+  ownerEmail: string;
+  provinceCode?: string | null;
+  districtCode?: string | null;
+  wardCode?: string | null;
+  addressDetail?: string | null;
+  description?: string | null;
+  status: "ACTIVE" | "SUSPENDED";
+  totalProducts: number;
+  averageRating?: number | null;
+  totalReviews: number;
+  warningCount: number;
+  lastWarningReason?: string | null;
+  lastWarnedAt?: string | null;
+  suspensionReason?: string | null;
+  suspendedAt?: string | null;
+  createdAt: string;
+}
+
 export interface ReportItem {
   id: string;
   reporterId: string;
   reporterFullName: string;
   reporterEmail: string;
-  listingId?: string;
-  listingTitle?: string;
-  sellerId?: string;
-  sellerFullName?: string;
+  listingId?: string | null;
+  listingTitle?: string | null;
+  listingImageUrl?: string | null;
+  listingStatus?: string | null;
+  sellerId?: string | null;
+  sellerFullName?: string | null;
+  sellerEmail?: string | null;
+  shopName?: string | null;
+  shopStatus?: "ACTIVE" | "SUSPENDED" | null;
+  shopWarningCount?: number | null;
   reason: string;
   description: string;
   status: "PENDING" | "RESOLVED" | "DISMISSED";
+  adminNote?: string | null;
+  actionTaken?: string | null;
+  resolvedByName?: string | null;
+  resolvedAt?: string | null;
   createdAt: string;
+}
+
+export interface AdminReportSummary {
+  pending: number;
+  resolved: number;
+  dismissed: number;
+  total: number;
 }
 
 export interface ChannelItem {

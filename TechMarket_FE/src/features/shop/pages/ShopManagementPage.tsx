@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calendar, FileText, Loader2, Mail, MapPin, Phone, Save, ShieldCheck, Store } from 'lucide-react';
+import { AlertTriangle, Calendar, FileText, Loader2, Lock, Mail, MapPin, Phone, Save, ShieldCheck, Store } from 'lucide-react';
 import { useRouter } from '@/app/hooks';
 import { useAuthStore } from '@/features/auth/authStore';
 import { Button } from '@/components/ui/button';
@@ -136,9 +136,15 @@ export default function ShopManagementPage() {
           fallback={<Store className="h-7 w-7 text-slate-500" aria-hidden="true" />}
           email={user?.email && <><Mail className="h-3.5 w-3.5 text-cyan-600" aria-hidden="true" />{user.email}</>}
           badges={
-            <span className="flex items-center gap-1 rounded-full bg-status-success-soft px-2.5 py-0.5 text-xs font-medium text-status-success">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Cửa hàng đã duyệt
-            </span>
+            shop.status === 'SUSPENDED' ? (
+              <span className="flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Cửa hàng đang bị tạm khóa
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 rounded-full bg-status-success-soft px-2.5 py-0.5 text-xs font-medium text-status-success">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Cửa hàng đã duyệt
+              </span>
+            )
           }
           details={
             <>
@@ -157,6 +163,52 @@ export default function ShopManagementPage() {
             </Button>
           )}
         />
+
+        {shop.status === 'SUSPENDED' && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+          >
+            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <div className="space-y-1">
+              <p className="font-semibold">
+                Cửa hàng của bạn hiện đang bị quản trị viên tạm khóa
+                {shop.suspendedAt
+                  ? ` (${new Date(shop.suspendedAt).toLocaleString('vi-VN')})`
+                  : ''}
+              </p>
+              <p className="text-xs text-red-800">
+                Lý do: {shop.suspensionReason || 'Vi phạm chính sách bán hàng.'}
+              </p>
+              <p className="text-xs text-red-700">
+                Toàn bộ sản phẩm cửa hàng tạm thời bị ẩn khỏi sàn và bạn không thể chỉnh sửa hồ sơ cho đến khi được mở khóa.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {(shop.warningCount ?? 0) > 0 && shop.lastWarningReason && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          >
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div className="space-y-1">
+              <p className="font-semibold">
+                Cảnh cáo vi phạm từ Ban Quản Trị ({shop.warningCount} lần)
+                {shop.lastWarnedAt
+                  ? ` · Gần nhất: ${new Date(shop.lastWarnedAt).toLocaleString('vi-VN')}`
+                  : ''}
+              </p>
+              <p className="text-xs text-amber-900">
+                Nội dung cảnh cáo: {shop.lastWarningReason}
+              </p>
+              <p className="text-xs text-amber-800">
+                Vui lòng rà soát và khắc phục để tránh bị tạm khóa cửa hàng.
+              </p>
+            </div>
+          </div>
+        )}
 
         <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <h2 className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-semibold text-slate-900">

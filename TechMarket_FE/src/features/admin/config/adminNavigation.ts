@@ -25,7 +25,7 @@ export const adminNavigation = [
   {
     path: "/admin/sellers",
     label: "Cửa hàng",
-    description: "Xem xét và xử lý đơn đăng ký cửa hàng.",
+    description: "Quản lý cửa hàng, gửi cảnh cáo vi phạm, khóa/mở khóa và duyệt hồ sơ mở shop.",
     icon: Store,
   },
   {

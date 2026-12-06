@@ -217,12 +217,27 @@ export function useAdminDashboard() {
     },
   });
   const resolveReportMutation = useMutation({
-    mutationFn: ({ reportId, status }: { reportId: string; status: string }) =>
-      adminApi.resolveReport<ReportItem>(reportId, status),
+    mutationFn: ({
+      reportId,
+      status,
+      adminNote,
+      actionTaken,
+    }: {
+      reportId: string;
+      status: string;
+      adminNote?: string;
+      actionTaken?: string;
+    }) =>
+      adminApi.resolveReport<ReportItem>(reportId, {
+        status,
+        adminNote,
+        actionTaken,
+      }),
     onSuccess: (response) =>
       response.success
         ? Promise.all([
-            queryClient.invalidateQueries({ queryKey: adminQueryKeys.reports() }),
+            queryClient.invalidateQueries({ queryKey: ["admin", "reports"] }),
+            queryClient.invalidateQueries({ queryKey: adminQueryKeys.shopsRoot }),
             queryClient.invalidateQueries({ queryKey: adminQueryKeys.stats() }),
           ])
         : undefined,
@@ -303,7 +318,7 @@ export function useAdminDashboard() {
     mutationFn: (payload: {
       name: string;
       description: string;
-      categoryName: string;
+      categoryName?: string;
     }) => adminApi.createCommunityChannel<ChannelItem>(payload),
     onSuccess: (response) =>
       response.success
@@ -320,9 +335,38 @@ export function useAdminDashboard() {
           ])
         : undefined,
   });
+  const updateChannelMutation = useMutation({
+    mutationFn: ({
+      channelId,
+      name,
+      description,
+    }: {
+      channelId: string;
+      name: string;
+      description: string;
+    }) => adminApi.updateCommunityChannel<ChannelItem>(channelId, { name, description }),
+    onSuccess: (response) =>
+      response.success
+        ? Promise.all([
+            queryClient.invalidateQueries({
+              queryKey: adminQueryKeys.forumChannels(),
+            }),
+            queryClient.invalidateQueries({
+              queryKey: communityQueryKeys.channels(),
+            }),
+            queryClient.invalidateQueries({
+              queryKey: adminQueryKeys.forumThreadsRoot,
+            }),
+            queryClient.invalidateQueries({
+              queryKey: communityQueryKeys.threadsRoot,
+            }),
+          ])
+        : undefined,
+  });
   const sellerActionLoading =
     approveSellerMutation.isPending || rejectSellerMutation.isPending;
   const creatingBox = createChannelMutation.isPending;
+  const updatingBox = updateChannelMutation.isPending;
 
   const stats = statsQuery.data ?? null;
   const users = usersQuery.data ?? [];
@@ -710,12 +754,15 @@ export function useAdminDashboard() {
 
   const handleCreateBoxChannel = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newBoxName.trim()) {
+      message.error("Vui lòng nhập tên chuyên mục.");
+      return;
+    }
 
     try {
       const res = await createChannelMutation.mutateAsync({
-        name: newBoxName,
-        description: newBoxDesc,
-        categoryName: newBoxCategory,
+        name: newBoxName.trim(),
+        description: newBoxDesc.trim(),
       });
 
       if (res.success && res.data) {
@@ -728,6 +775,34 @@ export function useAdminDashboard() {
       }
     } catch (error) {
       message.error(getErrorMessage(error, "Tạo chuyên mục thất bại."));
+    }
+  };
+
+  const handleUpdateBoxChannel = async (
+    channelId: string,
+    name: string,
+    description: string,
+  ): Promise<boolean> => {
+    if (!name.trim()) {
+      message.error("Tên chuyên mục không được để trống.");
+      return false;
+    }
+    try {
+      const res = await updateChannelMutation.mutateAsync({
+        channelId,
+        name: name.trim(),
+        description: description.trim(),
+      });
+      if (res.success) {
+        const msg = "Cập nhật chuyên mục thành công.";
+        setActionSuccess(msg);
+        message.success(msg);
+        return true;
+      }
+      return false;
+    } catch (error) {
+      message.error(getErrorMessage(error, "Cập nhật chuyên mục thất bại."));
+      return false;
     }
   };
 
@@ -769,6 +844,7 @@ export function useAdminDashboard() {
     newBoxCategory,
     setNewBoxCategory,
     creatingBox,
+    updatingBox,
     actionSuccess,
     adminAccess,
     verifiedRole,
@@ -789,5 +865,6 @@ export function useAdminDashboard() {
     handleTogglePinThread,
     handleDeleteChannel,
     handleCreateBoxChannel,
+    handleUpdateBoxChannel,
   };
 }

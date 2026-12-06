@@ -42,6 +42,11 @@ export interface ShopData {
   phone?: string;
   averageRating?: number | null;
   status: 'ACTIVE' | 'SUSPENDED';
+  suspensionReason?: string | null;
+  suspendedAt?: string | null;
+  warningCount?: number;
+  lastWarningReason?: string | null;
+  lastWarnedAt?: string | null;
   totalReviews?: number;
   totalProducts?: number;
   createdAt?: string;

@@ -46,8 +46,46 @@ export const adminApi = {
   getSellerRequests: <T>(status?: string) =>
     apiRequest<T>({ url: '/admin/seller-requests', params: { size: 50, ...(status ? { status } : {}) } }),
   getSellerRequest: <T>(id: string) => apiRequest<T>({ url: `/admin/seller-requests/${id}` }),
-  getReports: <T>(pending?: boolean) =>
-    apiRequest<T>({ url: '/admin/reports', params: { size: 50, pending } }),
+  getShops: <T>(params?: { keyword?: string; status?: string; page?: number; size?: number }) => {
+    const cleanParams: Record<string, string | number> = { size: params?.size ?? 50 };
+    if (params?.keyword?.trim()) cleanParams.keyword = params.keyword.trim();
+    if (params?.status && params.status !== 'ALL') cleanParams.status = params.status;
+    if (typeof params?.page === 'number') cleanParams.page = params.page;
+    return apiRequest<T>({ url: '/admin/shops', params: cleanParams });
+  },
+  suspendShop: <T>(shopId: string, reason: string) =>
+    apiRequest<T>({
+      url: `/admin/shops/${shopId}/suspend`,
+      method: 'PUT',
+      data: { reason },
+    }),
+  unsuspendShop: <T>(shopId: string) =>
+    apiRequest<T>({
+      url: `/admin/shops/${shopId}/unsuspend`,
+      method: 'PUT',
+    }),
+  warnShop: <T>(shopId: string, reason: string) =>
+    apiRequest<T>({
+      url: `/admin/shops/${shopId}/warn`,
+      method: 'POST',
+      data: { reason },
+    }),
+  getReports: <T>(
+    params?:
+      | boolean
+      | { status?: string; reason?: string; keyword?: string; page?: number; size?: number },
+  ) => {
+    if (typeof params === 'boolean' || params === undefined) {
+      return apiRequest<T>({ url: '/admin/reports', params: { size: 50, pending: params } });
+    }
+    const cleanParams: Record<string, string | number> = { size: params.size ?? 50 };
+    if (params.status && params.status !== 'ALL') cleanParams.status = params.status;
+    if (params.reason && params.reason !== 'ALL') cleanParams.reason = params.reason;
+    if (params.keyword?.trim()) cleanParams.keyword = params.keyword.trim();
+    if (typeof params.page === 'number') cleanParams.page = params.page;
+    return apiRequest<T>({ url: '/admin/reports', params: cleanParams });
+  },
+  getReportSummary: <T>() => apiRequest<T>({ url: '/admin/reports/summary' }),
   updateUserRole: <T>(userId: string, role: string) =>
     apiRequest<T>({
       url: `/admin/users/${userId}/role`,
@@ -69,11 +107,14 @@ export const adminApi = {
       method: 'PUT',
       data: { reason },
     }),
-  resolveReport: <T>(reportId: string, status: string) =>
+  resolveReport: <T>(
+    reportId: string,
+    payload: string | { status: string; adminNote?: string; actionTaken?: string },
+  ) =>
     apiRequest<T>({
       url: `/admin/reports/${reportId}/resolve`,
       method: 'PUT',
-      data: { status },
+      data: typeof payload === 'string' ? { status: payload } : payload,
     }),
   getRefunds: <T>(status: string, page: number) =>
     apiRequest<T>({ url: '/admin/refunds', params: { status, page, size: 20 } }),
@@ -96,11 +137,23 @@ export const adminApi = {
   createCommunityChannel: <T>(payload: {
     name: string;
     description: string;
-    categoryName: string;
+    categoryName?: string;
   }) =>
     apiRequest<T>({
       url: '/admin/community/channels',
       method: 'POST',
+      data: payload,
+    }),
+  updateCommunityChannel: <T>(
+    channelId: string,
+    payload: {
+      name: string;
+      description: string;
+    },
+  ) =>
+    apiRequest<T>({
+      url: `/admin/community/channels/${channelId}`,
+      method: 'PUT',
       data: payload,
     }),
   createCategory: <T>(payload: CategoryUpsertPayload) =>
