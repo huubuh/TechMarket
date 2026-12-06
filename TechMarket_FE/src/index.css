@@ -72,7 +72,7 @@
   --color-cyan-900: #020617;
   --color-cyan-950: #020617;
 
-  --color-slate-50: #f1f5f9;
+  --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
   --color-slate-200: #e2e8f0;
   --color-slate-300: #cbd5e1;
@@ -145,7 +145,7 @@
   --tm-primary: #0f172a;
   --tm-primary-light: #1e293b;
   --tm-primary-dark: #020617;
-  --tm-page: #f1f5f9;
+  --tm-page: #f8fafc;
   --tm-surface: #ffffff;
   --tm-surface-muted: #f1f5f9;
   --tm-search-bg: rgb(237 239 243);

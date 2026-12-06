@@ -61,9 +61,9 @@ export default function ListingCard({ item, knownFavorited, compared, compareDis
   return (
     <Link
       href={`/listings/${item.id}`}
-      className="group flex h-[360px] w-full min-w-0 max-w-none flex-col overflow-hidden rounded-[12px] border border-slate-200/90 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg hover:shadow-slate-900/10"
+      className="group flex h-[352px] w-full min-w-0 max-w-none flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
     >
-      <div className="relative h-[190px] shrink-0 overflow-hidden rounded-t-[12px] bg-slate-50">
+      <div className="relative h-[186px] shrink-0 overflow-hidden bg-slate-100">
         {item.primaryImageUrl && !imageFailed ? (
           <img
             src={item.primaryImageUrl}
@@ -84,12 +84,12 @@ export default function ListingCard({ item, knownFavorited, compared, compareDis
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/25 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
         {condition && (
-          <span className="absolute left-3 top-3 inline-flex max-w-[calc(100%-3rem)] truncate rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-sm">
+          <span className="absolute left-2.5 top-2.5 inline-flex max-w-[calc(100%-3rem)] truncate rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 shadow-xs backdrop-blur-xs">
             {condition}
           </span>
         )}
 
-        <FavoriteButton listingId={item.id} knownFavorited={knownFavorited} className="absolute right-3 top-3" />
+        <FavoriteButton listingId={item.id} knownFavorited={knownFavorited} className="absolute right-2.5 top-2.5" />
 
         {onToggleCompare && (
           <button
@@ -103,10 +103,10 @@ export default function ListingCard({ item, knownFavorited, compared, compareDis
             }}
             className={`absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm transition ${
               compared
-                ? 'bg-slate-900 text-white'
+                ? 'bg-slate-900 text-white opacity-100'
                 : compareDisabled
-                  ? 'border border-slate-200 bg-white/80 text-slate-400 hover:text-slate-600'
-                  : 'border border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-900 hover:text-white'
+                  ? 'border border-slate-200 bg-white/85 text-slate-400 sm:opacity-0 sm:group-hover:opacity-100'
+                  : 'border border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-900 hover:text-white sm:opacity-0 sm:group-hover:opacity-100'
             }`}
           >
             {compared ? <Check className="h-3 w-3" aria-hidden="true" /> : <Scale className="h-3 w-3" aria-hidden="true" />}
@@ -115,18 +115,18 @@ export default function ListingCard({ item, knownFavorited, compared, compareDis
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
-        <h2 className="line-clamp-2 h-12 text-base font-semibold leading-6 text-slate-900 transition-colors group-hover:text-cyan-700">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3.5">
+        <h2 className="line-clamp-2 h-11 text-[15px] font-semibold leading-5.5 text-slate-900 transition-colors group-hover:text-slate-700">
           {item.listingScope === 'SHOP' && (
-            <Store className="mr-1 inline-block h-4 w-4 align-[-2px] text-slate-400" role="img" aria-label="Cửa hàng" />
+            <Store className="mr-1 inline-block h-3.5 w-3.5 align-[-2px] text-slate-400" role="img" aria-label="Cửa hàng" />
           )}
           {item.title}
         </h2>
-        <p className="mt-1 h-5 truncate text-[13px] leading-5 text-slate-600" title={specSummary || undefined}>
+        <p className="mt-1 h-4.5 truncate text-xs leading-4.5 text-slate-500" title={specSummary || undefined}>
           {specSummary}
         </p>
-        <p className="tm-price mt-3 text-xl font-bold leading-7 tracking-tight">{formatPrice(item.price)}</p>
-        <div className="mt-auto flex min-w-0 items-center gap-1.5 pt-1 text-[13px] text-slate-600">
+        <p className="tm-price mt-2.5 text-lg font-bold leading-6 tracking-tight text-slate-950">{formatPrice(item.price)}</p>
+        <div className="mt-auto flex min-w-0 items-center gap-1.5 border-t border-slate-100 pt-2.5 text-xs text-slate-500">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-cyan-50 text-[9px] font-bold text-cyan-700">
             {item.sellerAvatarUrl ? (
               <img src={item.sellerAvatarUrl} alt="" className="h-full w-full object-cover" />

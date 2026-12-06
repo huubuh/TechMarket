@@ -18,21 +18,21 @@ export default function BreadcrumbBar({ items }: { items: BreadcrumbItem[] }) {
 
   return (
     <nav aria-label="Đường dẫn trang">
-      <ol className="marketplace-container flex items-center gap-2 py-3 text-xs font-semibold text-slate-900">
+      <ol className="marketplace-container flex items-center gap-1.5 py-2.5 text-xs font-medium text-slate-500">
         {items.map((item, index) => {
           const current = index === items.length - 1;
           const middle = index > 0 && !current;
           return (
             <li key={`${index}-${item.href ?? 'current'}`} className={
-              `flex items-center gap-2 ${current ? 'min-w-0 flex-1' : index === 0 ? 'shrink-0' : 'min-w-0'} ${compact && middle ? 'hidden sm:flex' : ''}`
+              `flex items-center gap-1.5 ${current ? 'min-w-0 flex-1' : index === 0 ? 'shrink-0' : 'min-w-0'} ${compact && middle ? 'hidden sm:flex' : ''}`
             }>
-              {index > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />}
+              {index > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden="true" />}
               {current || !item.href ? (
-                <span aria-current={current ? 'page' : undefined} title={item.label} className="truncate text-slate-900">
+                <span aria-current={current ? 'page' : undefined} title={item.label} className="truncate font-semibold text-slate-800">
                   {item.label}
                 </span>
               ) : (
-                <Link href={item.href} title={item.label} className="max-w-40 truncate rounded-sm hover:underline underline-offset-4 xl:max-w-56">
+                <Link href={item.href} title={item.label} className="max-w-40 truncate rounded-sm transition hover:text-slate-900 hover:underline underline-offset-4 xl:max-w-56">
                   {item.label}
                 </Link>
               )}

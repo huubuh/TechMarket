@@ -165,63 +165,113 @@ export default function ListingsPage() {
     />
   );
 
-  return (
-    <div className="marketplace-container pb-6 pt-2">
-      {/* Tiêu đề theo danh mục và chip danh mục */}
-      <div>
-        <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900">{selectedCategoryName}</h1>
+  const visibleSpecFields = specFilterFields.slice(0, 3);
+  const hiddenSpecCount = Math.max(0, specFilterFields.length - visibleSpecFields.length);
 
-        <div className="mt-6">
-          <CategoryChipRail activeKey={filters.categorySlug}>
-            <CategoryChip
-              label="Tất cả"
-              active={!filters.categorySlug}
-              onClick={() => updateSingleFilter('categorySlug', '')}
-            />
-            {availableCategories.map((category) => (
-              <CategoryChip
-                key={category.id}
-                label={getCategoryShortName(category.name)}
-                title={category.name}
-                active={filters.categorySlug === category.slug}
-                onClick={() => updateSingleFilter('categorySlug', category.slug)}
-              />
-            ))}
-          </CategoryChipRail>
-          {categoriesError && (
-            <p className="mt-2 text-xs text-status-danger">Không thể tải danh sách danh mục.</p>
-          )}
+  return (
+    <div className="marketplace-container pb-10 pt-3">
+      {/* Tiêu đề danh mục + Bộ chuyển nguồn bán & Sắp xếp */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold leading-tight tracking-tight text-slate-900">
+            {selectedCategoryName}
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {loading
+              ? 'Đang tìm sản phẩm phù hợp...'
+              : `${totalElements.toLocaleString('vi-VN')} sản phẩm đang hiển thị`}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Loại người bán"
+            className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-white p-0.5"
+          >
+            {SCOPE_TABS.map((tab) => {
+              const isActive = filters.listingScope === tab.value;
+              return (
+                <Button
+                  variant="ghost"
+                  key={tab.value || 'ALL'}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => updateSingleFilter('listingScope', tab.value)}
+                  className={`h-7 rounded-lg px-3 text-xs font-semibold transition ${
+                    isActive
+                      ? 'bg-slate-900 text-white hover:bg-slate-900 hover:text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </Button>
+              );
+            })}
+          </div>
+
+          <SortMenu
+            options={SORT_OPTIONS}
+            value={filters.sort}
+            onChange={(value) => updateSingleFilter('sort', value)}
+          />
         </div>
       </div>
 
-      {/* Thanh bộ lọc ngang, dính trên đầu khi cuộn ở màn hình lớn */}
-      <div className="z-30 mt-3 bg-[var(--tm-page)] py-3 lg:sticky lg:top-24">
-        <div className="flex items-start gap-3">
-          <div className="tm-horizontal-scroll flex min-w-0 items-center gap-2 overflow-x-auto lg:flex-wrap lg:overflow-visible">
-            <Button variant="ghost"
+      {/* Chip danh mục nhanh */}
+      <div className="mt-4">
+        <CategoryChipRail activeKey={filters.categorySlug}>
+          <CategoryChip
+            label="Tất cả"
+            active={!filters.categorySlug}
+            onClick={() => updateSingleFilter('categorySlug', '')}
+          />
+          {availableCategories.map((category) => (
+            <CategoryChip
+              key={category.id}
+              label={getCategoryShortName(category.name)}
+              title={category.name}
+              active={filters.categorySlug === category.slug}
+              onClick={() => updateSingleFilter('categorySlug', category.slug)}
+            />
+          ))}
+        </CategoryChipRail>
+        {categoriesError && (
+          <p className="mt-2 text-xs text-status-danger">Không thể tải danh sách danh mục.</p>
+        )}
+      </div>
+
+      {/* Thanh bộ lọc gọn 1 hàng, không tràn nhiều dòng */}
+      <div className="z-30 mt-3 lg:sticky lg:top-[108px]">
+        <div className="flex items-center gap-2 rounded-2xl border border-slate-200/90 bg-white/95 px-3 py-2 shadow-xs backdrop-blur">
+          <div className="tm-horizontal-scroll flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:flex-wrap lg:overflow-visible">
+            <Button
+              variant="ghost"
               type="button"
               onClick={() => setFilterOpen(true)}
-              className="inline-flex h-8 shrink-0 items-center gap-2 rounded-full bg-white px-3.5 text-sm font-medium text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-200/80"
             >
-              <SlidersHorizontal className="h-4 w-4" />
+              <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>Bộ lọc</span>
               {activeFilterCount > 0 && (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sage-900 text-xs font-bold text-white">
+                <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-slate-900 px-1 text-[11px] font-bold text-white">
                   {activeFilterCount}
                 </span>
               )}
             </Button>
 
             {filters.search && (
-              <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-sage-200 pl-3.5 pr-1.5 text-sm font-normal text-sage-900 ring-1 ring-sage-300">
-                Từ khóa: “{filters.search}”
-                <Button variant="ghost"
+              <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-slate-900 pl-3 pr-1.5 text-xs font-medium text-white">
+                “{filters.search}”
+                <Button
+                  variant="ghost"
                   type="button"
                   onClick={() => clearSingleFilter('search')}
                   aria-label="Xóa từ khóa tìm kiếm"
-                  className="h-6 w-6 rounded-full p-0 text-sage-900 hover:bg-sage-300 hover:text-sage-900"
+                  className="h-5 w-5 rounded-full p-0 text-slate-200 hover:bg-white/20 hover:text-white"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-3 w-3" />
                 </Button>
               </span>
             )}
@@ -254,7 +304,7 @@ export default function ListingsPage() {
               {provinceSection}
             </FilterChip>
 
-            {specFilterFields.map((field) => {
+            {visibleSpecFields.map((field) => {
               const selected = filters.specs[field.key] ?? [];
               return (
                 <FilterChip
@@ -270,47 +320,32 @@ export default function ListingsPage() {
               );
             })}
 
-            <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-slate-200" />
-
-            <div role="tablist" aria-label="Loại người bán" className="inline-flex shrink-0 rounded-full bg-white p-0.5 ring-1 ring-slate-200">
-              {SCOPE_TABS.map((tab) => {
-                const isActive = filters.listingScope === tab.value;
-                return (
-                  <Button variant="ghost"
-                    key={tab.value || 'ALL'}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => updateSingleFilter('listingScope', tab.value)}
-                    className={`h-7 rounded-full px-3.5 text-sm font-medium transition ${
-                      isActive ? 'bg-sage-200 text-sage-900' : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    {tab.label}
-                  </Button>
-                );
-              })}
-            </div>
+            {hiddenSpecCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilterOpen(true)}
+                className="h-8 shrink-0 rounded-full border border-dashed border-slate-300 px-3 text-xs font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900"
+              >
+                +{hiddenSpecCount} thông số khác
+              </button>
+            )}
 
             {(activeFilterCount > 0 || filters.listingScope) && (
-              <Button variant="ghost"
+              <Button
+                variant="ghost"
                 type="button"
                 onClick={resetAllFilters}
-                className="h-8 shrink-0 px-2 text-sm font-normal text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline"
+                className="ml-auto h-8 shrink-0 px-2 text-xs font-medium text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline"
               >
                 Xóa lọc
               </Button>
             )}
           </div>
-
-          <div className="ml-auto shrink-0">
-            <SortMenu options={SORT_OPTIONS} value={filters.sort} onChange={(value) => updateSingleFilter('sort', value)} />
-          </div>
         </div>
       </div>
 
       {/* Danh sách tin đăng */}
-      <div className="mt-3">
+      <div className="mt-5">
         {loading ? (
           <LoadingState label="Đang tải danh sách sản phẩm..." className="rounded-[12px] border border-slate-200 bg-white p-16 shadow-sm" />
         ) : error ? (
