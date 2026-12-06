@@ -1,9 +1,12 @@
 package com.pcmarket.admin.controller;
 
 import com.pcmarket.admin.dto.AdminAiStatsDto;
+import com.pcmarket.admin.dto.AdminShopDto;
 import com.pcmarket.admin.dto.AdminStatsDto;
 import com.pcmarket.admin.dto.LockUserRequest;
 import com.pcmarket.admin.dto.RejectSellerRequest;
+import com.pcmarket.admin.dto.ResolveReportRequest;
+import com.pcmarket.admin.dto.ShopModerationReasonRequest;
 import com.pcmarket.admin.dto.UpdateAdminPrivilegeRequest;
 import com.pcmarket.listing.dto.request.*;
 import com.pcmarket.listing.dto.response.*;
@@ -203,14 +206,63 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success("Từ chối đơn đăng ký Seller", dto));
     }
 
+    // --- SHOP MANAGEMENT & MODERATION ENDPOINTS ---
+    @GetMapping("/shops")
+    public ResponseEntity<ApiResponse<PagedResponse<AdminShopDto>>> getShops(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), safeSize, Sort.by("createdAt").descending());
+        Page<AdminShopDto> shopPage = adminService.getAdminShops(keyword, status, pageable);
+
+        PagedResponse<AdminShopDto> response = PagedResponse.<AdminShopDto>builder()
+                .content(shopPage.getContent())
+                .page(shopPage.getNumber())
+                .size(shopPage.getSize())
+                .totalElements(shopPage.getTotalElements())
+                .totalPages(shopPage.getTotalPages())
+                .last(shopPage.isLast())
+                .build();
+
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PutMapping("/shops/{shopId}/suspend")
+    public ResponseEntity<ApiResponse<AdminShopDto>> suspendShop(
+            @PathVariable UUID shopId,
+            @Valid @RequestBody ShopModerationReasonRequest request) {
+        AdminShopDto dto = adminService.suspendShop(shopId, request.getReason());
+        return ResponseEntity.ok(ApiResponse.success("Đã tạm khóa cửa hàng và gửi thông báo vi phạm.", dto));
+    }
+
+    @PutMapping("/shops/{shopId}/unsuspend")
+    public ResponseEntity<ApiResponse<AdminShopDto>> unsuspendShop(@PathVariable UUID shopId) {
+        AdminShopDto dto = adminService.unsuspendShop(shopId);
+        return ResponseEntity.ok(ApiResponse.success("Đã mở khóa cửa hàng thành công.", dto));
+    }
+
+    @PostMapping("/shops/{shopId}/warn")
+    public ResponseEntity<ApiResponse<AdminShopDto>> warnShop(
+            @PathVariable UUID shopId,
+            @Valid @RequestBody ShopModerationReasonRequest request) {
+        AdminShopDto dto = adminService.warnShop(shopId, request.getReason());
+        return ResponseEntity.ok(ApiResponse.success("Đã gửi cảnh cáo vi phạm đến cửa hàng.", dto));
+    }
+
     // --- REPORT MODERATION ENDPOINTS ---
     @GetMapping("/reports")
     public ResponseEntity<ApiResponse<PagedResponse<ReportResponseDto>>> getReports(
             @RequestParam(required = false) Boolean pending,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String reason,
+            @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Page<ReportResponseDto> reportPage = adminService.getReports(pending, pageable);
+            @RequestParam(defaultValue = "20") int size) {
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), safeSize, Sort.by("createdAt").descending());
+        Page<ReportResponseDto> reportPage = adminService.getReports(pending, status, reason, keyword, pageable);
 
         PagedResponse<ReportResponseDto> response = PagedResponse.<ReportResponseDto>builder()
                 .content(reportPage.getContent())
@@ -224,12 +276,17 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
+    @GetMapping("/reports/summary")
+    public ResponseEntity<ApiResponse<Map<String, Long>>> getReportSummary() {
+        return ResponseEntity.ok(ApiResponse.success(adminService.getReportSummary()));
+    }
+
     @PutMapping("/reports/{id}/resolve")
     public ResponseEntity<ApiResponse<ReportResponseDto>> resolveReport(
             @PathVariable UUID id,
-            @RequestBody Map<String, String> body) {
-        String status = body.getOrDefault("status", "RESOLVED");
-        ReportResponseDto dto = adminService.resolveReport(id, status);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái báo cáo thành công", dto));
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @Valid @RequestBody ResolveReportRequest body) {
+        ReportResponseDto dto = adminService.resolveReport(id, currentUser.getId(), body);
+        return ResponseEntity.ok(ApiResponse.success("Đã xử lý báo cáo và gửi thông báo kết quả.", dto));
     }
 }

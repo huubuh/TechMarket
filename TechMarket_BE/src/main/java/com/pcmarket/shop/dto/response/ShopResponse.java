@@ -18,6 +18,11 @@ public record ShopResponse(
         long totalReviews,
         long totalProducts,
         String status,
+        String suspensionReason,
+        LocalDateTime suspendedAt,
+        Integer warningCount,
+        String lastWarningReason,
+        LocalDateTime lastWarnedAt,
         LocalDateTime createdAt
 ) {
 }

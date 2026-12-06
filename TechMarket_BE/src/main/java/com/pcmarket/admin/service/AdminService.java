@@ -1,8 +1,11 @@
 package com.pcmarket.admin.service;
 
+import com.pcmarket.admin.dto.AdminShopDto;
 import com.pcmarket.admin.dto.AdminStatsDto;
 import com.pcmarket.admin.dto.LockUserRequest;
+import com.pcmarket.admin.dto.ResolveReportRequest;
 import com.pcmarket.admin.dto.UserAdminDto;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import java.util.function.Function;
 import java.util.Objects;
@@ -12,12 +15,18 @@ import com.pcmarket.common.projection.DailyCount;
 import com.pcmarket.common.exception.ResourceNotFoundException;
 import com.pcmarket.common.exception.AppException;
 import com.pcmarket.common.exception.ErrorCode;
+import com.pcmarket.listing.entity.ListingScope;
+import com.pcmarket.listing.entity.ListingStatus;
 import com.pcmarket.listing.repository.ListingRepository;
+import com.pcmarket.notification.entity.NotificationType;
+import com.pcmarket.notification.service.NotificationService;
 import com.pcmarket.order.repository.OrderRepository;
+import com.pcmarket.review.entity.ReviewTargetScope;
 import com.pcmarket.review.repository.ReviewRepository;
 import com.pcmarket.report.dto.ReportResponseDto;
 import com.pcmarket.report.entity.Report;
 import com.pcmarket.report.repository.ReportRepository;
+import com.pcmarket.report.service.ReportService;
 import com.pcmarket.seller.entity.SellerRequest;
 import com.pcmarket.seller.repository.SellerRequestRepository;
 import com.pcmarket.shop.entity.Shop;
@@ -50,8 +59,10 @@ public class AdminService {
     private final SellerRequestRepository sellerRequestRepository;
     private final ShopRepository shopRepository;
     private final ReportRepository reportRepository;
+    private final ReportService reportService;
     private final OrderRepository orderRepository;
     private final ReviewRepository reviewRepository;
+    private final NotificationService notificationService;
 
     @Transactional(readOnly = true)
     public AdminStatsDto getStats(int days) {
@@ -316,29 +327,302 @@ public class AdminService {
         userRepository.deleteById(userId);
     }
 
-    // --- REPORT MODERATION WORKFLOW ---
+    // --- SHOP MANAGEMENT & MODERATION ---
     @Transactional(readOnly = true)
-    // pending: true chỉ lấy báo cáo chưa xử lý, false lấy báo cáo đã xử lý, null lấy tất cả.
-    public Page<ReportResponseDto> getReports(Boolean pending, Pageable pageable) {
-        Page<Report> reports = pending == null ? reportRepository.findAll(pageable)
-                : pending ? reportRepository.findByStatus(Report.ReportStatus.PENDING, pageable)
-                : reportRepository.findByStatusNot(Report.ReportStatus.PENDING, pageable);
-        return reports.map(this::toReportDto);
+    public Page<AdminShopDto> getAdminShops(String keyword, String statusFilter, Pageable pageable) {
+        Page<Shop> shops = shopRepository.findAll((root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (keyword != null && !keyword.isBlank()) {
+                String pattern = "%" + keyword.trim().toLowerCase() + "%";
+                var ownerJoin = root.join("owner", JoinType.LEFT);
+                predicates.add(cb.or(
+                        cb.like(cb.lower(cb.coalesce(root.<String>get("shopName"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(root.<String>get("contactPhone"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(ownerJoin.<String>get("fullName"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(ownerJoin.<String>get("email"), "")), pattern)
+                ));
+            }
+
+            if (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter)) {
+                try {
+                    predicates.add(cb.equal(root.get("status"), ShopStatus.valueOf(statusFilter.trim().toUpperCase())));
+                } catch (IllegalArgumentException ignored) {
+                    // Bỏ qua giá trị bộ lọc không hợp lệ
+                }
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        }, pageable);
+
+        return shops.map(this::toAdminShopDto);
     }
 
     @Transactional
-    public ReportResponseDto resolveReport(UUID reportId, String statusStr) {
+    public AdminShopDto suspendShop(UUID shopId, String reason) {
+        Shop shop = shopRepository.findByIdForUpdate(shopId)
+                .orElseThrow(() -> new ResourceNotFoundException("Shop", "id", shopId));
+        String cleanReason = reason != null ? reason.trim() : "";
+        if (cleanReason.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập lý do khóa cửa hàng.");
+        }
+
+        shop.setStatus(ShopStatus.SUSPENDED);
+        shop.setSuspensionReason(cleanReason);
+        shop.setSuspendedAt(LocalDateTime.now());
+        shop = shopRepository.save(shop);
+
+        notificationService.createNotification(
+                shop.getOwner(),
+                "Cửa hàng của bạn đã bị tạm khóa",
+                "Cửa hàng \"" + shop.getShopName() + "\" đã bị quản trị viên tạm khóa. Lý do: "
+                        + cleanReason + ". Các sản phẩm của cửa hàng sẽ tạm ẩn cho đến khi được mở khóa.",
+                NotificationType.SYSTEM,
+                "/shop/manage"
+        );
+        return toAdminShopDto(shop);
+    }
+
+    @Transactional
+    public AdminShopDto unsuspendShop(UUID shopId) {
+        Shop shop = shopRepository.findByIdForUpdate(shopId)
+                .orElseThrow(() -> new ResourceNotFoundException("Shop", "id", shopId));
+
+        shop.setStatus(ShopStatus.ACTIVE);
+        shop.setSuspensionReason(null);
+        shop.setSuspendedAt(null);
+        shop = shopRepository.save(shop);
+
+        notificationService.createNotification(
+                shop.getOwner(),
+                "Cửa hàng đã được mở khóa",
+                "Cửa hàng \"" + shop.getShopName() + "\" đã được quản trị viên mở khóa và hoạt động bình thường trở lại.",
+                NotificationType.SYSTEM,
+                "/shop/manage"
+        );
+        return toAdminShopDto(shop);
+    }
+
+    @Transactional
+    public AdminShopDto warnShop(UUID shopId, String reason) {
+        Shop shop = shopRepository.findByIdForUpdate(shopId)
+                .orElseThrow(() -> new ResourceNotFoundException("Shop", "id", shopId));
+        String cleanReason = reason != null ? reason.trim() : "";
+        if (cleanReason.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập nội dung cảnh cáo cửa hàng.");
+        }
+
+        int nextCount = (shop.getWarningCount() != null ? shop.getWarningCount() : 0) + 1;
+        shop.setWarningCount(nextCount);
+        shop.setLastWarningReason(cleanReason);
+        shop.setLastWarnedAt(LocalDateTime.now());
+        shop = shopRepository.save(shop);
+
+        notificationService.createNotification(
+                shop.getOwner(),
+                "Cảnh cáo vi phạm cửa hàng (Lần #" + nextCount + ")",
+                "Quản trị viên đã gửi cảnh cáo tới cửa hàng \"" + shop.getShopName()
+                        + "\". Nội dung vi phạm: " + cleanReason
+                        + ". Vui lòng khắc phục sớm để tránh bị tạm khóa cửa hàng.",
+                NotificationType.SYSTEM,
+                "/shop/manage"
+        );
+        return toAdminShopDto(shop);
+    }
+
+    private AdminShopDto toAdminShopDto(Shop shop) {
+        UUID ownerId = shop.getOwner().getId();
+        Double avgRating = reviewRepository.getAverageRatingForSellerAndScope(ownerId, ReviewTargetScope.SHOP);
+        Double roundedRating = avgRating != null ? Math.round(avgRating * 10.0) / 10.0 : null;
+        long totalReviews = reviewRepository.countBySellerIdAndTargetScope(ownerId, ReviewTargetScope.SHOP);
+        long totalProducts = listingRepository.countBySellerIdAndListingScopeAndStatus(
+                ownerId, ListingScope.SHOP, ListingStatus.ACTIVE);
+
+        return AdminShopDto.builder()
+                .id(shop.getId().toString())
+                .shopName(shop.getShopName())
+                .avatarUrl(shop.getAvatarUrl())
+                .contactPhone(shop.getContactPhone() != null ? shop.getContactPhone() : shop.getOwner().getPhone())
+                .ownerFullName(shop.getOwner().getFullName())
+                .ownerEmail(shop.getOwner().getEmail())
+                .provinceCode(shop.getProvinceCode())
+                .districtCode(shop.getDistrictCode())
+                .wardCode(shop.getWardCode())
+                .addressDetail(shop.getAddressDetail() != null ? shop.getAddressDetail() : shop.getBusinessAddress())
+                .description(shop.getDescription())
+                .status(shop.getStatus().name())
+                .totalProducts(totalProducts)
+                .averageRating(roundedRating)
+                .totalReviews(totalReviews)
+                .warningCount(shop.getWarningCount() != null ? shop.getWarningCount() : 0)
+                .lastWarningReason(shop.getLastWarningReason())
+                .lastWarnedAt(shop.getLastWarnedAt())
+                .suspensionReason(shop.getSuspensionReason())
+                .suspendedAt(shop.getSuspendedAt())
+                .createdAt(shop.getCreatedAt())
+                .build();
+    }
+
+    // --- REPORT MODERATION WORKFLOW ---
+    @Transactional(readOnly = true)
+    public Page<ReportResponseDto> getReports(
+            Boolean pending,
+            String statusFilter,
+            String reasonFilter,
+            String keyword,
+            Pageable pageable
+    ) {
+        Page<Report> reports = reportRepository.findAll((root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter)) {
+                String normalized = statusFilter.trim().toUpperCase();
+                if ("DONE".equals(normalized)) {
+                    predicates.add(cb.notEqual(root.get("status"), Report.ReportStatus.PENDING));
+                } else {
+                    try {
+                        predicates.add(cb.equal(root.get("status"), Report.ReportStatus.valueOf(normalized)));
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+            } else if (pending != null) {
+                predicates.add(pending
+                        ? cb.equal(root.get("status"), Report.ReportStatus.PENDING)
+                        : cb.notEqual(root.get("status"), Report.ReportStatus.PENDING));
+            }
+
+            if (reasonFilter != null && !reasonFilter.isBlank() && !"ALL".equalsIgnoreCase(reasonFilter)) {
+                try {
+                    predicates.add(cb.equal(root.get("reason"), Report.ReportReason.valueOf(reasonFilter.trim().toUpperCase())));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+
+            if (keyword != null && !keyword.isBlank()) {
+                String pattern = "%" + keyword.trim().toLowerCase() + "%";
+                var reporterJoin = root.join("reporter", JoinType.LEFT);
+                var listingJoin = root.join("listing", JoinType.LEFT);
+                var sellerJoin = root.join("seller", JoinType.LEFT);
+                predicates.add(cb.or(
+                        cb.like(cb.lower(cb.coalesce(reporterJoin.<String>get("fullName"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(reporterJoin.<String>get("email"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(listingJoin.<String>get("title"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(sellerJoin.<String>get("fullName"), "")), pattern),
+                        cb.like(cb.lower(cb.coalesce(root.<String>get("description"), "")), pattern)
+                ));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        }, pageable);
+
+        Set<UUID> sellerIds = reports.getContent().stream()
+                .map(Report::getSeller)
+                .filter(Objects::nonNull)
+                .map(User::getId)
+                .collect(Collectors.toSet());
+        Map<UUID, Shop> shopMap = sellerIds.isEmpty()
+                ? Map.of()
+                : shopRepository.findAllById(sellerIds).stream()
+                        .collect(Collectors.toMap(Shop::getId, Function.identity()));
+
+        return reports.map(report -> reportService.toDto(
+                report,
+                report.getSeller() != null ? shopMap.get(report.getSeller().getId()) : null
+        ));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Long> getReportSummary() {
+        long pending = reportRepository.countByStatus(Report.ReportStatus.PENDING);
+        long resolved = reportRepository.countByStatus(Report.ReportStatus.RESOLVED);
+        long dismissed = reportRepository.countByStatus(Report.ReportStatus.DISMISSED);
+        return Map.of(
+                "pending", pending,
+                "resolved", resolved,
+                "dismissed", dismissed,
+                "total", pending + resolved + dismissed
+        );
+    }
+
+    @Transactional
+    public ReportResponseDto resolveReport(UUID reportId, UUID adminId, ResolveReportRequest request) {
         Report report = reportRepository.findById(reportId)
                 .orElseThrow(() -> new ResourceNotFoundException("Report", "id", reportId));
+        User admin = userRepository.findById(adminId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", adminId));
 
+        String statusStr = request.getStatus() != null && !request.getStatus().isBlank()
+                ? request.getStatus().trim().toUpperCase()
+                : "RESOLVED";
+        Report.ReportStatus status;
         try {
-            Report.ReportStatus status = Report.ReportStatus.valueOf(statusStr.toUpperCase());
-            report.setStatus(status);
-            report = reportRepository.save(report);
-            return toReportDto(report);
-        } catch (Exception e) {
+            status = Report.ReportStatus.valueOf(statusStr);
+        } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Trạng thái báo cáo không hợp lệ: " + statusStr);
         }
+
+        String adminNote = request.getAdminNote() != null && !request.getAdminNote().isBlank()
+                ? request.getAdminNote().trim()
+                : null;
+        String actionTaken = request.getActionTaken() != null && !request.getActionTaken().isBlank()
+                ? request.getActionTaken().trim().toUpperCase()
+                : (status == Report.ReportStatus.DISMISSED ? "DISMISSED" : "RESOLVED_OTHER");
+
+        if ("WARN_SELLER".equals(actionTaken) && report.getSeller() != null) {
+            String warnReason = adminNote != null
+                    ? adminNote
+                    : "Bị người dùng báo cáo vi phạm quy định cộng đồng/mua bán.";
+            Shop shop = shopRepository.findByIdForUpdate(report.getSeller().getId()).orElse(null);
+            if (shop != null) {
+                warnShop(shop.getId(), warnReason);
+            } else {
+                notificationService.createNotification(
+                        report.getSeller(),
+                        "Cảnh cáo vi phạm từ Ban Quản Trị",
+                        "Tài khoản của bạn nhận được cảnh cáo từ quản trị viên. Lý do: " + warnReason,
+                        NotificationType.SYSTEM,
+                        "/notifications"
+                );
+            }
+        } else if ("SUSPEND_SHOP".equals(actionTaken) && report.getSeller() != null) {
+            String suspendReason = adminNote != null
+                    ? adminNote
+                    : "Vi phạm chính sách bán hàng sau khi xác minh báo cáo từ người dùng.";
+            suspendShop(report.getSeller().getId(), suspendReason);
+        }
+
+        report.setStatus(status);
+        report.setAdminNote(adminNote);
+        report.setActionTaken(actionTaken);
+        report.setResolvedBy(admin);
+        report.setResolvedAt(LocalDateTime.now());
+        report = reportRepository.save(report);
+
+        String targetLabel = report.getListing() != null
+                ? "tin đăng \"" + report.getListing().getTitle() + "\""
+                : (report.getSeller() != null ? "người bán " + report.getSeller().getFullName() : "nội dung bạn đã báo cáo");
+        String notifTitle = status == Report.ReportStatus.DISMISSED
+                ? "Phản hồi về báo cáo của bạn"
+                : "Báo cáo vi phạm của bạn đã được xử lý";
+        StringBuilder notifBody = new StringBuilder();
+        if (status == Report.ReportStatus.DISMISSED) {
+            notifBody.append("Ban Quản Trị đã xem xét báo cáo của bạn về ").append(targetLabel)
+                    .append(" và xác nhận chưa đủ căn cứ vi phạm.");
+        } else {
+            notifBody.append("Ban Quản Trị đã tiếp nhận và xử lý báo cáo của bạn về ").append(targetLabel).append(".");
+        }
+        if (adminNote != null) {
+            notifBody.append(" Phản hồi: ").append(adminNote);
+        }
+        notificationService.createNotification(
+                report.getReporter(),
+                notifTitle,
+                notifBody.toString(),
+                NotificationType.SYSTEM,
+                "/my/reports"
+        );
+
+        return reportService.toDto(report);
     }
 
     private UserAdminDto toUserAdminDto(User user, Shop shop) {
@@ -373,23 +657,6 @@ public class AdminService {
                 .provider(user.getProvider() != null ? user.getProvider().name() : "LOCAL")
                 .createdAt(user.getCreatedAt())
                 .lastSeenAt(user.getLastSeenAt())
-                .build();
-    }
-
-    private ReportResponseDto toReportDto(Report report) {
-        return ReportResponseDto.builder()
-                .id(report.getId().toString())
-                .reporterId(report.getReporter().getId().toString())
-                .reporterFullName(report.getReporter().getFullName())
-                .reporterEmail(report.getReporter().getEmail())
-                .listingId(report.getListing() != null ? report.getListing().getId().toString() : null)
-                .listingTitle(report.getListing() != null ? report.getListing().getTitle() : null)
-                .sellerId(report.getSeller() != null ? report.getSeller().getId().toString() : null)
-                .sellerFullName(report.getSeller() != null ? report.getSeller().getFullName() : null)
-                .reason(report.getReason().name())
-                .description(report.getDescription())
-                .status(report.getStatus().name())
-                .createdAt(report.getCreatedAt())
                 .build();
     }
 }

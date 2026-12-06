@@ -11,6 +11,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/reports")
 @RequiredArgsConstructor
@@ -24,5 +26,12 @@ public class ReportController {
             @Valid @RequestBody CreateReportDto dto) {
         ReportResponseDto response = reportService.createReport(currentUser.getId(), dto);
         return ResponseEntity.ok(ApiResponse.success("Đã gửi báo cáo vi phạm đến Ban Quản Trị. Cảm ơn bạn!", response));
+    }
+
+    @GetMapping("/my")
+    public ResponseEntity<ApiResponse<List<ReportResponseDto>>> getMyReports(
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        List<ReportResponseDto> reports = reportService.getMyReports(currentUser.getId());
+        return ResponseEntity.ok(ApiResponse.success(reports));
     }
 }

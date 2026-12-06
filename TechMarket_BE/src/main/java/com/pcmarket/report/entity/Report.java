@@ -47,6 +47,19 @@ public class Report {
     @Builder.Default
     private ReportStatus status = ReportStatus.PENDING;
 
+    @Column(name = "admin_note", columnDefinition = "TEXT")
+    private String adminNote;
+
+    @Column(name = "action_taken", length = 50)
+    private String actionTaken;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "resolved_by")
+    private User resolvedBy;
+
+    @Column(name = "resolved_at")
+    private LocalDateTime resolvedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -56,7 +69,7 @@ public class Report {
     private LocalDateTime updatedAt;
 
     public enum ReportReason {
-        SCAM_FRAUD, FAKE_HARDWARE, MISLEADING_PRICE, SPAM_OTHER
+        SCAM_FRAUD, FAKE_HARDWARE, MISLEADING_PRICE, PROHIBITED_ITEM, HARASSMENT_ABUSE, SPAM_OTHER
     }
 
     public enum ReportStatus {

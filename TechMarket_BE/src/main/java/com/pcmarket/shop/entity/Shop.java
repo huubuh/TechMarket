@@ -81,6 +81,22 @@ public class Shop {
     @Builder.Default
     private ShopStatus status = ShopStatus.ACTIVE;
 
+    @Column(name = "suspension_reason", columnDefinition = "TEXT")
+    private String suspensionReason;
+
+    @Column(name = "suspended_at")
+    private LocalDateTime suspendedAt;
+
+    @Column(name = "warning_count", nullable = false)
+    @Builder.Default
+    private Integer warningCount = 0;
+
+    @Column(name = "last_warning_reason", columnDefinition = "TEXT")
+    private String lastWarningReason;
+
+    @Column(name = "last_warned_at")
+    private LocalDateTime lastWarnedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
