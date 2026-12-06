@@ -442,7 +442,11 @@ export default function ListingDetailPage() {
     );
   }
 
-  if (listing.seller.id === user?.id && listing.status !== "ACTIVE") {
+  if (
+    listing.seller.id === user?.id &&
+    listing.status !== "ACTIVE" &&
+    listing.status !== "SOLD"
+  ) {
     return <Navigate to={`/listings/${listing.id}/edit`} replace />;
   }
 
@@ -716,14 +720,22 @@ export default function ListingDetailPage() {
             ) : (
               <div className="mt-5 space-y-2">
                 {actingAsShop ? (
-                  <button
-                    type="button"
-                    onClick={() => setScope("PERSONAL")}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-status-danger px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-status-danger-strong transition"
-                  >
-                    <ShoppingBag className="w-5 h-5" /> Chuyển sang cá nhân để
-                    mua
-                  </button>
+                  <div className="space-y-2.5 rounded-xl border border-lavender-200 bg-lavender-100/60 p-3.5 text-xs text-lavender-900">
+                    <p className="leading-5">
+                      Bạn đang duyệt sàn bằng <strong>chế độ Cửa hàng</strong>. Chuyển về tài khoản Cá nhân để đặt mua hoặc thêm vào giỏ hàng ngay tại trang này.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScope("PERSONAL");
+                        message.success("Đã chuyển về chế độ Cá nhân — bạn có thể mua hàng ngay.");
+                      }}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+                    >
+                      <ShoppingBag className="h-4 w-4" />
+                      Chuyển về Cá nhân để mua ngay
+                    </button>
+                  </div>
                 ) : canOffer ? (
                   <div className="space-y-2">
                     <button
@@ -749,7 +761,10 @@ export default function ListingDetailPage() {
                     disabled
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-200 px-4 py-3.5 text-sm font-semibold text-slate-500 cursor-not-allowed"
                   >
-                    <ShoppingBag className="w-5 h-5" /> Sản phẩm đã hết hàng
+                    <ShoppingBag className="w-5 h-5" />{" "}
+                    {listing.listingScope === "PERSONAL"
+                      ? "Sản phẩm đã bán"
+                      : "Sản phẩm đã hết hàng"}
                   </button>
                 )}
                 <div className="grid grid-cols-2 gap-2 has-[[data-offer-state]]:grid-cols-1">

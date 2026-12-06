@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   Calendar,
   Camera,
+  CheckCircle2,
   ExternalLink,
   Flag,
   Loader2,
@@ -24,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Button as AntButton, Input, Modal, message } from '@/components/ui/antd';
 import Link from '@/components/ui/Link';
 import { listingApi } from '@/features/listing/services/listingApi';
+import { apiRequest } from '@/services/axiosClient';
 import { shopService } from '@/features/shop/services/shopService';
 import { shopQueryKeys } from '@/features/shop/queryKeys';
 import type { ShopData, ShopUpdatePayload } from '@/features/shop/types';
@@ -37,8 +39,10 @@ import {
   IdentityPublicProfileTabs,
   IdentityPublicReviewCard,
   IdentityPublicReviewSummary,
+  IdentityPublicSoldGrid,
   type PublicListingCardData,
   type PublicReviewCardData,
+  type PublicSoldItemData,
 } from '@/features/identity/components/IdentityPublicProfile';
 
 interface ShopDetail {
@@ -78,7 +82,7 @@ export default function ShopStorefrontPage() {
   const isOwnShop = user?.id === shopId;
   const directoryHref = '/shops';
 
-  const [activeTab, setActiveTab] = useState<'products' | 'reviews'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'sold' | 'reviews'>('products');
   const [selectedStar, setSelectedStar] = useState<number | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -233,13 +237,26 @@ export default function ShopStorefrontPage() {
       const params = new URLSearchParams({
         sellerId: shopId,
         listingScope: 'SHOP',
+        includeSold: 'true',
         page: String(pageParam),
-        size: '20',
+        size: '40',
       });
       const response = await listingApi.getListings<PageData<PublicListingCardData>>(params);
       return response.data ?? EMPTY_PAGE;
     },
     getNextPageParam: nextPageParam,
+  });
+
+  const soldItemsQuery = useQuery({
+    queryKey: ['public-sold-items', shopId, 'SHOP'],
+    enabled: Boolean(shopId),
+    queryFn: async () => {
+      const response = await apiRequest<PublicSoldItemData[]>({
+        url: `/orders/public/seller/${shopId}/sold`,
+        params: { scope: 'SHOP' },
+      });
+      return response.success ? (response.data ?? []) : [];
+    },
   });
 
   const reviewsQuery = useInfiniteQuery({
@@ -355,6 +372,7 @@ export default function ShopStorefrontPage() {
             {
               label: 'Đánh giá gian hàng',
               icon: <Star className="h-3.5 w-3.5 fill-status-rating-fill text-status-rating-fill" aria-hidden="true" />,
+              onClick: () => setActiveTab('reviews'),
               value:
                 shop.averageRating == null ? (
                   'Chưa có đánh giá'
@@ -368,19 +386,23 @@ export default function ShopStorefrontPage() {
             {
               label: 'Sản phẩm đang bán',
               icon: <Package className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
+              onClick: () => setActiveTab('products'),
               value: `${shop.totalProducts} sản phẩm`,
             },
             {
-              label: 'Khu vực',
-              icon: <MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
-              value: shopLocation || 'Toàn quốc',
+              label: 'Đã bán thành công',
+              icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />,
+              onClick: () => setActiveTab('sold'),
+              value: `${(soldItemsQuery.data ?? []).reduce((sum, item) => sum + (item.quantity || 1), 0)} sản phẩm`,
             },
             {
-              label: 'Hoạt động từ',
+              label: 'Khu vực · Hoạt động',
               icon: <Calendar className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
-              value: shop.createdAt
-                ? new Date(shop.createdAt).toLocaleDateString('vi-VN')
-                : '—',
+              value: `${shopLocation || 'Toàn quốc'}${
+                shop.createdAt
+                  ? ` · ${new Date(shop.createdAt).toLocaleDateString('vi-VN')}`
+                  : ''
+              }`,
             },
           ]}
           actions={
@@ -507,12 +529,30 @@ export default function ShopStorefrontPage() {
 
         <IdentityPublicProfileTabs
           ariaLabel="Nội dung gian hàng"
-          activeTab={activeTab === 'products' ? 'primary' : 'reviews'}
-          onChange={(tab) => setActiveTab(tab === 'primary' ? 'products' : 'reviews')}
+          activeTab={
+            activeTab === 'products'
+              ? 'primary'
+              : activeTab === 'sold'
+                ? 'sold'
+                : 'reviews'
+          }
+          onChange={(tab) =>
+            setActiveTab(
+              tab === 'primary'
+                ? 'products'
+                : tab === 'sold'
+                  ? 'sold'
+                  : 'reviews',
+            )
+          }
           primaryTabId="products-tab"
           primaryPanelId="products-panel"
           primaryLabel="Sản phẩm"
           primaryCount={productsTotal}
+          soldTabId="shop-sold-tab"
+          soldPanelId="shop-sold-panel"
+          soldLabel="Đã bán"
+          soldCount={(soldItemsQuery.data ?? []).reduce((sum, item) => sum + (item.quantity || 1), 0)}
           reviewsTabId="reviews-tab"
           reviewsPanelId="reviews-panel"
           reviewsCount={reviewsTotal}
@@ -529,7 +569,8 @@ export default function ShopStorefrontPage() {
               <>
                 <IdentityPublicListingGrid
                   listings={products}
-                  searchPlaceholder="Tìm sản phẩm trong gian hàng này..."
+                  soldLabel="Hết hàng"
+                  searchPlaceholder="Tìm sản phẩm theo tên, danh mục, cấu hình..."
                   emptyMessage={
                     isOwnShop
                       ? 'Gian hàng của bạn chưa có sản phẩm nào. Hãy bấm Đăng sản phẩm để bắt đầu bán.'
@@ -548,6 +589,22 @@ export default function ShopStorefrontPage() {
                   </div>
                 )}
               </>
+            )}
+          </section>
+        )}
+
+        {activeTab === 'sold' && (
+          <section id="shop-sold-panel" role="tabpanel" aria-labelledby="shop-sold-tab">
+            {soldItemsQuery.isPending ? (
+              <div className="flex min-h-40 items-center justify-center gap-2 text-sm text-slate-500" role="status">
+                <Loader2 className="h-5 w-5 animate-spin text-slate-600" aria-hidden="true" />
+                Đang tải lịch sử sản phẩm đã bán...
+              </div>
+            ) : (
+              <IdentityPublicSoldGrid
+                items={soldItemsQuery.data ?? []}
+                emptyMessage="Gian hàng này chưa có đơn hàng hoàn tất nào."
+              />
             )}
           </section>
         )}

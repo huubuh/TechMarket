@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Calendar,
+  CheckCircle2,
   ExternalLink,
+  Flag,
   Loader2,
-  MapPin,
   MessageCircle,
   Package,
   Pencil,
@@ -20,8 +21,10 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { authApi } from "@/features/auth/services/authApi";
 import { authQueryKeys } from "@/features/auth/queryKeys";
 import EditProfileModal from "@/features/auth/components/EditProfileModal";
+import ReportModal from "@/features/report/components/ReportModal";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { listingApi } from "@/features/listing/services/listingApi";
+import { apiRequest } from "@/services/axiosClient";
 import { reviewService } from "@/features/review/services/reviewService";
 import SellerRatingSummary from "@/features/review/components/SellerRatingSummary";
 import { reviewQueryKeys } from "@/features/review/queryKeys";
@@ -31,8 +34,10 @@ import {
   IdentityPublicProfileTabs,
   IdentityPublicReviewCard,
   IdentityPublicReviewSummary,
+  IdentityPublicSoldGrid,
   type PublicListingCardData,
   type PublicReviewCardData,
+  type PublicSoldItemData,
 } from "@/features/identity/components/IdentityPublicProfile";
 
 interface PublicProfile {
@@ -59,9 +64,10 @@ export default function PublicProfilePage() {
   const setScope = useActiveIdentityStore((state) => state.setScope);
   const isOwnProfile = isAuthenticated && user?.id === id;
 
-  const [activeTab, setActiveTab] = useState<"listings" | "reviews">("listings");
+  const [activeTab, setActiveTab] = useState<"listings" | "sold" | "reviews">("listings");
   const [selectedStar, setSelectedStar] = useState<number | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
 
   const profileQuery = useQuery({
     queryKey: authQueryKeys.publicProfile(id),
@@ -100,12 +106,25 @@ export default function PublicProfilePage() {
 
       const params = new URLSearchParams({
         page: "0",
-        size: "20",
+        size: "50",
         sellerId: id,
         listingScope: "PERSONAL",
+        includeSold: "true",
       });
       const response = await listingApi.getListings<PagedData<PublicListingCardData>>(params);
       return response.success ? response.data?.content ?? [] : [];
+    },
+  });
+
+  const soldItemsQuery = useQuery({
+    queryKey: ["public-sold-items", id, "PERSONAL"],
+    enabled: Boolean(profile),
+    queryFn: async () => {
+      const response = await apiRequest<PublicSoldItemData[]>({
+        url: `/orders/public/seller/${id}/sold`,
+        params: { scope: "PERSONAL" },
+      });
+      return response.success ? (response.data ?? []) : [];
     },
   });
 
@@ -124,6 +143,12 @@ export default function PublicProfilePage() {
   });
 
   const listings = listingsQuery.data ?? [];
+  const soldItems = soldItemsQuery.data ?? [];
+  const activeListingCount = listings.filter((item) => item.status !== "SOLD").length;
+  const soldListingCount =
+    soldItems.length > 0
+      ? soldItems.reduce((sum, item) => sum + (item.quantity || 1), 0)
+      : listings.filter((item) => item.status === "SOLD").length;
   const reviews = reviewsQuery.data?.content ?? [];
   const reviewCount = reviewsQuery.data?.totalElements ?? reviews.length;
   const visibleReviews =
@@ -174,24 +199,29 @@ export default function PublicProfilePage() {
             {
               label: "Đánh giá uy tín",
               icon: <Star className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />,
+              onClick: () => setActiveTab("reviews"),
               value: <SellerRatingSummary sellerId={profile.id} scope="PERSONAL" />,
             },
             {
-              label: "Tin đăng cá nhân",
+              label: "Tin đang bán",
               icon: <Package className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
-              value: `${listings.length} sản phẩm`,
+              onClick: () => setActiveTab("listings"),
+              value: `${activeListingCount} sản phẩm`,
             },
             {
-              label: "Khu vực",
-              icon: <MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
-              value: areaText,
+              label: "Đã bán thành công",
+              icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />,
+              onClick: () => setActiveTab("sold"),
+              value: `${soldListingCount} sản phẩm`,
             },
             {
-              label: "Tham gia",
+              label: "Khu vực · Tham gia",
               icon: <Calendar className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
-              value: profile.createdAt
-                ? new Date(profile.createdAt).toLocaleDateString("vi-VN")
-                : "—",
+              value: `${areaText}${
+                profile.createdAt
+                  ? ` · ${new Date(profile.createdAt).toLocaleDateString("vi-VN")}`
+                  : ""
+              }`,
             },
           ]}
           actions={
@@ -248,6 +278,15 @@ export default function PublicProfilePage() {
                   <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Chia sẻ
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setReportModalOpen(true)}
+                  title="Báo cáo người dùng vi phạm"
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                >
+                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                  Báo cáo
+                </button>
               </>
             )
           }
@@ -262,12 +301,30 @@ export default function PublicProfilePage() {
 
         <IdentityPublicProfileTabs
           ariaLabel="Nội dung cá nhân"
-          activeTab={activeTab === "listings" ? "primary" : "reviews"}
-          onChange={(tab) => setActiveTab(tab === "primary" ? "listings" : "reviews")}
+          activeTab={
+            activeTab === "listings"
+              ? "primary"
+              : activeTab === "sold"
+                ? "sold"
+                : "reviews"
+          }
+          onChange={(tab) =>
+            setActiveTab(
+              tab === "primary"
+                ? "listings"
+                : tab === "sold"
+                  ? "sold"
+                  : "reviews",
+            )
+          }
           primaryTabId="listings-tab"
           primaryPanelId="listings-panel"
           primaryLabel="Tin đăng"
           primaryCount={listings.length}
+          soldTabId="sold-tab"
+          soldPanelId="sold-panel"
+          soldLabel="Đã bán"
+          soldCount={soldListingCount}
           reviewsTabId="reviews-tab"
           reviewsPanelId="reviews-panel"
           reviewsCount={reviewCount}
@@ -304,12 +361,36 @@ export default function PublicProfilePage() {
             ) : (
               <IdentityPublicListingGrid
                 listings={listings}
-                searchPlaceholder="Tìm sản phẩm của người bán này..."
+                soldLabel="Đã bán"
+                searchPlaceholder="Tìm sản phẩm theo tên, danh mục, cấu hình..."
                 emptyMessage={
                   isOwnProfile
                     ? "Bạn chưa có tin đăng cá nhân nào."
                     : "Người dùng chưa có tin đăng cá nhân."
                 }
+              />
+            )}
+          </section>
+        )}
+
+        {activeTab === "sold" && (
+          <section
+            id="sold-panel"
+            role="tabpanel"
+            aria-labelledby="sold-tab"
+          >
+            {soldItemsQuery.isPending ? (
+              <div
+                className="flex min-h-40 items-center justify-center gap-2 text-sm text-slate-500"
+                role="status"
+              >
+                <Loader2 className="h-5 w-5 animate-spin text-slate-600" aria-hidden="true" />
+                Đang tải danh sách sản phẩm đã bán...
+              </div>
+            ) : (
+              <IdentityPublicSoldGrid
+                items={soldItems}
+                emptyMessage="Người bán này chưa có đơn hàng hoàn tất nào."
               />
             )}
           </section>
@@ -396,6 +477,20 @@ export default function PublicProfilePage() {
         open={editModalOpen}
         onClose={() => setEditModalOpen(false)}
       />
+
+      {!isOwnProfile && (
+        <ReportModal
+          open={reportModalOpen}
+          onClose={() => setReportModalOpen(false)}
+          target={{
+            type: "shop",
+            sellerId: profile.id,
+            title: profile.fullName,
+            subtitle: "Thành viên cá nhân TechMarket",
+            imageUrl: profile.avatarUrl,
+          }}
+        />
+      )}
     </main>
   );
 }
