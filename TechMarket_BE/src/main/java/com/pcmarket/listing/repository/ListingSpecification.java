@@ -48,7 +48,9 @@ public final class ListingSpecification {
             }
 
             // Tin công khai: loại tin bị hạn chế và tin của shop không còn hoạt động.
-            if (filter.status() == ListingStatus.ACTIVE && !filter.includeSuspendedShops()) {
+            boolean publicListingQuery = filter.status() == ListingStatus.ACTIVE
+                    || (filter.statuses() != null && filter.statuses().contains(ListingStatus.ACTIVE));
+            if (publicListingQuery && !filter.includeSuspendedShops()) {
                 predicates.add(cb.isFalse(root.get("adminRestricted")));
                 Subquery<UUID> activeShops = query.subquery(UUID.class);
                 var shop = activeShops.from(Shop.class);

@@ -609,10 +609,13 @@ public class ListingServiceImpl implements ListingService {
                 && !isSuspendedShopListing(listing);
     }
 
-    // Công khai: ACTIVE, không bị hạn chế, shop không bị khóa.
+    // Công khai: ACTIVE (và gồm cả SOLD khi xem trang hồ sơ/cửa hàng hoặc khi yêu cầu includeSold), không bị hạn chế, shop không bị khóa.
     private ListingSearchCriteria publicCriteria(ListingFilterRequest filter) {
-        return baseCriteria(filter).status(ListingStatus.ACTIVE).sellerId(filter.getSellerId())
-                .excludeArchived(true).build();
+        var builder = baseCriteria(filter).sellerId(filter.getSellerId()).excludeArchived(true);
+        if (filter.isIncludeSold() || filter.getSellerId() != null) {
+            return builder.statuses(Set.of(ListingStatus.ACTIVE, ListingStatus.SOLD)).build();
+        }
+        return builder.status(ListingStatus.ACTIVE).build();
     }
 
     // Chủ tin: gồm tin ẩn, bị hạn chế và bản sửa chờ duyệt.

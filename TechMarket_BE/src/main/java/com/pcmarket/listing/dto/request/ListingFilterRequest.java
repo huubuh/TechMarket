@@ -26,6 +26,8 @@ public class ListingFilterRequest {
     private Set<ListingStatus> statuses;
     // Bỏ lọc trạng thái, lấy tin ở mọi trạng thái.
     private boolean allStatuses;
+    // Bao gồm cả tin đã bán (SOLD) khi xem danh sách công khai của người bán/cửa hàng.
+    private boolean includeSold;
     private ListingScope listingScope;
     private BigDecimal minPrice;
     private BigDecimal maxPrice;

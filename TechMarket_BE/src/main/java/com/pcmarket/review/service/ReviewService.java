@@ -79,6 +79,9 @@ public class ReviewService {
                 .listingId(review.getListing() != null ? review.getListing().getId().toString() : null)
                 .listingTitle(review.getListing() != null ? review.getListing().getTitle() : null)
                 .listingImageUrl(review.getListing() != null ? review.getListing().primaryImageUrl() : null)
+                .listingPrice(review.getListing() != null ? review.getListing().getPrice() : null)
+                .listingStatus(review.getListing() != null && review.getListing().getStatus() != null
+                        ? review.getListing().getStatus().name() : null)
                 .rating(review.getRating())
                 .comment(review.getComment())
                 .createdAt(review.getCreatedAt())
