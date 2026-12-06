@@ -147,7 +147,7 @@ export default function SellerCenterLayout() {
               {pathname !== "/seller-center/listings/create" && (
                 <Link
                   to="/seller-center/listings/create"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-cyan-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Đăng sản phẩm mới

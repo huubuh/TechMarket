@@ -84,7 +84,7 @@ export default function SellerCenterSidebar({
             className={({ isActive }) =>
               `group flex min-h-10 items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
                 isActive
-                  ? "bg-cyan-600 text-white"
+                  ? "bg-slate-900 text-white"
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               }`
             }
@@ -130,14 +130,14 @@ export default function SellerCenterSidebar({
       </nav>
 
       {/* Footer Back to Marketplace */}
-      <div className="mt-3 shrink-0 border-t border-slate-200 pt-3">
+      <div className="mt-3 shrink-0 space-y-1 border-t border-slate-200 pt-3">
         <button
           type="button"
           onClick={handleBackToMarketplace}
-          className="flex min-h-10 w-full items-center gap-3 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+          className="flex min-h-10 w-full items-center gap-3 rounded-xl bg-slate-100/80 px-3.5 py-2 text-left text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-200/80"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Về sàn TechMarket</span>
+          <span>Về sàn (chế độ Cá nhân)</span>
         </button>
       </div>
     </div>
