@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
   Store,
   Video,
 } from "lucide-react";
@@ -43,6 +44,7 @@ import { message } from "@/components/ui/antd";
 import { formatPrice } from "@/lib/format";
 import { getSpecSummary } from "@/features/listing/utils/listingSearchUtils";
 import ReportModal from "@/features/report/components/ReportModal";
+import ListingFactCheckModal from "@/features/ai/components/ListingFactCheckModal";
 import { conditionLabel } from "@/features/listing/config/listingFormConfig";
 import {
   PC_PART_SLOT_LABELS,
@@ -213,6 +215,7 @@ export default function ListingDetailPage() {
   const [previewImage, setPreviewImage] = useState("");
   const [shareStatus, setShareStatus] = useState("");
   const [showReportModal, setShowReportModal] = useState(false);
+  const [showFactCheckModal, setShowFactCheckModal] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutOffer, setCheckoutOffer] = useState<Offer | null>(null);
   const [createdOrder, setCreatedOrder] = useState<OrderItemData | null>(null);
@@ -604,9 +607,19 @@ export default function ListingDetailPage() {
           </section>
 
           <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
-            <h2 className="text-base font-semibold text-slate-900">
-              Thông tin sản phẩm
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-slate-900">
+                Thông tin sản phẩm
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowFactCheckModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-lavender-200 bg-lavender-100/70 px-3 py-1.5 text-xs font-semibold text-lavender-900 transition hover:bg-lavender-100"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                AI Kiểm chứng thông số &amp; giá
+              </button>
+            </div>
             {allSpecs.length > 0 ? (
               <dl className="grid mt-2 text-sm gap-x-8 sm:grid-cols-2">
                 {allSpecs.map((spec) => (
@@ -816,6 +829,25 @@ export default function ListingDetailPage() {
               </div>
             )}
 
+            {/* Nút AI Kiểm chứng thông số & giá thị trường (chống khai khống / lừa đảo) */}
+            <button
+              type="button"
+              onClick={() => setShowFactCheckModal(true)}
+              className="mt-4 flex w-full items-center gap-3 rounded-xl border border-lavender-200 bg-lavender-100/50 p-3 text-left transition hover:border-lavender-300 hover:bg-lavender-100/80"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-lavender-900 text-white">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold text-lavender-900">
+                  AI Kiểm chứng thông số &amp; giá
+                </span>
+                <span className="block text-[11px] text-slate-600">
+                  Đối chiếu cấu hình người bán với chuẩn hãng &amp; Google
+                </span>
+              </span>
+            </button>
+
             {(warrantyInfo || testInfo) && (
               <ul className="pt-4 mt-4 space-y-2 text-sm border-t border-slate-100 text-slate-600">
                 {warrantyInfo && (
@@ -907,6 +939,18 @@ export default function ListingDetailPage() {
       />
 
       <RecentlyViewedSection excludeListingId={listing.id} className="mt-10" />
+
+      {listing && (
+        <ListingFactCheckModal
+          open={showFactCheckModal}
+          onClose={() => setShowFactCheckModal(false)}
+          listingId={listing.id}
+          listingTitle={listing.title}
+          listingPrice={listing.price}
+          isOwnListing={isOwnListing}
+          onOpenReport={() => setShowReportModal(true)}
+        />
+      )}
 
       {listing && (
         <ReportModal
