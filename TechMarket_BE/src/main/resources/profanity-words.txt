@@ -1,0 +1,209 @@
+# ==============================================================================
+# TechMarket.AI - Danh sách từ nhạy cảm / tục tĩu cho Cộng đồng (Web & Mobile)
+# ==============================================================================
+# - Dòng bắt đầu bằng '#' hoặc dòng trống sẽ bị bỏ qua.
+# - Bạn có thể tự do thêm/bớt từ rồi khởi động lại Backend để áp dụng.
+# - Không gọi AI, lọc trực tiếp bằng regex local -> thay bằng ***.
+# - Tự động bắt kiểu lách luật:
+#     + Kéo dài ký tự: "đmmmmmm", "dmmmmmm", "vclllll", "lồnnnnn", "fuuuuckkkk"
+#     + Chèn ký tự ngăn cách: "đ.m", "v.c.l", "l.ồ.n", "c.ặ.c", "f.u.c.k"
+#     + Viết dính chữ / dính số với gốc từ tục mạnh: "địtmẹ", "đm123", "nguvcl", "fuckyou"
+#
+# Ba nhóm lọc để vừa chống lách luật mạnh vừa KHÔNG chặn nhầm từ bình thường
+# ("lớn", "lồng ghép", "đụng", "đủ", "điện", "cài các driver", "mất dây nguồn",
+#  "chỗ để case", "mê máy tính", "cáp C-C", "30 cm", "CCCD", "50cc", "HDMI"):
+#
+#   [SUBSTRING]  Gốc từ tục chắc chắn không trùng từ bình thường -> dính chữ/số
+#                hay kéo dài đều che nguyên cụm thành ***.
+#   [EXACT]      Khớp theo ranh giới từ (giữ nguyên dấu tiếng Việt, tự bắt lặp
+#                ký tự & chèn dấu).
+#   [NORMALIZED] Cụm từ rõ nghĩa không phân biệt dấu, bắt cả viết dính hoặc kéo dài
+#                (vd: "vãi lonnn", "vãilồn", "đit mẹẹẹ", "óc chooo").
+# ==============================================================================
+
+[SUBSTRING]
+# --- Gốc từ tục tiếng Việt & slang (viết dính chữ/số/kéo dài đều bị che ***) ---
+đm
+đmm
+đcm
+đkm
+đcmm
+đkmm
+đcmn
+địt
+đụmẹ
+đụmá
+cặc
+cẹc
+buồi
+đéo
+đếch
+đếu
+cứt
+vcl
+vkl
+clgt
+clmm
+cmmr
+loz
+l0n
+l0z
+ditme
+ditconme
+dume
+duma
+vailon
+xamlon
+hamlon
+occho
+sucvat
+khonnan
+
+# --- Gốc từ tục tiếng Anh ---
+fuck
+fck
+fuk
+motherfucker
+shit
+bullshit
+bitch
+bastard
+asshole
+dumbass
+jackass
+dickhead
+pussy
+whore
+
+[EXACT]
+# --- Tiếng Việt có dấu (có ranh giới từ để tránh trùng "lồng", "đụng", "đục"...) ---
+đụ
+đụ mẹ
+đụ má
+đụ ngựa
+lồn
+lòn
+cái lồn
+vãi lồn
+như lồn
+xàm lồn
+hàm lồn
+mặt lồn
+đầu lồn
+cạc
+cái cặc
+con cặc
+đầu cặc
+vãi cặc
+như cặc
+đầu buồi
+dái
+vãi đái
+đĩ
+con đĩ
+đồ đĩ
+điếm
+con điếm
+vãi cứt
+ăn cứt
+ỉa
+đái
+chó chết
+chó đẻ
+chó má
+con chó
+thằng chó
+đồ chó
+óc chó
+ngu như chó
+mẹ mày
+con mẹ mày
+bố mày
+cụ mày
+ông nội mày
+chết tiệt
+khốn nạn
+mất dạy
+đồ vô học
+thằng vô học
+con vô học
+súc vật
+đồ súc vật
+thằng ngu
+con ngu
+ngu vãi
+ngu vcl
+ngu vl
+ngu vkl
+đồ điên
+thằng điên
+con điên
+đồ khùng
+thằng khùng
+con khùng
+đồ rác rưởi
+thằng rác rưởi
+lừa đảo chó chết
+
+# --- Tiếng lóng / viết tắt không dấu (có ranh giới từ, tự bắt lặp vd: dmmmmmm, vllll, cmmmm, ccccc) ---
+dm
+dmm
+dcm
+dkm
+dcmm
+dkmm
+dcmn
+vl
+vcc
+cc
+clm
+cmm
+cak
+kac
+dit
+sml
+dick
+cunt
+slut
+wtf
+stfu
+mf
+
+[NORMALIZED]
+# --- Cụm từ tiếng Việt rõ nghĩa (không phân biệt dấu, bắt cả viết dính & kéo dài) ---
+dit me
+dit ma
+dit cu
+dit con me
+dit bo
+du me
+du ma
+du moa
+vai lon
+nhu lon
+xam lon
+ham lon
+mat lon
+vai dai
+vai cut
+an cut
+oc cho
+suc vat
+khon nan
+chet tiet
+cho chet
+ngu nhu cho
+con me may
+thang ngu
+ngu vai
+ngu vcl
+ngu vl
+ngu vkl
+deo hieu
+deo biet
+deo phai
+deo them
+deo quan tam
+deo mua
+deo dung
+deo can
