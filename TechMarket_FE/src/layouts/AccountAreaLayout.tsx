@@ -23,6 +23,7 @@ export default function AccountAreaLayout() {
     { label: 'Đơn mua', path: '/my/orders', href: '/my/orders' },
     { label: 'Đơn bán cá nhân', path: '/my/sales', href: '/my/sales?scope=PERSONAL' },
     { label: 'Yêu thích', path: '/favorites', href: '/favorites' },
+    { label: 'Báo cáo của tôi', path: '/my/reports', href: '/my/reports' },
   ];
 
   // Trang con như thống kê đơn bán vẫn đánh dấu tab cha.

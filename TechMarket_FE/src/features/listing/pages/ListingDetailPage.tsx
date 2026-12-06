@@ -1,6 +1,6 @@
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   Check,
   Cpu,
@@ -23,7 +23,7 @@ import { useParams, useRouter } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import Link from "@/components/ui/Link";
-import { requireAuth, useAuthModalStore } from "@/features/auth/authModalStore";
+import { requireAuth } from "@/features/auth/authModalStore";
 import FavoriteButton from "@/features/favorite/components/FavoriteButton";
 import SellerRatingSummary from "@/features/review/components/SellerRatingSummary";
 import { listingApi } from "@/features/listing/services/listingApi";
@@ -39,10 +39,10 @@ import type { OrderItemData } from "@/features/order/services/orderApi";
 import ListingOfferBox from "@/features/offer/components/ListingOfferBox";
 import type { Offer } from "@/features/offer/types";
 import { formatProvinceAndWard, useProvinceDetails } from "@/features/address";
-import { Button, Input, Modal, Select, message } from "@/components/ui/antd";
+import { message } from "@/components/ui/antd";
 import { formatPrice } from "@/lib/format";
 import { getSpecSummary } from "@/features/listing/utils/listingSearchUtils";
-import { REPORT_REASON_OPTIONS } from "@/features/listing/config/reportReasonConfig";
+import ReportModal from "@/features/report/components/ReportModal";
 import { conditionLabel } from "@/features/listing/config/listingFormConfig";
 import {
   PC_PART_SLOT_LABELS,
@@ -180,8 +180,6 @@ function withUnit(value: unknown, label: string, unit: string) {
 export default function ListingDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const router = useRouter();
-  const openAuthModal = useAuthModalStore((state) => state.openAuthModal);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
   // Phải về tài khoản cá nhân mới mua được.
   const actingAsShop = useActiveIdentityStore(
@@ -213,25 +211,12 @@ export default function ListingDetailPage() {
   }, [viewedListingId, sellerId, viewerId]);
   const [activeImage, setActiveImage] = useState("");
   const [previewImage, setPreviewImage] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [shareStatus, setShareStatus] = useState("");
   const [showReportModal, setShowReportModal] = useState(false);
-  const [reportReason, setReportReason] = useState("SCAM_FRAUD");
-  const [reportDescription, setReportDescription] = useState("");
-  const [reportSuccess, setReportSuccess] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutOffer, setCheckoutOffer] = useState<Offer | null>(null);
   const [createdOrder, setCreatedOrder] = useState<OrderItemData | null>(null);
   const [addedToBuilder, setAddedToBuilder] = useState(false);
-  const reportMutation = useMutation({
-    mutationFn: (payload: {
-      listingId: string;
-      sellerId: string;
-      reason: string;
-      description: string;
-    }) => listingApi.reportListing(payload),
-  });
-  const submittingReport = reportMutation.isPending;
   const shop = listing?.listingScope === "SHOP" ? listing.shop : undefined;
   const shopLocationQuery = useProvinceDetails(
     shop?.provinceCode,
@@ -242,12 +227,11 @@ export default function ListingDetailPage() {
     : "";
   const loading = listingQuery.isPending;
   const pageError =
-    error ??
-    (listingQuery.error instanceof Error
+    listingQuery.error instanceof Error
       ? listingQuery.error.message
       : listingQuery.isError
         ? "Không thể tải bài đăng."
-        : null);
+        : null;
 
   const handleBuyClick = () => {
     if (!requireAuth()) return;
@@ -347,35 +331,6 @@ export default function ListingDetailPage() {
       return;
     }
     window.setTimeout(() => setShareStatus(""), 1800);
-  };
-
-  const handleSendReport = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!listing || !isAuthenticated) return;
-
-    try {
-      const response = await reportMutation.mutateAsync({
-        listingId: listing.id,
-        sellerId: listing.seller.id,
-        reason: reportReason,
-        description: reportDescription.trim(),
-      });
-      if (response.success) {
-        setReportSuccess(true);
-        setReportDescription("");
-      }
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Không thể gửi báo cáo.",
-      );
-    }
-  };
-
-  const closeReport = () => {
-    setShowReportModal(false);
-    setReportSuccess(false);
   };
 
   const isOwnListing = Boolean(
@@ -938,77 +893,22 @@ export default function ListingDetailPage() {
 
       <RecentlyViewedSection excludeListingId={listing.id} className="mt-10" />
 
-      {showReportModal && (
-        <Modal
-          open
-          onCancel={closeReport}
-          title={
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                Báo cáo tin đăng
-              </h2>
-              <p className="text-xs font-normal text-slate-500">
-                Thông tin của bạn sẽ được gửi tới quản trị viên.
-              </p>
-            </div>
-          }
-          footer={null}
-          width={448}
-          centered
-        >
-          {reportSuccess ? (
-            <div className="p-4 mt-5 text-sm rounded-xl bg-status-success-soft text-status-success">
-              Báo cáo đã được gửi. Cảm ơn bạn đã hỗ trợ cộng đồng.
-            </div>
-          ) : !isAuthenticated ? (
-            <div className="p-4 mt-5 text-sm rounded-xl bg-slate-50 text-slate-600">
-              Vui lòng{" "}
-              <button
-                type="button"
-                onClick={() => openAuthModal()}
-                className="font-medium underline text-slate-900 underline-offset-2"
-              >
-                đăng nhập
-              </button>{" "}
-              để gửi báo cáo.
-            </div>
-          ) : (
-            <form onSubmit={handleSendReport} className="pt-2 space-y-4">
-              <label className="block text-sm font-medium text-slate-700">
-                Lý do
-                <Select
-                  className="mt-1.5 block w-full"
-                  value={reportReason}
-                  onChange={(reason: string) => setReportReason(reason)}
-                  options={REPORT_REASON_OPTIONS}
-                />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                Mô tả
-                <Input.TextArea
-                  required
-                  minLength={10}
-                  rows={4}
-                  value={reportDescription}
-                  onChange={(event) => setReportDescription(event.target.value)}
-                  placeholder="Nêu ngắn gọn vấn đề bạn gặp phải..."
-                />
-              </label>
-              <div className="flex justify-end gap-2 pt-1">
-                <Button htmlType="button" onClick={closeReport}>
-                  Hủy
-                </Button>
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  loading={submittingReport}
-                >
-                  {submittingReport ? "Đang gửi..." : "Gửi báo cáo"}
-                </Button>
-              </div>
-            </form>
-          )}
-        </Modal>
+      {listing && (
+        <ReportModal
+          open={showReportModal}
+          onClose={() => setShowReportModal(false)}
+          target={{
+            type: "listing",
+            listingId: listing.id,
+            sellerId: listing.seller.id,
+            title: listing.title,
+            subtitle: `Người đăng: ${displayName}`,
+            imageUrl:
+              listing.images?.find((img) => img.isPrimary)?.url ??
+              listing.images?.[0]?.url ??
+              null,
+          }}
+        />
       )}
 
       {showCheckoutModal && listing && (

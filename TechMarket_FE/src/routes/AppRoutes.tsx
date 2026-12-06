@@ -42,6 +42,7 @@ const SellerDashboardPage = lazy(() => import('@/features/order/pages/SellerDash
 const PaymentReturnPage = lazy(() => import('@/features/order/pages/PaymentReturnPage'));
 const FavoritesPage = lazy(() => import('@/features/favorite/pages/FavoritesPage'));
 const CartPage = lazy(() => import('@/features/cart/pages/CartPage'));
+const MyReportsPage = lazy(() => import('@/features/report/pages/MyReportsPage'));
 
 export default function AppRoutes() {
   return (
@@ -103,6 +104,7 @@ export default function AppRoutes() {
             <Route path="/my/sales" element={<OrdersPage mode="sold" />} />
             <Route path="/my/sales/dashboard" element={<SellerDashboardPage />} />
             <Route path="/favorites" element={<FavoritesPage />} />
+            <Route path="/my/reports" element={<MyReportsPage />} />
           </Route>
           <Route path="/shop/manage" element={<LegacyShopRoute destination="profile" />} />
           <Route path="/seller/dashboard" element={<LegacyShopRoute destination="listings" />} />

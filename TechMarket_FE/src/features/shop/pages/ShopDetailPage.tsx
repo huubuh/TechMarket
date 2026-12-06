@@ -4,6 +4,7 @@ import {
   Calendar,
   Camera,
   ExternalLink,
+  Flag,
   Loader2,
   MapPin,
   MessageCircle,
@@ -29,6 +30,7 @@ import type { ShopData, ShopUpdatePayload } from '@/features/shop/types';
 import { reviewService } from '@/features/review/services/reviewService';
 import { reviewQueryKeys } from '@/features/review/queryKeys';
 import { formatProvinceAndWard, useProvinceDetails } from '@/features/address';
+import ReportModal from '@/features/report/components/ReportModal';
 import {
   IdentityPublicListingGrid,
   IdentityPublicProfileCard,
@@ -79,6 +81,7 @@ export default function ShopStorefrontPage() {
   const [activeTab, setActiveTab] = useState<'products' | 'reviews'>('products');
   const [selectedStar, setSelectedStar] = useState<number | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
 
   // Quick edit shop form state
   const [shopNameDraft, setShopNameDraft] = useState('');
@@ -444,6 +447,15 @@ export default function ShopStorefrontPage() {
                 >
                   <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setReportModalOpen(true)}
+                  title="Báo cáo cửa hàng vi phạm"
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                >
+                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                  Báo cáo
+                </button>
               </>
             )
           }
@@ -739,6 +751,20 @@ export default function ShopStorefrontPage() {
           </div>
         )}
       </Modal>
+
+      {!isOwnShop && (
+        <ReportModal
+          open={reportModalOpen}
+          onClose={() => setReportModalOpen(false)}
+          target={{
+            type: 'shop',
+            sellerId: shop.id,
+            title: shop.shopName,
+            subtitle: `Chủ cửa hàng: ${shop.ownerFullName}`,
+            imageUrl: shop.avatarUrl,
+          }}
+        />
+      )}
     </main>
   );
 }
