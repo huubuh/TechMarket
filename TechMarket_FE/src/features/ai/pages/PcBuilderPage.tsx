@@ -15,7 +15,6 @@ import {
   Minus,
   Monitor,
   Plus,
-  Printer,
   RotateCcw,
   Search,
   ShoppingCart,
@@ -32,7 +31,6 @@ import type { ListingCardItem } from '@/features/listing/components/ListingCard'
 import { getSpecSummary } from '@/features/listing/utils/listingSearchUtils';
 import { conditionLabel } from '@/features/listing/config/listingFormConfig';
 import { formatPrice } from '@/lib/format';
-import { printPcBuildQuote } from '../utils/printPcBuildQuote';
 import {
   getSelectedPartQuantity,
   loadActiveBuildBudget,
@@ -258,7 +256,7 @@ function filterCompatibleParts(
   return { items: filtered, reasons };
 }
 
-/** Trang Tự Build PC: chọn 8 khe linh kiện (tự lọc tương thích, chọn số lượng, lưu Local Storage), in PDF và thêm vào giỏ hàng. */
+/** Trang Tự Build PC: chọn 8 khe linh kiện (tự lọc tương thích, chọn số lượng, lưu Local Storage) và thêm cả bộ vào giỏ hàng. */
 export default function PcBuilderPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -445,20 +443,6 @@ export default function PcBuilderPage() {
     }
   };
 
-  /** Xuất và mở giao diện in báo giá PDF cho cấu hình PC hiện tại. */
-  const handlePrintQuote = () => {
-    if (selectedList.length === 0) return;
-    printPcBuildQuote({
-      rows: selectedList.map((entry) => ({
-        slotLabel: entry.slot.label,
-        item: entry.item,
-        quantity: entry.quantity,
-      })),
-      totalAmount,
-      budget: budgetNumber,
-    });
-  };
-
   const overBudget = budgetNumber !== null && totalAmount > budgetNumber;
   const budgetPct = budgetNumber && budgetNumber > 0 ? Math.min(100, (totalAmount / budgetNumber) * 100) : 0;
 
@@ -518,9 +502,8 @@ export default function PcBuilderPage() {
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-3.5">
                       <div
-                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                          chosen ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
-                        }`}
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${chosen ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                          }`}
                       >
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </div>
@@ -688,11 +671,10 @@ export default function PcBuilderPage() {
                       key={preset.value}
                       type="button"
                       onClick={() => setBudgetText(String(preset.value))}
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                        budgetNumber === preset.value
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${budgetNumber === preset.value
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
                     >
                       {preset.label}
                     </button>
@@ -700,8 +682,8 @@ export default function PcBuilderPage() {
                 </div>
               </div>
 
-              {/* 2 nút hành động chính: Thêm cả bộ vào giỏ hàng + In / Xuất PDF báo giá PC */}
-              <div className="space-y-2 border-t border-slate-100 pt-4">
+              {/* Nút hành động chính: Thêm cả bộ vào giỏ hàng */}
+              <div className="border-t border-slate-100 pt-4">
                 <button
                   type="button"
                   disabled={selectedList.length === 0 || addItemsBatch.isPending}
@@ -714,15 +696,6 @@ export default function PcBuilderPage() {
                     <ShoppingCart className="h-4 w-4" aria-hidden="true" />
                   )}
                   Thêm cả bộ vào giỏ hàng
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedList.length === 0}
-                  onClick={handlePrintQuote}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-40"
-                >
-                  <Printer className="h-4 w-4" aria-hidden="true" />
-                  In / Xuất PDF báo giá PC
                 </button>
               </div>
             </div>
@@ -767,18 +740,16 @@ export default function PcBuilderPage() {
                 <button
                   type="button"
                   onClick={() => setPickerSort('price_asc')}
-                  className={`rounded-lg px-3 py-1.5 transition ${
-                    pickerSort === 'price_asc' ? 'bg-white font-semibold text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                  }`}
+                  className={`rounded-lg px-3 py-1.5 transition ${pickerSort === 'price_asc' ? 'bg-white font-semibold text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                    }`}
                 >
                   Giá thấp → cao
                 </button>
                 <button
                   type="button"
                   onClick={() => setPickerSort('price_desc')}
-                  className={`rounded-lg px-3 py-1.5 transition ${
-                    pickerSort === 'price_desc' ? 'bg-white font-semibold text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                  }`}
+                  className={`rounded-lg px-3 py-1.5 transition ${pickerSort === 'price_desc' ? 'bg-white font-semibold text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                    }`}
                 >
                   Giá cao → thấp
                 </button>
@@ -877,11 +848,10 @@ export default function PcBuilderPage() {
                       <button
                         type="button"
                         onClick={() => handleSelectPart(pickingSlot.slug, item)}
-                        className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                          isCurrent
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-900 text-white hover:bg-slate-800'
-                        }`}
+                        className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${isCurrent
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-900 text-white hover:bg-slate-800'
+                          }`}
                       >
                         {isCurrent ? 'Đang chọn' : 'Chọn'}
                       </button>
