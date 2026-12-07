@@ -39,6 +39,10 @@ public class Notification {
     @Column(name = "target_url")
     private String targetUrl;
 
+    @Column(name = "scope", nullable = false, length = 20)
+    @Builder.Default
+    private String scope = "PERSONAL";
+
     @Column(name = "is_read", nullable = false)
     private Boolean isRead;
 
@@ -53,6 +57,9 @@ public class Notification {
         }
         if (this.type == null) {
             this.type = NotificationType.SYSTEM;
+        }
+        if (this.scope == null || this.scope.isBlank()) {
+            this.scope = "PERSONAL";
         }
     }
 }

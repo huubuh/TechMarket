@@ -15,6 +15,7 @@ public class NotificationResponse {
     private String message;
     private NotificationType type;
     private String targetUrl;
+    private String scope;
     private Boolean isRead;
     private LocalDateTime createdAt;
 
@@ -25,6 +26,7 @@ public class NotificationResponse {
                 .message(entity.getMessage())
                 .type(entity.getType())
                 .targetUrl(entity.getTargetUrl())
+                .scope(entity.getScope() != null ? entity.getScope() : "PERSONAL")
                 .isRead(entity.getIsRead())
                 .createdAt(entity.getCreatedAt())
                 .build();

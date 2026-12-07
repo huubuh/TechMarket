@@ -22,16 +22,19 @@ public class NotificationController {
     @GetMapping
     public ResponseEntity<ApiResponse<PagedResponse<NotificationResponse>>> getNotifications(
             @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(required = false) String scope,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        PagedResponse<NotificationResponse> result = notificationService.getNotifications(currentUser.getId(), page, size);
+        PagedResponse<NotificationResponse> result = notificationService.getNotifications(
+                currentUser.getId(), scope, page, size);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     @GetMapping("/unread-count")
     public ResponseEntity<ApiResponse<Map<String, Long>>> getUnreadCount(
-            @AuthenticationPrincipal CustomUserDetails currentUser) {
-        long count = notificationService.getUnreadCount(currentUser.getId());
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(required = false) String scope) {
+        long count = notificationService.getUnreadCount(currentUser.getId(), scope);
         return ResponseEntity.ok(ApiResponse.success(Map.of("unreadCount", count)));
     }
 
@@ -45,8 +48,9 @@ public class NotificationController {
 
     @PatchMapping("/read-all")
     public ResponseEntity<ApiResponse<Void>> markAllAsRead(
-            @AuthenticationPrincipal CustomUserDetails currentUser) {
-        notificationService.markAllAsRead(currentUser.getId());
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(required = false) String scope) {
+        notificationService.markAllAsRead(currentUser.getId(), scope);
         return ResponseEntity.ok(ApiResponse.success("Đã đánh dấu tất cả thông báo là đã đọc", null));
     }
 }

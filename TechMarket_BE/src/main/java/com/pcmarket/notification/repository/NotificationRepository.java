@@ -16,9 +16,17 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     Page<Notification> findByRecipientIdOrderByCreatedAtDesc(UUID recipientId, Pageable pageable);
 
+    Page<Notification> findByRecipientIdAndScopeOrderByCreatedAtDesc(UUID recipientId, String scope, Pageable pageable);
+
     long countByRecipientIdAndIsReadFalse(UUID recipientId);
+
+    long countByRecipientIdAndScopeAndIsReadFalse(UUID recipientId, String scope);
 
     @Modifying
     @Query("UPDATE Notification n SET n.isRead = true WHERE n.recipient.id = :recipientId AND n.isRead = false")
     void markAllAsReadByRecipientId(@Param("recipientId") UUID recipientId);
+
+    @Modifying
+    @Query("UPDATE Notification n SET n.isRead = true WHERE n.recipient.id = :recipientId AND n.scope = :scope AND n.isRead = false")
+    void markAllAsReadByRecipientIdAndScope(@Param("recipientId") UUID recipientId, @Param("scope") String scope);
 }
