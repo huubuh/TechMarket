@@ -161,7 +161,6 @@ export function printPcBuildQuote({ rows, totalAmount, budget, report }: PcBuild
     <div class="notes">
       <p><strong>Lưu ý báo giá:</strong></p>
       <p>• Giá và tình trạng hàng được lấy theo thời điểm lập phiếu trên sàn TechMarket.AI.</p>
-      ${report?.recommendedPsuWattage ? `<p>• Công suất nguồn (PSU) khuyến nghị tối thiểu: <strong>${report.recommendedPsuWattage}W</strong>.</p>` : ''}
       <p>• Vui lòng kiểm tra kỹ thông số và trao đổi trực tiếp với người bán trước khi đặt đơn.</p>
     </div>
     <div class="totals">
