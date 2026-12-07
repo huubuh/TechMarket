@@ -34,8 +34,6 @@ import CheckoutModal from "@/features/order/components/CheckoutModal";
 import { useCartMutations } from "@/features/cart/hooks/useCart";
 import OrderSuccessModal from "@/features/order/components/OrderSuccessModal";
 import SimilarListingsSection from "@/features/listing/components/SimilarListingsSection";
-import RecentlyViewedSection from "@/features/listing/components/RecentlyViewedSection";
-import { recordRecentlyViewedListing } from "@/features/listing/utils/recentlyViewed";
 import type { OrderItemData } from "@/features/order/services/orderApi";
 import ListingOfferBox from "@/features/offer/components/ListingOfferBox";
 import type { Offer } from "@/features/offer/types";
@@ -264,25 +262,6 @@ export default function ListingDetailPage() {
       listing.images?.find((image) => image.isPrimary) ?? listing.images?.[0];
     setActiveImage((current) => current || primary?.url || "");
     setPreviewImage("");
-    if (listing.status === "ACTIVE") {
-      recordRecentlyViewedListing({
-        id: listing.id,
-        title: listing.title,
-        price: listing.price,
-        primaryImageUrl: primary?.url,
-        categoryName: listing.category?.name,
-        categorySlug: listing.category?.slug,
-        itemCondition: listing.itemCondition,
-        city: listing.city,
-        listingScope: listing.listingScope,
-        specifications: listing.specifications,
-        sellerName:
-          listing.listingScope === "SHOP"
-            ? listing.shop?.shopName || listing.seller?.fullName
-            : listing.seller?.fullName,
-        createdAt: listing.createdAt,
-      });
-    }
   }, [listing]);
 
   const displayedImage = previewImage || activeImage;
@@ -937,8 +916,6 @@ export default function ListingDetailPage() {
         categoryName={listing.category?.name}
         price={listing.price}
       />
-
-      <RecentlyViewedSection excludeListingId={listing.id} className="mt-10" />
 
       {listing && (
         <ListingFactCheckModal

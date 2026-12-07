@@ -103,10 +103,19 @@ export default function FavoritesPage() {
   };
 
   return (
-    <>
-      <h1 className="sr-only">Tin đăng yêu thích</h1>
+    <main className="marketplace-container min-h-[70vh] py-6 text-slate-900">
+      <div className="mx-auto max-w-4xl space-y-5">
+        <header>
+          <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-900">
+            <Heart className="h-6 w-6 text-rose-500" aria-hidden="true" />
+            Tin đăng yêu thích
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Lưu lại các linh kiện và sản phẩm bạn quan tâm để tiện theo dõi và so sánh.
+          </p>
+        </header>
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <nav aria-label="Lọc tin yêu thích" className="-mx-5 -mt-5 overflow-x-auto rounded-t-2xl border-b border-slate-200 px-2">
           <div role="tablist" className="flex min-w-max">
             {TABS.map((tab) => {
@@ -158,7 +167,8 @@ export default function FavoritesPage() {
               disabled={query.isFetching} className="border-t border-slate-100 pt-4" />
           </>
         )}
-      </section>
-    </>
+        </section>
+      </div>
+    </main>
   );
 }

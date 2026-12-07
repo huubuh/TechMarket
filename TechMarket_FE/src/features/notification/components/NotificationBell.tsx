@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
+  ArrowRight,
   Bell,
   CheckCheck,
   PackageCheck,
@@ -11,6 +12,7 @@ import {
   Loader2,
 } from 'lucide-react';
 
+import Link from '@/components/ui/Link';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useActiveIdentity } from '@/features/identity/useActiveIdentity';
 import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
@@ -25,20 +27,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { notificationApi, type NotificationItem } from '../services/notificationApi';
 import { notificationQueryKeys } from '../queryKeys';
-
-function timeAgo(dateString: string) {
-  const date = new Date(dateString);
-  const now = new Date();
-  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-
-  if (seconds < 60) return 'Vừa xong';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} phút trước`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
-  const days = Math.floor(hours / 24);
-  return `${days} ngày trước`;
-}
+import {
+  formatNotificationTime,
+  navigateToNotificationTarget,
+} from '../utils/notificationHelpers';
 
 export default function NotificationBell() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -58,21 +50,22 @@ export default function NotificationBell() {
   const beginRouteAction = useRouteActionGuard();
   const userId = user?.id ?? 'anonymous';
   const unreadCountQuery = useQuery({
-    queryKey: notificationQueryKeys.unreadCount(userId),
+    queryKey: notificationQueryKeys.unreadCount(userId, scope),
     enabled: isAuthenticated,
     queryFn: async () => {
-      const response = await notificationApi.getUnreadCount<{ unreadCount: number }>();
+      const response = await notificationApi.getUnreadCount<{ unreadCount: number }>(scope);
       return response.data?.unreadCount ?? 0;
     },
   });
   const notificationsQuery = useQuery({
-    queryKey: notificationQueryKeys.list(userId),
+    queryKey: notificationQueryKeys.list(userId, scope),
     enabled: isAuthenticated && isOpen,
     staleTime: 0,
     queryFn: async () => {
       const response = await notificationApi.getNotifications<{ content: NotificationItem[] }>({
         page: 0,
         size: 15,
+        scope,
       });
       return Array.isArray(response.data) ? response.data : response.data?.content ?? [];
     },
@@ -84,8 +77,8 @@ export default function NotificationBell() {
   const markReadMutation = useMutation({
     mutationFn: (id: number) => notificationApi.markAsRead(id),
     onMutate: async (id) => {
-      const listKey = notificationQueryKeys.list(userId);
-      const countKey = notificationQueryKeys.unreadCount(userId);
+      const listKey = notificationQueryKeys.list(userId, scope);
+      const countKey = notificationQueryKeys.unreadCount(userId, scope);
       await Promise.all([
         queryClient.cancelQueries({ queryKey: listKey }),
         queryClient.cancelQueries({ queryKey: countKey }),
@@ -97,26 +90,26 @@ export default function NotificationBell() {
       queryClient.setQueryData<NotificationItem[]>(listKey, (current) =>
         current?.map((item) => item.id === id ? { ...item, isRead: true } : item),
       );
-      queryClient.setQueryData<number>(notificationQueryKeys.unreadCount(userId), (current) =>
+      queryClient.setQueryData<number>(countKey, (current) =>
         Math.max(0, (current ?? 0) - 1),
       );
       return { previousList, previousCount, alreadyRead: false };
     },
     onError: (_error, _id, context) => {
       if (!context) return;
-      queryClient.setQueryData(notificationQueryKeys.list(userId), context.previousList);
-      queryClient.setQueryData(notificationQueryKeys.unreadCount(userId), context.previousCount);
+      queryClient.setQueryData(notificationQueryKeys.list(userId, scope), context.previousList);
+      queryClient.setQueryData(notificationQueryKeys.unreadCount(userId, scope), context.previousCount);
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount(userId) });
-      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId) });
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount(userId, scope) });
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId, scope) });
     },
   });
   const markAllReadMutation = useMutation({
-    mutationFn: () => notificationApi.markAllAsRead(),
+    mutationFn: () => notificationApi.markAllAsRead(scope),
     onMutate: async () => {
-      const listKey = notificationQueryKeys.list(userId);
-      const countKey = notificationQueryKeys.unreadCount(userId);
+      const listKey = notificationQueryKeys.list(userId, scope);
+      const countKey = notificationQueryKeys.unreadCount(userId, scope);
       await Promise.all([
         queryClient.cancelQueries({ queryKey: listKey }),
         queryClient.cancelQueries({ queryKey: countKey }),
@@ -126,17 +119,17 @@ export default function NotificationBell() {
       queryClient.setQueryData<NotificationItem[]>(listKey, (current) =>
         current?.map((item) => ({ ...item, isRead: true })),
       );
-      queryClient.setQueryData<number>(notificationQueryKeys.unreadCount(userId), 0);
+      queryClient.setQueryData<number>(countKey, 0);
       return { previousList, previousCount };
     },
     onError: (_error, _variables, context) => {
       if (!context) return;
-      queryClient.setQueryData(notificationQueryKeys.list(userId), context.previousList);
-      queryClient.setQueryData(notificationQueryKeys.unreadCount(userId), context.previousCount);
+      queryClient.setQueryData(notificationQueryKeys.list(userId, scope), context.previousList);
+      queryClient.setQueryData(notificationQueryKeys.unreadCount(userId, scope), context.previousCount);
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount(userId) });
-      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId) });
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount(userId, scope) });
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId, scope) });
     },
   });
 
@@ -151,81 +144,15 @@ export default function NotificationBell() {
     }
     if (!isCurrentAction()) return;
     setIsOpen(false);
-    if (!item.targetUrl) return;
-
-    const target = new URL(item.targetUrl, window.location.origin);
-    const pathname = target.pathname;
-    const params = new URLSearchParams(target.search);
-    const isOrderNotification = item.type === 'ORDER_CREATED' || item.type === 'ORDER_STATUS_CHANGED';
-    const orderId = params.get('orderId');
-    const appendOrderId = (url: string) => orderId ? `${url}${url.includes('?') ? '&' : '?'}orderId=${encodeURIComponent(orderId)}` : url;
-
-    const fallbackProfileUrl = user?.id ? `/users/${user.id}` : '/my/listings';
-
-    if (pathname === '/profile') {
-      setScope('PERSONAL');
-      if (params.get('tab') === 'orders') {
-        navigate(appendOrderId('/my/orders'));
-      } else {
-        navigate(fallbackProfileUrl);
-      }
-      return;
-    }
-
-    if (pathname === '/my/orders') {
-      setScope('PERSONAL');
-      navigate(target.pathname + target.search);
-      return;
-    }
-
-    if (pathname === '/my/sales') {
-      const requestedScope = params.get('scope') === 'SHOP' ? 'SHOP' : 'PERSONAL';
-      if (requestedScope === 'PERSONAL') setScope('PERSONAL');
-      navigate(target.pathname + target.search);
-      return;
-    }
-
-    if (pathname === '/shop/manage' || pathname === '/seller/dashboard') {
-      const result = await activateShop(isCurrentAction);
-      if (result.status === 'stale') return;
-      if (result.status === 'issue') {
-        navigate(result.issue === 'SHOP_MISSING'
-          ? '/seller/register'
-          : isOrderNotification ? `/my/sales?scope=SHOP${orderId ? `&orderId=${encodeURIComponent(orderId)}` : ''}` : fallbackProfileUrl);
-        return;
-      }
-      if (isOrderNotification) {
-        navigate(appendOrderId(`/my/sales?scope=SHOP`));
-      } else if (pathname === '/seller/dashboard') {
-        navigate(target.search || orderId ? `/my/listings?scope=SHOP${orderId ? `&orderId=${encodeURIComponent(orderId)}` : ''}` : '/my/listings?scope=SHOP');
-      } else navigate(target.pathname + target.search);
-      return;
-    }
-
-    if (pathname === '/my/listings' && isOrderNotification) {
-      const requestedScope = params.get('scope') ?? (isShop ? 'SHOP' : 'PERSONAL');
-      if (requestedScope === 'SHOP') {
-        const result = await activateShop(isCurrentAction);
-        if (result.status === 'stale') return;
-        if (result.status === 'issue') {
-          navigate(result.issue === 'SHOP_MISSING'
-            ? '/seller/register'
-            : `/my/sales?scope=SHOP${orderId ? `&orderId=${encodeURIComponent(orderId)}` : ''}`);
-          return;
-        }
-      } else setScope('PERSONAL');
-      navigate(appendOrderId(`/my/sales?scope=${requestedScope}`));
-      return;
-    }
-
-    if (pathname === '/my/listings') {
-      const requestedScope = params.get('scope') === 'SHOP' ? 'SHOP' : 'PERSONAL';
-      if (requestedScope === 'PERSONAL') setScope('PERSONAL');
-      navigate(target.pathname + target.search);
-      return;
-    }
-
-    navigate(target.pathname + target.search);
+    await navigateToNotificationTarget({
+      item,
+      userId: user?.id,
+      isShop,
+      setScope,
+      activateShop,
+      isCurrentAction,
+      navigate,
+    });
   };
 
   const handleMarkAllAsRead = async () => {
@@ -267,7 +194,9 @@ export default function NotificationBell() {
           <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-3">
             <div className="flex items-center gap-2">
               <Bell className="h-4 w-4 text-cyan-600" />
-              <h3 className="text-sm font-bold text-slate-900">Thông báo</h3>
+              <h3 className="text-sm font-bold text-slate-900">
+                {isShop ? 'Thông báo Cửa hàng' : 'Thông báo'}
+              </h3>
               {unreadCount > 0 && (
                 <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-semibold text-cyan-700">
                   {unreadCount} mới
@@ -338,7 +267,7 @@ export default function NotificationBell() {
                         <p className={`text-xs font-semibold truncate ${!item.isRead ? 'text-slate-900' : 'text-slate-700'}`}>
                           {item.title}
                         </p>
-                        <span className="text-xs text-slate-400 shrink-0">{timeAgo(item.createdAt)}</span>
+                        <span className="text-xs text-slate-400 shrink-0">{formatNotificationTime(item.createdAt)}</span>
                       </div>
                       <p className="mt-0.5 text-xs text-slate-600 line-clamp-2 leading-relaxed">
                         {item.message}
@@ -354,6 +283,17 @@ export default function NotificationBell() {
             )}
           </div>
 
+          {/* Footer mở trang thông báo đầy đủ */}
+          <div className="border-t border-slate-100 bg-slate-50/70 p-2">
+            <Link
+              href="/notifications"
+              onClick={() => setIsOpen(false)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-slate-700 transition hover:bg-white hover:text-slate-900"
+            >
+              Xem tất cả thông báo
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );
