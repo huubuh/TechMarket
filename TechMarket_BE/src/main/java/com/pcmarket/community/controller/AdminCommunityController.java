@@ -2,12 +2,11 @@ package com.pcmarket.community.controller;
 
 import com.pcmarket.auth.security.CustomUserDetails;
 import com.pcmarket.common.dto.ApiResponse;
-import com.pcmarket.community.dto.CommunityChannelDto;
+import com.pcmarket.common.dto.PagedResponse;
 import com.pcmarket.community.dto.CommunityPostDto;
-import com.pcmarket.community.dto.CreateCommunityChannelDto;
 import com.pcmarket.community.service.CommunityService;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,31 +22,40 @@ public class AdminCommunityController {
 
     private final CommunityService communityService;
 
-    @PostMapping("/channels")
-    public ResponseEntity<ApiResponse<CommunityChannelDto>> createChannel(
-            @Valid @RequestBody CreateCommunityChannelDto dto) {
-        CommunityChannelDto channel = communityService.createChannel(dto);
-        return ResponseEntity.ok(ApiResponse.success("Tạo chuyên mục thành công!", channel));
-    }
-
-    @PutMapping("/channels/{channelId}")
-    public ResponseEntity<ApiResponse<CommunityChannelDto>> updateChannel(
-            @PathVariable UUID channelId,
-            @Valid @RequestBody CreateCommunityChannelDto dto) {
-        CommunityChannelDto channel = communityService.updateChannel(channelId, dto);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật chuyên mục thành công!", channel));
-    }
-
-    @DeleteMapping("/channels/{channelId}")
-    public ResponseEntity<ApiResponse<Void>> deleteChannel(@PathVariable UUID channelId) {
-        communityService.deleteChannel(channelId);
-        return ResponseEntity.ok(ApiResponse.success("Đã xóa chuyên mục.", null));
+    // Lấy toàn bộ bài viết cộng đồng (gồm cả bài đang bị ẩn) cho màn hình kiểm duyệt của Admin
+    @GetMapping("/posts")
+    public ResponseEntity<ApiResponse<PagedResponse<CommunityPostDto>>> getPostsForAdmin(
+            @RequestParam(required = false) UUID channelId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "latest") String sort,
+            @AuthenticationPrincipal CustomUserDetails currentUser,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) {
+        UUID currentUserId = currentUser != null ? currentUser.getId() : null;
+        Page<CommunityPostDto> postPage = communityService.getPosts(
+                channelId, keyword, sort, currentUserId, true, page, size);
+        PagedResponse<CommunityPostDto> paged = PagedResponse.<CommunityPostDto>builder()
+                .content(postPage.getContent())
+                .page(postPage.getNumber())
+                .size(postPage.getSize())
+                .totalElements(postPage.getTotalElements())
+                .totalPages(postPage.getTotalPages())
+                .last(postPage.isLast())
+                .build();
+        return ResponseEntity.ok(ApiResponse.success(paged));
     }
 
     @PatchMapping("/posts/{postId}/pin")
     public ResponseEntity<ApiResponse<CommunityPostDto>> togglePinPost(@PathVariable UUID postId) {
         CommunityPostDto post = communityService.togglePinPost(postId);
         String msg = Boolean.TRUE.equals(post.getIsPinned()) ? "Đã ghim bài viết." : "Đã bỏ ghim bài viết.";
+        return ResponseEntity.ok(ApiResponse.success(msg, post));
+    }
+
+    @PatchMapping("/posts/{postId}/hide")
+    public ResponseEntity<ApiResponse<CommunityPostDto>> toggleHidePost(@PathVariable UUID postId) {
+        CommunityPostDto post = communityService.toggleHidePost(postId);
+        String msg = Boolean.TRUE.equals(post.getIsHidden()) ? "Đã ẩn bài viết khỏi cộng đồng." : "Đã hiện lại bài viết.";
         return ResponseEntity.ok(ApiResponse.success(msg, post));
     }
 

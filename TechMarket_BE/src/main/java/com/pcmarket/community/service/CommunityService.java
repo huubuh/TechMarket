@@ -26,9 +26,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.text.Normalizer;
 import java.util.*;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -43,57 +41,14 @@ public class CommunityService {
     private final ListingRepository listingRepository;
     private final NotificationService notificationService;
 
-    @Transactional
-    public CommunityChannelDto createChannel(CreateCommunityChannelDto dto) {
-        String slug = toSlug(dto.getName());
-        CommunityChannel channel = CommunityChannel.builder()
-                .name(dto.getName().trim())
-                .slug(slug)
-                .description(dto.getDescription() != null ? dto.getDescription().trim() : null)
-                .categoryName(dto.getCategoryName() != null && !dto.getCategoryName().isBlank()
-                        ? dto.getCategoryName().trim()
-                        : "BUILD_PC")
-                .iconUrl(dto.getIconUrl())
-                .build();
-
-        channel = channelRepository.save(channel);
-        return toChannelDto(channel, 0L);
-    }
-
-    @Transactional
-    public CommunityChannelDto updateChannel(UUID channelId, CreateCommunityChannelDto dto) {
-        CommunityChannel channel = channelRepository.findById(channelId)
-                .orElseThrow(() -> new ResourceNotFoundException("Channel", "id", channelId));
-        channel.setName(dto.getName().trim());
-        channel.setDescription(dto.getDescription() != null && !dto.getDescription().isBlank()
-                ? dto.getDescription().trim()
-                : null);
-        if (dto.getCategoryName() != null && !dto.getCategoryName().isBlank()) {
-            channel.setCategoryName(dto.getCategoryName().trim());
-        }
-        channel = channelRepository.save(channel);
-        long count = postRepository.countByChannelId(channelId);
-        return toChannelDto(channel, count);
-    }
-
-    @Transactional
-    public void deleteChannel(UUID channelId) {
-        CommunityChannel channel = channelRepository.findById(channelId)
-                .orElseThrow(() -> new ResourceNotFoundException("Channel", "id", channelId));
-        long count = postRepository.countByChannelId(channelId);
-        if (count > 0) {
-            throw new IllegalArgumentException("Không thể xóa chuyên mục đang có " + count + " bài viết.");
-        }
-        channelRepository.delete(channel);
-    }
-
+    // Lấy danh sách chuyên mục cố định kèm số lượng bài viết đang hiển thị công khai
     @Transactional(readOnly = true)
     public List<CommunityChannelDto> getAllChannels() {
         List<CommunityChannel> channels = channelRepository.findAll(
                 Sort.by(Sort.Order.desc("isPinned"), Sort.Order.asc("createdAt"))
         );
         Map<UUID, Long> countMap = new HashMap<>();
-        for (Object[] row : postRepository.countGroupByChannelId()) {
+        for (Object[] row : postRepository.countVisibleGroupByChannelId()) {
             countMap.put((UUID) row[0], (Long) row[1]);
         }
         return channels.stream()
@@ -182,12 +137,18 @@ public class CommunityService {
     }
 
     @Transactional
-    public CommunityPostDto getPostById(UUID postId, UUID currentUserId) {
+    public CommunityPostDto getPostById(UUID postId, UUID currentUserId, boolean isAdmin) {
         CommunityPost post = postRepository.findById(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("Post", "id", postId));
 
-        post.setViewCount((post.getViewCount() != null ? post.getViewCount() : 0) + 1);
-        post = postRepository.save(post);
+        if (Boolean.TRUE.equals(post.getIsHidden()) && !isAdmin) {
+            throw new ResourceNotFoundException("Post", "id", postId);
+        }
+
+        if (!Boolean.TRUE.equals(post.getIsHidden())) {
+            post.setViewCount((post.getViewCount() != null ? post.getViewCount() : 0) + 1);
+            post = postRepository.save(post);
+        }
         return toPostDto(post, currentUserId);
     }
 
@@ -197,6 +158,7 @@ public class CommunityService {
             String keyword,
             String sortKey,
             UUID currentUserId,
+            boolean includeHidden,
             int page,
             int size
     ) {
@@ -210,18 +172,12 @@ public class CommunityService {
                         Sort.Order.desc("isPinned"),
                         Sort.Order.desc("createdAt"));
 
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 50), sort);
+        Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100), sort);
         String normalizedKeyword = (keyword != null && !keyword.isBlank())
                 ? "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%"
                 : null;
 
-        return postRepository.searchPosts(channelId, normalizedKeyword, pageable)
-                .map(post -> toPostDto(post, currentUserId));
-    }
-
-    @Transactional(readOnly = true)
-    public Page<CommunityPostDto> getPostsByChannel(UUID channelId, UUID currentUserId, Pageable pageable) {
-        return postRepository.findByChannelId(channelId, pageable)
+        return postRepository.searchPosts(channelId, normalizedKeyword, includeHidden, pageable)
                 .map(post -> toPostDto(post, currentUserId));
     }
 
@@ -229,6 +185,9 @@ public class CommunityService {
     public CommunityPostDto toggleLikePost(UUID postId, UUID userId) {
         CommunityPost post = postRepository.findById(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("Post", "id", postId));
+        if (Boolean.TRUE.equals(post.getIsHidden())) {
+            throw new IllegalArgumentException("Bài viết này đang bị ẩn bởi quản trị viên.");
+        }
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
@@ -251,11 +210,29 @@ public class CommunityService {
         return toPostDto(post, userId);
     }
 
+    // Ghim hoặc bỏ ghim bài viết nổi bật lên đầu chuyên mục
     @Transactional
     public CommunityPostDto togglePinPost(UUID postId) {
         CommunityPost post = postRepository.findById(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("Post", "id", postId));
+        if (Boolean.TRUE.equals(post.getIsHidden())) {
+            throw new IllegalArgumentException("Không thể ghim bài viết đang bị ẩn.");
+        }
         post.setIsPinned(!Boolean.TRUE.equals(post.getIsPinned()));
+        post = postRepository.save(post);
+        return toPostDto(post, null);
+    }
+
+    // Ẩn hoặc hiện lại bài viết cộng đồng (nếu ẩn bài đang ghim thì tự động bỏ ghim)
+    @Transactional
+    public CommunityPostDto toggleHidePost(UUID postId) {
+        CommunityPost post = postRepository.findById(postId)
+                .orElseThrow(() -> new ResourceNotFoundException("Post", "id", postId));
+        boolean nextHidden = !Boolean.TRUE.equals(post.getIsHidden());
+        post.setIsHidden(nextHidden);
+        if (nextHidden && Boolean.TRUE.equals(post.getIsPinned())) {
+            post.setIsPinned(false);
+        }
         post = postRepository.save(post);
         return toPostDto(post, null);
     }
@@ -264,6 +241,9 @@ public class CommunityService {
     public CommunityCommentDto addComment(UUID postId, UUID authorId, CreateCommunityCommentDto dto) {
         CommunityPost post = postRepository.findById(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("Post", "id", postId));
+        if (Boolean.TRUE.equals(post.getIsHidden())) {
+            throw new IllegalArgumentException("Bài viết này đang bị ẩn bởi quản trị viên.");
+        }
 
         User author = userRepository.findById(authorId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", authorId));
@@ -444,19 +424,12 @@ public class CommunityService {
                 .viewCount(post.getViewCount() != null ? post.getViewCount() : 0)
                 .likeCount(post.getLikeCount() != null ? post.getLikeCount() : 0)
                 .isPinned(Boolean.TRUE.equals(post.getIsPinned()))
+                .isHidden(Boolean.TRUE.equals(post.getIsHidden()))
                 .edited(Boolean.TRUE.equals(post.getIsEdited()))
                 .isLikedByCurrentUser(isLiked)
                 .commentCount(commentCount)
                 .createdAt(post.getCreatedAt())
                 .updatedAt(post.getUpdatedAt())
                 .build();
-    }
-
-    private String toSlug(String input) {
-        String nowhitespace = Pattern.compile("\\s+").matcher(input.trim()).replaceAll("-");
-        String normalized = Normalizer.normalize(nowhitespace, Normalizer.Form.NFD);
-        String slug = Pattern.compile("[^\\w-]").matcher(normalized).replaceAll("");
-        String clean = slug.toLowerCase(Locale.ENGLISH);
-        return (clean.isEmpty() ? "chuyen-muc" : clean) + "-" + UUID.randomUUID().toString().substring(0, 5);
     }
 }

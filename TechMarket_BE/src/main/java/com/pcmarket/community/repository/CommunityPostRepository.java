@@ -13,25 +13,25 @@ import java.util.UUID;
 
 @Repository
 public interface CommunityPostRepository extends JpaRepository<CommunityPost, UUID> {
-    Page<CommunityPost> findByChannelId(UUID channelId, Pageable pageable);
-
-    long countByChannelId(UUID channelId);
 
     @Query("""
             SELECT p.channel.id, COUNT(p.id)
             FROM CommunityPost p
+            WHERE p.isHidden = false
             GROUP BY p.channel.id
             """)
-    List<Object[]> countGroupByChannelId();
+    List<Object[]> countVisibleGroupByChannelId();
 
     @Query("""
             SELECT p FROM CommunityPost p
-            WHERE (:channelId IS NULL OR p.channel.id = :channelId)
+            WHERE (:includeHidden = true OR p.isHidden = false)
+              AND (:channelId IS NULL OR p.channel.id = :channelId)
               AND (:keyword IS NULL OR LOWER(p.title) LIKE :keyword OR LOWER(p.content) LIKE :keyword)
             """)
     Page<CommunityPost> searchPosts(
             @Param("channelId") UUID channelId,
             @Param("keyword") String keyword,
+            @Param("includeHidden") boolean includeHidden,
             Pageable pageable
     );
 }
