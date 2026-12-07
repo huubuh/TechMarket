@@ -59,6 +59,10 @@ public class CommunityPost {
     @Builder.Default
     private Boolean isPinned = false;
 
+    @Column(name = "is_hidden", nullable = false)
+    @Builder.Default
+    private Boolean isHidden = false;
+
     @Column(name = "is_edited", nullable = false)
     @Builder.Default
     private Boolean isEdited = false;

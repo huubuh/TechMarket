@@ -38,7 +38,7 @@ public class CommunityController {
             @RequestParam(defaultValue = "30") int size) {
         UUID currentUserId = currentUser != null ? currentUser.getId() : null;
         Page<CommunityPostDto> postPage = communityService.getPosts(
-                channelId, keyword, sort, currentUserId, page, size);
+                channelId, keyword, sort, currentUserId, false, page, size);
         return ResponseEntity.ok(ApiResponse.success(toPagedResponse(postPage)));
     }
 
@@ -52,7 +52,7 @@ public class CommunityController {
             @RequestParam(defaultValue = "30") int size) {
         UUID currentUserId = currentUser != null ? currentUser.getId() : null;
         Page<CommunityPostDto> postPage = communityService.getPosts(
-                channelId, keyword, sort, currentUserId, page, size);
+                channelId, keyword, sort, currentUserId, false, page, size);
         return ResponseEntity.ok(ApiResponse.success(toPagedResponse(postPage)));
     }
 
@@ -61,7 +61,8 @@ public class CommunityController {
             @PathVariable UUID postId,
             @AuthenticationPrincipal CustomUserDetails currentUser) {
         UUID currentUserId = currentUser != null ? currentUser.getId() : null;
-        CommunityPostDto post = communityService.getPostById(postId, currentUserId);
+        boolean isAdmin = currentUser != null && "ADMIN".equalsIgnoreCase(currentUser.getRole());
+        CommunityPostDto post = communityService.getPostById(postId, currentUserId, isAdmin);
         return ResponseEntity.ok(ApiResponse.success(post));
     }
 
