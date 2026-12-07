@@ -43,6 +43,7 @@ const PaymentReturnPage = lazy(() => import('@/features/order/pages/PaymentRetur
 const FavoritesPage = lazy(() => import('@/features/favorite/pages/FavoritesPage'));
 const CartPage = lazy(() => import('@/features/cart/pages/CartPage'));
 const MyReportsPage = lazy(() => import('@/features/report/pages/MyReportsPage'));
+const NotificationsPage = lazy(() => import('@/features/notification/pages/NotificationsPage'));
 
 export default function AppRoutes() {
   return (
@@ -93,18 +94,19 @@ export default function AppRoutes() {
         </Route>
         <Route element={<AppLayout />}>
           <Route path="/cart" element={<CartPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/favorites" element={<FavoritesPage />} />
+          <Route path="/my/reports" element={<MyReportsPage />} />
           <Route path="/listings/create" element={<CreateListingPage />} />
           <Route path="/payment/vnpay-return" element={<PaymentReturnPage />} />
           <Route path="/listings/:id/edit" element={<EditListingPage />} />
           <Route path="/seller/register" element={<SellerRegisterPage />} />
-          {/* Giữ layout tài khoản khi đổi tab; các đường dẫn và guard vẫn như cũ. */}
+          {/* Giữ layout tài khoản khi đổi tab giao dịch cá nhân. */}
           <Route element={<AccountAreaLayout />}>
             <Route path="/my/listings" element={<MyListingsPage />} />
             <Route path="/my/orders" element={<OrdersPage mode="bought" />} />
             <Route path="/my/sales" element={<OrdersPage mode="sold" />} />
             <Route path="/my/sales/dashboard" element={<SellerDashboardPage />} />
-            <Route path="/favorites" element={<FavoritesPage />} />
-            <Route path="/my/reports" element={<MyReportsPage />} />
           </Route>
           <Route path="/shop/manage" element={<LegacyShopRoute destination="profile" />} />
           <Route path="/seller/dashboard" element={<LegacyShopRoute destination="listings" />} />

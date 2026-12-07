@@ -58,7 +58,8 @@ export default function MyReportsPage() {
       : reports.filter((report) => report.status === statusFilter);
 
   return (
-    <section className="space-y-5">
+    <main className="marketplace-container min-h-[70vh] py-6 text-slate-900">
+      <section className="mx-auto max-w-4xl space-y-5">
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-base font-bold text-slate-900">
@@ -227,6 +228,7 @@ export default function MyReportsPage() {
           })}
         </div>
       )}
-    </section>
+      </section>
+    </main>
   );
 }

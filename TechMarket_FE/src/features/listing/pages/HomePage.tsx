@@ -13,7 +13,6 @@ import CategoryCarousel from "@/features/listing/components/CategoryCarousel";
 import ListingCard, {
   type ListingCardItem,
 } from "@/features/listing/components/ListingCard";
-import RecentlyViewedSection from "@/features/listing/components/RecentlyViewedSection";
 import { listingApi } from "@/features/listing/services/listingApi";
 import { shopService } from "@/features/shop/services/shopService";
 import { listingQueryKeys } from "@/features/listing/queryKeys";
@@ -107,7 +106,7 @@ export default function HomePage() {
                 Tìm linh kiện chuẩn, build cấu hình gọn theo đúng ngân sách
               </h1>
               <p className="max-w-xl text-sm leading-6 text-slate-600">
-                Hỏi Trợ lý AI để nhận gợi ý cấu hình tối ưu, tự lắp ráp với 10 luật kiểm tra tương thích hoặc mua bán trực tiếp từ các gian hàng đã duyệt.
+                Hỏi Trợ lý AI để nhận gợi ý cấu hình tối ưu, tự lắp ráp với bộ lọc linh kiện tương thích tự động hoặc mua bán trực tiếp từ các gian hàng đã duyệt.
               </p>
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <button
@@ -234,8 +233,6 @@ export default function HomePage() {
           </div>
         )}
       </section>
-
-      <RecentlyViewedSection className="marketplace-container" />
 
       {/* Gian hàng nổi bật */}
       {featuredShops.length > 0 && (

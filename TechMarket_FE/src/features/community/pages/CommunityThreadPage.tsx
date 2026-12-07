@@ -10,7 +10,6 @@ import { Button, Input, Modal, Select, message } from '@/components/ui/antd';
 import {
   ArrowLeft,
   Check,
-  CheckCircle2,
   CornerDownRight,
   Eye,
   EyeOff,
@@ -103,8 +102,6 @@ export default function CommunityThreadPage() {
   const [editImages, setEditImages] = useState<Array<{ url: string; publicId: string }>>([]);
   const [editLinkedListing, setEditLinkedListing] = useState<LinkedListingSummary | null>(null);
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   const channelsQuery = useQuery({
     queryKey: communityQueryKeys.channels(),
     enabled: showEditPostModal,
@@ -117,11 +114,6 @@ export default function CommunityThreadPage() {
   const isAdmin = normalizeUserRole(currentUser?.role) === 'ADMIN';
   const isPostAuthor = Boolean(post && currentUser && currentUser.id === post.authorId);
   const canDeletePost = isPostAuthor || Boolean(post && currentUser && isAdmin);
-
-  const showToast = (text: string) => {
-    setToastMessage(text);
-    setTimeout(() => setToastMessage(null), 2500);
-  };
 
   const toggleLikeMutation = useMutation({
     mutationFn: () => communityApi.toggleLike<CommunityPost>(postId),
@@ -176,7 +168,6 @@ export default function CommunityThreadPage() {
         );
         setEditingCommentId(null);
         setEditingContent('');
-        showToast('Đã cập nhật bình luận!');
       }
     },
     onError: (error) => {
@@ -191,7 +182,6 @@ export default function CommunityThreadPage() {
         (current ?? []).filter((item) => item.id !== deletedId && item.parentCommentId !== deletedId),
       );
       void queryClient.invalidateQueries({ queryKey: communityQueryKeys.threadsRoot });
-      showToast('Đã xóa bình luận.');
     },
     onError: (error) => {
       message.error(error instanceof Error ? error.message : 'Xóa bình luận thất bại.');
@@ -204,7 +194,6 @@ export default function CommunityThreadPage() {
       if (response.success && response.data) {
         queryClient.setQueryData<CommunityPost>(communityQueryKeys.thread(postId), response.data);
         setShowEditPostModal(false);
-        showToast('Đã cập nhật bài viết!');
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: communityQueryKeys.threadsRoot }),
           queryClient.invalidateQueries({ queryKey: communityQueryKeys.channels() }),
@@ -255,7 +244,6 @@ export default function CommunityThreadPage() {
       const res = await createCommentMutation.mutateAsync({ content: commentText.trim() });
       if (res.success && res.data) {
         setCommentText('');
-        showToast('Đã gửi bình luận thành công!');
       }
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Gửi bình luận thất bại.');
@@ -288,7 +276,6 @@ export default function CommunityThreadPage() {
       if (res.success && res.data) {
         setInlineReplyText('');
         setReplyTarget(null);
-        showToast('Đã gửi phản hồi!');
       }
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Gửi phản hồi thất bại.');
@@ -325,7 +312,6 @@ export default function CommunityThreadPage() {
 
   const handleShare = () => {
     void navigator.clipboard.writeText(window.location.href);
-    showToast('Đã sao chép liên kết bài viết!');
   };
 
   const handleOpenEditPost = () => {
@@ -526,17 +512,6 @@ export default function CommunityThreadPage() {
 
   return (
     <div className="min-h-screen bg-tm-page px-4 py-6 text-slate-900 sm:px-6 lg:py-8">
-      {toastMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed right-4 top-20 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-status-success-border bg-white px-4 py-3 text-sm text-status-success shadow-md sm:right-6"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       <div className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link

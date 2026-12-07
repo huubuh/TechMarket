@@ -249,31 +249,51 @@ export default function Header() {
                 {/* Notifications Bell */}
                 <NotificationBell />
 
-                {/* Cart shortcut (Personal) or Seller Center shortcut (Shop) */}
-                {!isShop ? (
-                  <Link
-                    href="/cart"
-                    aria-label="Giỏ hàng"
-                    title="Giỏ hàng"
-                    className="relative inline-flex items-center justify-center rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                  >
-                    <span className="relative inline-flex">
-                      <ShoppingCart className="h-5 w-5" />
-                      {cartCount > 0 && (
-                        <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-slate-900 px-1 text-center text-[11px] font-bold leading-4 text-white shadow-xs">
-                          {cartCount > 99 ? "99+" : cartCount}
-                        </span>
-                      )}
-                    </span>
-                  </Link>
-                ) : (
-                  <Link
-                    href="/seller-center"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-lavender-200 bg-lavender-100/70 px-3 py-1.5 text-xs font-semibold text-lavender-900 transition hover:bg-lavender-100"
-                  >
-                    <Store className="h-3.5 w-3.5" aria-hidden="true" />
-                    Kênh Shop
-                  </Link>
+                {/* Yêu thích, Báo cáo và Giỏ hàng chỉ hiển thị ở chế độ Cá nhân */}
+                {!isShop && (
+                  <>
+                    <Link
+                      href="/favorites"
+                      aria-label="Tin đăng yêu thích"
+                      title="Tin đăng yêu thích"
+                      className={`relative inline-flex items-center justify-center rounded-xl p-2 transition ${
+                        isActive("/favorites")
+                          ? "bg-slate-100 text-rose-600"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-rose-600"
+                      }`}
+                    >
+                      <Heart className="h-5 w-5" />
+                    </Link>
+
+                    <Link
+                      href="/my/reports"
+                      aria-label="Báo cáo của tôi"
+                      title="Báo cáo của tôi"
+                      className={`relative inline-flex items-center justify-center rounded-xl p-2 transition ${
+                        isActive("/my/reports")
+                          ? "bg-slate-100 text-slate-900"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      }`}
+                    >
+                      <Flag className="h-5 w-5" />
+                    </Link>
+
+                    <Link
+                      href="/cart"
+                      aria-label="Giỏ hàng"
+                      title="Giỏ hàng"
+                      className="relative inline-flex items-center justify-center rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      <span className="relative inline-flex">
+                        <ShoppingCart className="h-5 w-5" />
+                        {cartCount > 0 && (
+                          <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-slate-900 px-1 text-center text-[11px] font-bold leading-4 text-white shadow-xs">
+                            {cartCount > 99 ? "99+" : cartCount}
+                          </span>
+                        )}
+                      </span>
+                    </Link>
+                  </>
                 )}
 
                 {/* Chat */}
@@ -292,42 +312,6 @@ export default function Header() {
                     )}
                   </span>
                 </Link>
-
-                {/* Bộ chuyển nhanh 1-click Cá nhân | Cửa hàng cho tài khoản Seller */}
-                {canUseShopMode && (
-                  <div
-                    role="group"
-                    aria-label="Chuyển chế độ tài khoản"
-                    className="ml-0.5 inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5"
-                  >
-                    <button
-                      type="button"
-                      disabled={switchingIdentity}
-                      onClick={() => void handleSelectIdentity("PERSONAL")}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                        !isShop
-                          ? "bg-white text-slate-900 shadow-xs"
-                          : "text-slate-500 hover:text-slate-900"
-                      }`}
-                    >
-                      <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                      Cá nhân
-                    </button>
-                    <button
-                      type="button"
-                      disabled={switchingIdentity}
-                      onClick={() => void handleSelectIdentity("SHOP")}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                        isShop
-                          ? "bg-lavender-900 text-white shadow-xs"
-                          : "text-slate-500 hover:text-lavender-900"
-                      }`}
-                    >
-                      <Store className="h-3.5 w-3.5" aria-hidden="true" />
-                      Cửa hàng
-                    </button>
-                  </div>
-                )}
 
                 <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-slate-200" />
 
@@ -566,38 +550,9 @@ export default function Header() {
                           className="h-4 w-4 text-slate-500"
                           aria-hidden="true"
                         />
-                        Quản lý tin đăng
+                        Tin đăng
                       </Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
-                      <Link href="/favorites" onClick={closeMenus}>
-                        <Heart
-                          className="h-4 w-4 text-slate-500"
-                          aria-hidden="true"
-                        />
-                        Tin đăng yêu thích
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
-                      <Link href="/my/reports" onClick={closeMenus}>
-                        <Flag
-                          className="h-4 w-4 text-slate-500"
-                          aria-hidden="true"
-                        />
-                        Báo cáo của tôi
-                      </Link>
-                    </DropdownMenuItem>
-                    {userRole === "SELLER" && (
-                      <DropdownMenuItem asChild className="gap-2.5 px-3 py-2 font-medium text-lavender-900">
-                        <Link href="/seller-center" onClick={closeMenus}>
-                          <Store
-                            className="h-4 w-4 text-lavender-900"
-                            aria-hidden="true"
-                          />
-                          Kênh Cửa hàng
-                        </Link>
-                      </DropdownMenuItem>
-                    )}
                   </>
                 )}
                 {userRole === "ADMIN" && (
@@ -712,36 +667,6 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Dải trạng thái mỏng chỉ hiện khi đang dùng chế độ Cửa hàng ngoài sàn */}
-      {isAuthenticated && isShop && (
-        <div className="border-t border-lavender-200/80 bg-lavender-100/75 text-lavender-900">
-          <div className="marketplace-container flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <Store className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                Đang ở chế độ <strong>Cửa hàng ({displayName})</strong> — chuyển về Cá nhân nếu bạn muốn đặt mua sản phẩm.
-              </span>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Link
-                href="/seller-center"
-                className="font-semibold underline underline-offset-2 hover:opacity-80"
-              >
-                Mở Kênh Cửa hàng
-              </Link>
-              <span aria-hidden="true" className="opacity-40">·</span>
-              <button
-                type="button"
-                onClick={() => void handleSelectIdentity("PERSONAL")}
-                className="font-semibold underline underline-offset-2 hover:opacity-80"
-              >
-                Chuyển về Cá nhân
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ================= MOBILE MENU ================= */}
 
       {isMenuOpen && (
@@ -821,6 +746,28 @@ export default function Header() {
                   <div className="flex items-center justify-center px-2 py-1 border rounded-lg border-slate-200">
                     <NotificationBell />
                   </div>
+
+                  {/* Yêu thích & Báo cáo trên di động (chỉ ở chế độ Cá nhân) */}
+                  {!isShop && (
+                    <>
+                      <Link
+                        href="/favorites"
+                        onClick={() => setIsMenuOpen(false)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700"
+                      >
+                        <Heart className="w-4 h-4 text-rose-500" />
+                        Yêu thích
+                      </Link>
+                      <Link
+                        href="/my/reports"
+                        onClick={() => setIsMenuOpen(false)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700"
+                      >
+                        <Flag className="w-4 h-4 text-slate-600" />
+                        Báo cáo
+                      </Link>
+                    </>
+                  )}
 
                   {/* Tin nhắn */}
                   <Link
