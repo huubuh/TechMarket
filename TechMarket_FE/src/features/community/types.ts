@@ -35,6 +35,7 @@ export interface CommunityPost {
   viewCount: number;
   likeCount: number;
   isPinned: boolean;
+  isHidden?: boolean;
   edited?: boolean;
   isLikedByCurrentUser?: boolean;
   commentCount: number;
@@ -67,11 +68,3 @@ export interface CreatePostPayload {
 export type CreateThreadPayload = CreatePostPayload;
 
 export type CommunitySort = 'latest' | 'popular';
-
-export const CHANNEL_CATEGORY_OPTIONS = [
-  { value: 'BUILD_PC', label: 'Tư vấn cấu hình & Build PC' },
-  { value: 'REVIEW', label: 'Đánh giá & So sánh phần cứng' },
-  { value: 'TECH_QA', label: 'Hỏi đáp kỹ thuật & Tương thích' },
-  { value: 'LAPTOP_GEAR', label: 'Laptop & Gaming Gear' },
-  { value: 'TIPS_EXPERIENCE', label: 'Kinh nghiệm & Chia sẻ' },
-] as const;

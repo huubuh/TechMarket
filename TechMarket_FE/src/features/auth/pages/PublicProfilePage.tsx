@@ -34,7 +34,6 @@ import {
   IdentityPublicProfileTabs,
   IdentityPublicReviewCard,
   IdentityPublicReviewSummary,
-  IdentityPublicSoldGrid,
   type PublicListingCardData,
   type PublicReviewCardData,
   type PublicSoldItemData,
@@ -64,7 +63,7 @@ export default function PublicProfilePage() {
   const setScope = useActiveIdentityStore((state) => state.setScope);
   const isOwnProfile = isAuthenticated && user?.id === id;
 
-  const [activeTab, setActiveTab] = useState<"listings" | "sold" | "reviews">("listings");
+  const [activeTab, setActiveTab] = useState<"listings" | "reviews">("listings");
   const [selectedStar, setSelectedStar] = useState<number | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -211,7 +210,6 @@ export default function PublicProfilePage() {
             {
               label: "Đã bán thành công",
               icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />,
-              onClick: () => setActiveTab("sold"),
               value: `${soldListingCount} sản phẩm`,
             },
             {
@@ -224,6 +222,22 @@ export default function PublicProfilePage() {
               }`,
             },
           ]}
+          footer={
+            <IdentityPublicProfileTabs
+              ariaLabel="Nội dung cá nhân"
+              activeTab={activeTab === "listings" ? "primary" : "reviews"}
+              onChange={(tab) =>
+                setActiveTab(tab === "primary" ? "listings" : "reviews")
+              }
+              primaryTabId="listings-tab"
+              primaryPanelId="listings-panel"
+              primaryLabel="Tin đăng"
+              primaryCount={listings.length}
+              reviewsTabId="reviews-tab"
+              reviewsPanelId="reviews-panel"
+              reviewsCount={reviewCount}
+            />
+          }
           actions={
             isOwnProfile ? (
               <>
@@ -299,37 +313,6 @@ export default function PublicProfilePage() {
           )}
         </IdentityPublicProfileCard>
 
-        <IdentityPublicProfileTabs
-          ariaLabel="Nội dung cá nhân"
-          activeTab={
-            activeTab === "listings"
-              ? "primary"
-              : activeTab === "sold"
-                ? "sold"
-                : "reviews"
-          }
-          onChange={(tab) =>
-            setActiveTab(
-              tab === "primary"
-                ? "listings"
-                : tab === "sold"
-                  ? "sold"
-                  : "reviews",
-            )
-          }
-          primaryTabId="listings-tab"
-          primaryPanelId="listings-panel"
-          primaryLabel="Tin đăng"
-          primaryCount={listings.length}
-          soldTabId="sold-tab"
-          soldPanelId="sold-panel"
-          soldLabel="Đã bán"
-          soldCount={soldListingCount}
-          reviewsTabId="reviews-tab"
-          reviewsPanelId="reviews-panel"
-          reviewsCount={reviewCount}
-        />
-
         {activeTab === "listings" && (
           <section
             id="listings-panel"
@@ -368,29 +351,6 @@ export default function PublicProfilePage() {
                     ? "Bạn chưa có tin đăng cá nhân nào."
                     : "Người dùng chưa có tin đăng cá nhân."
                 }
-              />
-            )}
-          </section>
-        )}
-
-        {activeTab === "sold" && (
-          <section
-            id="sold-panel"
-            role="tabpanel"
-            aria-labelledby="sold-tab"
-          >
-            {soldItemsQuery.isPending ? (
-              <div
-                className="flex min-h-40 items-center justify-center gap-2 text-sm text-slate-500"
-                role="status"
-              >
-                <Loader2 className="h-5 w-5 animate-spin text-slate-600" aria-hidden="true" />
-                Đang tải danh sách sản phẩm đã bán...
-              </div>
-            ) : (
-              <IdentityPublicSoldGrid
-                items={soldItems}
-                emptyMessage="Người bán này chưa có đơn hàng hoàn tất nào."
               />
             )}
           </section>

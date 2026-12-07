@@ -1,8 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  CheckCircle2,
   ChevronRight,
-  Clock,
   Layers,
   MapPin,
   Package,
@@ -54,20 +52,7 @@ export interface PublicReviewCardData {
 
 export interface PublicSoldItemData {
   orderId: number;
-  listingId?: string | null;
-  title: string;
-  imageUrl?: string | null;
-  categoryName?: string | null;
-  categorySlug?: string | null;
-  itemCondition?: string | null;
-  price: number;
   quantity: number;
-  city?: string | null;
-  soldAt?: string | null;
-  listingViewable?: boolean;
-  reviewRating?: number | null;
-  reviewComment?: string | null;
-  reviewerName?: string | null;
 }
 
 export interface ProfileStatItem {
@@ -77,6 +62,7 @@ export interface ProfileStatItem {
   onClick?: () => void;
 }
 
+// Khung hồ sơ công khai dùng chung cho trang cá nhân và trang cửa hàng (hỗ trợ gắn thanh tab ở chân card)
 export function IdentityPublicProfileCard({
   headingId,
   variant = 'personal',
@@ -89,6 +75,7 @@ export function IdentityPublicProfileCard({
   actions,
   metadata,
   stats,
+  footer,
   children,
 }: {
   headingId: string;
@@ -102,6 +89,7 @@ export function IdentityPublicProfileCard({
   actions?: ReactNode;
   metadata?: ReactNode;
   stats?: ProfileStatItem[];
+  footer?: ReactNode;
   children?: ReactNode;
 }) {
   const isShop = variant === 'shop';
@@ -135,7 +123,7 @@ export function IdentityPublicProfileCard({
         )}
       </div>
 
-      <div className="relative z-10 px-5 pb-6 sm:px-6">
+      <div className={`relative z-10 px-5 sm:px-6 ${footer ? 'pb-5' : 'pb-6'}`}>
         {/* Top Row: Overlapping Avatar + Name + Actions */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex min-w-0 items-end gap-4">
@@ -237,10 +225,13 @@ export function IdentityPublicProfileCard({
 
         {children}
       </div>
+
+      {footer}
     </section>
   );
 }
 
+// Thanh chuyển đổi 2 tab (Tin đăng / Sản phẩm và Đánh giá) gắn liền ở đáy khung hồ sơ để bố cục cân đối
 export function IdentityPublicProfileTabs({
   ariaLabel,
   activeTab,
@@ -249,35 +240,28 @@ export function IdentityPublicProfileTabs({
   primaryPanelId,
   primaryLabel,
   primaryCount,
-  soldTabId,
-  soldPanelId,
-  soldLabel = 'Đã bán',
-  soldCount,
   reviewsTabId,
   reviewsPanelId,
   reviewsCount,
 }: {
   ariaLabel: string;
-  activeTab: 'primary' | 'sold' | 'reviews';
-  onChange: (tab: 'primary' | 'sold' | 'reviews') => void;
+  activeTab: 'primary' | 'reviews';
+  onChange: (tab: 'primary' | 'reviews') => void;
   primaryTabId: string;
   primaryPanelId: string;
   primaryLabel: string;
   primaryCount: number;
-  soldTabId?: string;
-  soldPanelId?: string;
-  soldLabel?: string;
-  soldCount?: number;
   reviewsTabId: string;
   reviewsPanelId: string;
   reviewsCount: number;
 }) {
   const tabs: Array<{
-    key: 'primary' | 'sold' | 'reviews';
+    key: 'primary' | 'reviews';
     id: string;
     controls: string;
     label: string;
     count: number;
+    icon: ReactNode;
   }> = [
     {
       key: 'primary',
@@ -285,30 +269,21 @@ export function IdentityPublicProfileTabs({
       controls: primaryPanelId,
       label: primaryLabel,
       count: primaryCount,
+      icon: <Package className="h-4 w-4 shrink-0" aria-hidden="true" />,
+    },
+    {
+      key: 'reviews',
+      id: reviewsTabId,
+      controls: reviewsPanelId,
+      label: 'Đánh giá',
+      count: reviewsCount,
+      icon: <Star className="h-4 w-4 shrink-0" aria-hidden="true" />,
     },
   ];
 
-  if (typeof soldCount === 'number' && soldTabId && soldPanelId) {
-    tabs.push({
-      key: 'sold',
-      id: soldTabId,
-      controls: soldPanelId,
-      label: soldLabel,
-      count: soldCount,
-    });
-  }
-
-  tabs.push({
-    key: 'reviews',
-    id: reviewsTabId,
-    controls: reviewsPanelId,
-    label: 'Đánh giá',
-    count: reviewsCount,
-  });
-
   return (
     <div
-      className="flex gap-1 overflow-x-auto border-b border-slate-200"
+      className="grid grid-cols-2 divide-x divide-slate-200/70 border-t border-slate-100 bg-slate-50/60"
       role="tablist"
       aria-label={ariaLabel}
     >
@@ -323,278 +298,34 @@ export function IdentityPublicProfileTabs({
             aria-selected={selected}
             aria-controls={tab.controls}
             onClick={() => onChange(tab.key)}
-            className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition ${
+            className={`relative flex items-center justify-center gap-2 px-4 py-3.5 text-sm font-semibold transition ${
               selected
-                ? 'border-slate-900 text-slate-900'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
+                ? 'bg-white text-slate-900'
+                : 'text-slate-500 hover:bg-white/70 hover:text-slate-800'
             }`}
           >
+            <span className={selected ? 'text-slate-900' : 'text-slate-400'}>
+              {tab.icon}
+            </span>
             <span>{tab.label}</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-xs ${
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                 selected
                   ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600'
+                  : 'bg-slate-200/80 text-slate-600'
               }`}
             >
               {tab.count}
             </span>
+            {selected && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-0.5 bg-slate-900"
+              />
+            )}
           </button>
         );
       })}
-    </div>
-  );
-}
-
-export function IdentityPublicSoldGrid({
-  items,
-  emptyMessage = 'Chưa có sản phẩm nào được giao dịch thành công.',
-}: {
-  items: PublicSoldItemData[];
-  emptyMessage?: string;
-}) {
-  const [keyword, setKeyword] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
-
-  const categories = useMemo(() => {
-    const map = new Map<string, { key: string; name: string; count: number }>();
-    for (const item of items) {
-      const name = item.categoryName?.trim() || 'Khác';
-      const key = item.categorySlug?.trim() || name;
-      const existing = map.get(key);
-      if (existing) existing.count += 1;
-      else map.set(key, { key, name, count: 1 });
-    }
-    return Array.from(map.values()).sort((a, b) => b.count - a.count);
-  }, [items]);
-
-  const filtered = useMemo(() => {
-    const kw = keyword.trim().toLowerCase();
-    return items.filter((item) => {
-      if (selectedCategory !== 'ALL') {
-        const key = item.categorySlug?.trim() || item.categoryName?.trim() || 'Khác';
-        if (key !== selectedCategory) return false;
-      }
-      if (kw) {
-        const matchTitle = item.title.toLowerCase().includes(kw);
-        const matchCat = (item.categoryName ?? '').toLowerCase().includes(kw);
-        if (!matchTitle && !matchCat) return false;
-      }
-      return true;
-    });
-  }, [items, keyword, selectedCategory]);
-
-  const totalUnitsSold = useMemo(
-    () => items.reduce((sum, item) => sum + (item.quantity || 1), 0),
-    [items],
-  );
-
-  if (items.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white px-5 py-16 text-center text-sm text-slate-500">
-        <CheckCircle2 className="h-9 w-9 text-slate-300" aria-hidden="true" />
-        <p className="font-medium text-slate-700">{emptyMessage}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              Lịch sử sản phẩm đã bán thành công ({totalUnitsSold} sản phẩm)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Các đơn hàng đã giao thành công trên TechMarket giúp bạn kiểm chứng độ uy tín của người bán.
-            </p>
-          </div>
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder="Tìm trong sản phẩm đã bán..."
-            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-8 text-xs text-slate-900 outline-none transition focus:border-slate-900 focus:bg-white"
-          />
-          {keyword && (
-            <button
-              type="button"
-              aria-label="Xóa từ khóa"
-              onClick={() => setKeyword('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {categories.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('ALL')}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-              selectedCategory === 'ALL'
-                ? 'border-slate-900 bg-slate-900 text-white'
-                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-            }`}
-          >
-            Tất cả ({items.length})
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat.key}
-              type="button"
-              onClick={() => setSelectedCategory(cat.key)}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                selectedCategory === cat.key
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-              }`}
-            >
-              {cat.name} ({cat.count})
-            </button>
-          ))}
-        </div>
-      )}
-
-      {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-          Không tìm thấy sản phẩm đã bán nào khớp với từ khóa.
-        </div>
-      ) : (
-        <div className="grid gap-3.5 md:grid-cols-2">
-          {filtered.map((item) => {
-            const canOpenListing = Boolean(item.listingId && item.listingViewable);
-            const cardBody = (
-              <div className="flex h-full flex-col justify-between gap-3">
-                <div className="flex items-start gap-3.5">
-                  <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 text-slate-400">
-                    {item.imageUrl ? (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <Package className="h-6 w-6" aria-hidden="true" />
-                    )}
-                    <span className="absolute inset-x-0 bottom-0 bg-emerald-600/90 py-0.5 text-center text-[10px] font-bold text-white">
-                      Đã bán
-                    </span>
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {item.categoryName && (
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                          {item.categoryName}
-                        </span>
-                      )}
-                      {item.itemCondition && (
-                        <span className="rounded-md bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-500 ring-1 ring-slate-200/70">
-                          {conditionLabel(item.itemCondition)}
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="line-clamp-2 text-sm font-bold text-slate-900 group-hover:text-slate-700">
-                      {item.title}
-                    </h3>
-
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                      <span className="font-bold text-slate-900">
-                        {formatPrice(item.price)}
-                      </span>
-                      {item.quantity > 1 && (
-                        <span className="text-slate-500">SL: {item.quantity}</span>
-                      )}
-                      {item.soldAt && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          {new Date(item.soldAt).toLocaleDateString('vi-VN')}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {item.reviewRating != null ? (
-                  <div className="flex items-start justify-between gap-2 rounded-xl bg-amber-50/70 px-3 py-2 text-xs text-slate-700 ring-1 ring-amber-200/60">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="inline-flex items-center gap-0.5 font-bold text-amber-700">
-                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                          {item.reviewRating}.0
-                        </span>
-                        {item.reviewerName && (
-                          <span className="truncate text-[11px] text-slate-500">
-                            · {item.reviewerName}
-                          </span>
-                        )}
-                      </div>
-                      {item.reviewComment && (
-                        <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600">
-                          “{item.reviewComment}”
-                        </p>
-                      )}
-                    </div>
-                    {canOpenListing && (
-                      <span className="inline-flex shrink-0 items-center gap-0.5 self-center text-[11px] font-semibold text-slate-700 group-hover:text-slate-950">
-                        Xem tin
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500">
-                    <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Giao dịch hoàn tất
-                    </span>
-                    {canOpenListing && (
-                      <span className="inline-flex items-center gap-0.5 font-semibold text-slate-700 group-hover:text-slate-950">
-                        Xem sản phẩm
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-
-            return canOpenListing ? (
-              <Link
-                key={item.orderId}
-                href={`/listings/${item.listingId}`}
-                className="group block rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs transition hover:border-slate-300 hover:shadow-md"
-              >
-                {cardBody}
-              </Link>
-            ) : (
-              <article
-                key={item.orderId}
-                className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs"
-              >
-                {cardBody}
-              </article>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

@@ -39,7 +39,6 @@ import {
   IdentityPublicProfileTabs,
   IdentityPublicReviewCard,
   IdentityPublicReviewSummary,
-  IdentityPublicSoldGrid,
   type PublicListingCardData,
   type PublicReviewCardData,
   type PublicSoldItemData,
@@ -82,7 +81,7 @@ export default function ShopStorefrontPage() {
   const isOwnShop = user?.id === shopId;
   const directoryHref = '/shops';
 
-  const [activeTab, setActiveTab] = useState<'products' | 'sold' | 'reviews'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'reviews'>('products');
   const [selectedStar, setSelectedStar] = useState<number | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -392,7 +391,6 @@ export default function ShopStorefrontPage() {
             {
               label: 'Đã bán thành công',
               icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />,
-              onClick: () => setActiveTab('sold'),
               value: `${(soldItemsQuery.data ?? []).reduce((sum, item) => sum + (item.quantity || 1), 0)} sản phẩm`,
             },
             {
@@ -405,6 +403,22 @@ export default function ShopStorefrontPage() {
               }`,
             },
           ]}
+          footer={
+            <IdentityPublicProfileTabs
+              ariaLabel="Nội dung gian hàng"
+              activeTab={activeTab === 'products' ? 'primary' : 'reviews'}
+              onChange={(tab) =>
+                setActiveTab(tab === 'primary' ? 'products' : 'reviews')
+              }
+              primaryTabId="products-tab"
+              primaryPanelId="products-panel"
+              primaryLabel="Sản phẩm"
+              primaryCount={productsTotal}
+              reviewsTabId="reviews-tab"
+              reviewsPanelId="reviews-panel"
+              reviewsCount={reviewsTotal}
+            />
+          }
           actions={
             isOwnShop ? (
               <>
@@ -527,37 +541,6 @@ export default function ShopStorefrontPage() {
           )}
         </IdentityPublicProfileCard>
 
-        <IdentityPublicProfileTabs
-          ariaLabel="Nội dung gian hàng"
-          activeTab={
-            activeTab === 'products'
-              ? 'primary'
-              : activeTab === 'sold'
-                ? 'sold'
-                : 'reviews'
-          }
-          onChange={(tab) =>
-            setActiveTab(
-              tab === 'primary'
-                ? 'products'
-                : tab === 'sold'
-                  ? 'sold'
-                  : 'reviews',
-            )
-          }
-          primaryTabId="products-tab"
-          primaryPanelId="products-panel"
-          primaryLabel="Sản phẩm"
-          primaryCount={productsTotal}
-          soldTabId="shop-sold-tab"
-          soldPanelId="shop-sold-panel"
-          soldLabel="Đã bán"
-          soldCount={(soldItemsQuery.data ?? []).reduce((sum, item) => sum + (item.quantity || 1), 0)}
-          reviewsTabId="reviews-tab"
-          reviewsPanelId="reviews-panel"
-          reviewsCount={reviewsTotal}
-        />
-
         {activeTab === 'products' && (
           <section id="products-panel" role="tabpanel" aria-labelledby="products-tab">
             {productsQuery.isPending ? (
@@ -589,22 +572,6 @@ export default function ShopStorefrontPage() {
                   </div>
                 )}
               </>
-            )}
-          </section>
-        )}
-
-        {activeTab === 'sold' && (
-          <section id="shop-sold-panel" role="tabpanel" aria-labelledby="shop-sold-tab">
-            {soldItemsQuery.isPending ? (
-              <div className="flex min-h-40 items-center justify-center gap-2 text-sm text-slate-500" role="status">
-                <Loader2 className="h-5 w-5 animate-spin text-slate-600" aria-hidden="true" />
-                Đang tải lịch sử sản phẩm đã bán...
-              </div>
-            ) : (
-              <IdentityPublicSoldGrid
-                items={soldItemsQuery.data ?? []}
-                emptyMessage="Gian hàng này chưa có đơn hàng hoàn tất nào."
-              />
             )}
           </section>
         )}

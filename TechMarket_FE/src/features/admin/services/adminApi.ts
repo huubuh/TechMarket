@@ -128,34 +128,14 @@ export const adminApi = {
     apiRequest<T>({ url: `/admin/listings/${listingId}/reject`, method: 'PUT', data: { reviewId, reason } }),
   hideListing: <T>(listingId: string, reason: string) =>
     apiRequest<T>({ url: `/admin/listings/${listingId}/hide`, method: 'PUT', data: { reason } }),
+  getCommunityPosts: <T>(params?: { size?: number; sort?: string }) =>
+    apiRequest<T>({ url: '/admin/community/posts', params }),
   deleteCommunityPost: (postId: string) =>
     apiRequest<void>({ url: `/admin/community/posts/${postId}`, method: 'DELETE' }),
   togglePinCommunityPost: <T>(postId: string) =>
     apiRequest<T>({ url: `/admin/community/posts/${postId}/pin`, method: 'PATCH' }),
-  deleteCommunityChannel: (channelId: string) =>
-    apiRequest<void>({ url: `/admin/community/channels/${channelId}`, method: 'DELETE' }),
-  createCommunityChannel: <T>(payload: {
-    name: string;
-    description: string;
-    categoryName?: string;
-  }) =>
-    apiRequest<T>({
-      url: '/admin/community/channels',
-      method: 'POST',
-      data: payload,
-    }),
-  updateCommunityChannel: <T>(
-    channelId: string,
-    payload: {
-      name: string;
-      description: string;
-    },
-  ) =>
-    apiRequest<T>({
-      url: `/admin/community/channels/${channelId}`,
-      method: 'PUT',
-      data: payload,
-    }),
+  toggleHideCommunityPost: <T>(postId: string) =>
+    apiRequest<T>({ url: `/admin/community/posts/${postId}/hide`, method: 'PATCH' }),
   createCategory: <T>(payload: CategoryUpsertPayload) =>
     apiRequest<T>({ url: '/categories', method: 'POST', data: payload }),
   updateCategory: <T>(categoryId: number, payload: CategoryUpsertPayload) =>
