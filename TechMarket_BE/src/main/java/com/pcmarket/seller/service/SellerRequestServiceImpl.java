@@ -126,8 +126,8 @@ public class SellerRequestServiceImpl implements SellerRequestService {
 
         notificationService.createNotification(user,
                 "Hồ sơ mở cửa hàng đã được duyệt",
-                "Cửa hàng \"" + request.getShopName() + "\" đã được duyệt. Bạn có thể bắt đầu đăng bán sản phẩm.",
-                NotificationType.SYSTEM, "/shop/manage");
+                "Cửa hàng \"" + request.getShopName() + "\" đã được duyệt. Bạn có thể chuyển sang chế độ Cửa hàng để bắt đầu đăng bán sản phẩm.",
+                NotificationType.SYSTEM, "/shop/manage", "PERSONAL");
         return sellerRequestMapper.toDto(request);
     }
 

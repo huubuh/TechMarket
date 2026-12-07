@@ -27,7 +27,24 @@ public class NotificationService {
 
     @Transactional
     public Notification createNotification(User recipient, String title, String message, NotificationType type, String targetUrl) {
+        return createNotification(recipient, title, message, type, targetUrl, inferScopeFromTargetUrl(targetUrl));
+    }
+
+    // Tạo thông báo gắn rõ phạm vi PERSONAL hoặc SHOP để tách biệt 2 hộp thư thông báo
+    @Transactional
+    public Notification createNotification(
+            User recipient,
+            String title,
+            String message,
+            NotificationType type,
+            String targetUrl,
+            String scope) {
         if (recipient == null) return null;
+
+        String normalizedScope = normalizeScope(scope);
+        if (normalizedScope == null) {
+            normalizedScope = "PERSONAL";
+        }
 
         Notification notification = Notification.builder()
                 .recipient(recipient)
@@ -35,6 +52,7 @@ public class NotificationService {
                 .message(message)
                 .type(type != null ? type : NotificationType.SYSTEM)
                 .targetUrl(targetUrl)
+                .scope(normalizedScope)
                 .isRead(false)
                 .build();
 
@@ -44,9 +62,12 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
-    public PagedResponse<NotificationResponse> getNotifications(UUID recipientId, int page, int size) {
+    public PagedResponse<NotificationResponse> getNotifications(UUID recipientId, String scope, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
-        Page<Notification> pageResult = notificationRepository.findByRecipientIdOrderByCreatedAtDesc(recipientId, pageable);
+        String normalizedScope = normalizeScope(scope);
+        Page<Notification> pageResult = normalizedScope != null
+                ? notificationRepository.findByRecipientIdAndScopeOrderByCreatedAtDesc(recipientId, normalizedScope, pageable)
+                : notificationRepository.findByRecipientIdOrderByCreatedAtDesc(recipientId, pageable);
 
         List<NotificationResponse> content = pageResult.getContent().stream()
                 .map(NotificationResponse::fromEntity)
@@ -63,8 +84,11 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
-    public long getUnreadCount(UUID recipientId) {
-        return notificationRepository.countByRecipientIdAndIsReadFalse(recipientId);
+    public long getUnreadCount(UUID recipientId, String scope) {
+        String normalizedScope = normalizeScope(scope);
+        return normalizedScope != null
+                ? notificationRepository.countByRecipientIdAndScopeAndIsReadFalse(recipientId, normalizedScope)
+                : notificationRepository.countByRecipientIdAndIsReadFalse(recipientId);
     }
 
     @Transactional
@@ -78,7 +102,30 @@ public class NotificationService {
     }
 
     @Transactional
-    public void markAllAsRead(UUID recipientId) {
-        notificationRepository.markAllAsReadByRecipientId(recipientId);
+    public void markAllAsRead(UUID recipientId, String scope) {
+        String normalizedScope = normalizeScope(scope);
+        if (normalizedScope != null) {
+            notificationRepository.markAllAsReadByRecipientIdAndScope(recipientId, normalizedScope);
+        } else {
+            notificationRepository.markAllAsReadByRecipientId(recipientId);
+        }
+    }
+
+    private String normalizeScope(String scope) {
+        if (scope == null || scope.isBlank()) return null;
+        if ("SHOP".equalsIgnoreCase(scope.trim())) return "SHOP";
+        if ("PERSONAL".equalsIgnoreCase(scope.trim())) return "PERSONAL";
+        return null;
+    }
+
+    private String inferScopeFromTargetUrl(String targetUrl) {
+        if (targetUrl == null) return "PERSONAL";
+        if (targetUrl.contains("scope=SHOP")
+                || targetUrl.startsWith("/seller-center")
+                || targetUrl.equals("/shop/manage")
+                || targetUrl.equals("/seller/dashboard")) {
+            return "SHOP";
+        }
+        return "PERSONAL";
     }
 }
