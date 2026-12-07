@@ -14,7 +14,12 @@ export type PcBuilderSlotSlug =
   | 'case-vo-may-tinh'
   | 'tan-nhiet-cpu';
 
-export type SelectedPcPartsMap = Record<string, ListingCardItem>;
+export interface SelectedPcPart extends ListingCardItem {
+  /** Số lượng người dùng chọn cho linh kiện này trong bộ PC (mặc định 1). */
+  buildQuantity?: number;
+}
+
+export type SelectedPcPartsMap = Record<string, SelectedPcPart>;
 
 export const PC_PART_SLOT_LABELS: Record<PcBuilderSlotSlug, string> = {
   cpu: 'CPU',
@@ -45,6 +50,12 @@ const SLOT_ALIASES: Record<string, PcBuilderSlotSlug> = {
 export function resolvePcBuilderSlot(categorySlug?: string | null): PcBuilderSlotSlug | null {
   if (!categorySlug) return null;
   return SLOT_ALIASES[categorySlug.trim().toLowerCase()] ?? null;
+}
+
+/** Lấy số lượng hợp lệ của 1 linh kiện đã chọn (luôn >= 1). */
+export function getSelectedPartQuantity(part?: SelectedPcPart | null): number {
+  const qty = part?.buildQuantity;
+  return typeof qty === 'number' && Number.isFinite(qty) && qty >= 1 ? Math.floor(qty) : 1;
 }
 
 /** Đọc danh sách linh kiện đang chọn từ Local Storage của trình duyệt. */
@@ -93,7 +104,7 @@ export function saveActiveBuildBudget(budgetText: string) {
 /** Thêm 1 sản phẩm đang xem vào đúng khe linh kiện tương ứng trong Local Storage. */
 export function addPartToActiveBuild(slotSlug: PcBuilderSlotSlug, item: ListingCardItem) {
   const current = loadActiveBuildParts();
-  saveActiveBuildParts({ ...current, [slotSlug]: item });
+  saveActiveBuildParts({ ...current, [slotSlug]: { ...item, buildQuantity: 1 } });
 }
 
 /** Nạp toàn bộ linh kiện PC từ thẻ gợi ý của AI Mortal vào Local Storage của trang Tự Build PC. */
@@ -113,6 +124,7 @@ export function importBuildFromAiCard(build: BuildCard): number {
       city: entry.listing.city ?? undefined,
       sellerName: entry.listing.sellerName,
       listingScope: entry.listing.listingScope,
+      buildQuantity: 1,
     };
   }
   const count = Object.keys(nextParts).length;
