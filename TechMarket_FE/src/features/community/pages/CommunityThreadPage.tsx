@@ -13,13 +13,13 @@ import {
   CheckCircle2,
   CornerDownRight,
   Eye,
+  EyeOff,
   Loader2,
   MessageCircle,
   Pencil,
   Pin,
   Send,
   Share2,
-  Sparkles,
   ThumbsUp,
   Trash2,
   X,
@@ -364,15 +364,6 @@ export default function CommunityThreadPage() {
     });
   };
 
-  const handleAskAi = () => {
-    if (!post) return;
-    window.dispatchEvent(
-      new CustomEvent('techmarket:open-ai-assistant', {
-        detail: { prompt: `Tư vấn giúp mình vấn đề này: ${post.title}` },
-      }),
-    );
-  };
-
   const renderCommentItem = (comment: CommunityComment, rootCommentId: string, isReply: boolean) => {
     const isOwn = Boolean(currentUser && currentUser.id === comment.authorId);
     const canDeleteThis = isOwn || isAdmin;
@@ -562,12 +553,20 @@ export default function CommunityThreadPage() {
 
         <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <header className="space-y-3 border-b border-slate-100 p-4 sm:p-6">
-            {post.isPinned && (
+            {(post.isPinned || post.isHidden) && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
-                  <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-                  Đã ghim
-                </span>
+                {post.isHidden && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200/70">
+                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    Bài viết đang bị ẩn khỏi cộng đồng
+                  </span>
+                )}
+                {post.isPinned && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
+                    <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                    Đã ghim
+                  </span>
+                )}
               </div>
             )}
 
@@ -641,15 +640,6 @@ export default function CommunityThreadPage() {
               >
                 <ThumbsUp className="h-4 w-4" aria-hidden="true" />
                 Hữu ích ({post.likeCount || 0})
-              </button>
-
-              <button
-                type="button"
-                onClick={handleAskAi}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-ai-border bg-ai-button px-3.5 py-2 text-sm font-semibold text-ai-accent transition hover:bg-ai-button-hover"
-              >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Hỏi AI về chủ đề này
               </button>
             </div>
 
@@ -852,9 +842,9 @@ export default function CommunityThreadPage() {
             </div>
           }
           footer={null}
-          width={580}
-          centered
-          styles={{ body: { maxHeight: '78vh', overflowY: 'auto' } }}
+          width={660}
+          style={{ top: 32 }}
+          styles={{ body: { maxHeight: 'calc(100vh - 150px)', overflowY: 'auto' } }}
         >
           <form onSubmit={handleSaveEditPost} className="space-y-4 pt-2">
             {(channelsQuery.data?.length ?? 0) > 0 && (

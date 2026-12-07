@@ -39,12 +39,6 @@ export function useAdminDashboard() {
   >(null);
   const [sellerRejectReason, setSellerRejectReason] = useState("");
 
-  // Admin Modal Create Channel
-  const [showChannelModal, setShowChannelModal] = useState(false);
-  const [newBoxName, setNewBoxName] = useState("");
-  const [newBoxDesc, setNewBoxDesc] = useState("");
-  const [newBoxCategory, setNewBoxCategory] = useState("BUILD_PC");
-
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [adminErrorState, setAdminError] = useState<string | null>(null);
 
@@ -123,9 +117,9 @@ export function useAdminDashboard() {
     queryKey: adminQueryKeys.forumThreads("all"),
     enabled: canLoadAdminData,
     queryFn: async () => {
-      const response = await communityApi.getPosts<{
+      const response = await adminApi.getCommunityPosts<{
         content: ForumThreadItem[];
-      }>({ size: 50, sort: "latest" });
+      }>({ size: 100, sort: "latest" });
       return response.success ? (response.data?.content ?? []) : [];
     },
   });
@@ -300,73 +294,32 @@ export function useAdminDashboard() {
       ]);
     },
   });
-  const deleteChannelMutation = useMutation({
-    mutationFn: (channelId: string) => adminApi.deleteCommunityChannel(channelId),
-    onSuccess: async (response) => {
+  const toggleHideThreadMutation = useMutation({
+    mutationFn: (threadId: string) =>
+      adminApi.toggleHideCommunityPost<ForumThreadItem>(threadId),
+    onSuccess: async (response, threadId) => {
       if (!response.success) return;
       await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: adminQueryKeys.forumThreadsRoot,
+        }),
         queryClient.invalidateQueries({
           queryKey: adminQueryKeys.forumChannels(),
         }),
         queryClient.invalidateQueries({
+          queryKey: communityQueryKeys.threadsRoot,
+        }),
+        queryClient.invalidateQueries({
           queryKey: communityQueryKeys.channels(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: communityQueryKeys.thread(threadId),
         }),
       ]);
     },
   });
-  const createChannelMutation = useMutation({
-    mutationFn: (payload: {
-      name: string;
-      description: string;
-      categoryName?: string;
-    }) => adminApi.createCommunityChannel<ChannelItem>(payload),
-    onSuccess: (response) =>
-      response.success
-        ? Promise.all([
-            queryClient.invalidateQueries({
-              queryKey: adminQueryKeys.forumChannels(),
-            }),
-            queryClient.invalidateQueries({
-              queryKey: communityQueryKeys.channels(),
-            }),
-            queryClient.invalidateQueries({
-              queryKey: adminQueryKeys.forumThreadsRoot,
-            }),
-          ])
-        : undefined,
-  });
-  const updateChannelMutation = useMutation({
-    mutationFn: ({
-      channelId,
-      name,
-      description,
-    }: {
-      channelId: string;
-      name: string;
-      description: string;
-    }) => adminApi.updateCommunityChannel<ChannelItem>(channelId, { name, description }),
-    onSuccess: (response) =>
-      response.success
-        ? Promise.all([
-            queryClient.invalidateQueries({
-              queryKey: adminQueryKeys.forumChannels(),
-            }),
-            queryClient.invalidateQueries({
-              queryKey: communityQueryKeys.channels(),
-            }),
-            queryClient.invalidateQueries({
-              queryKey: adminQueryKeys.forumThreadsRoot,
-            }),
-            queryClient.invalidateQueries({
-              queryKey: communityQueryKeys.threadsRoot,
-            }),
-          ])
-        : undefined,
-  });
   const sellerActionLoading =
     approveSellerMutation.isPending || rejectSellerMutation.isPending;
-  const creatingBox = createChannelMutation.isPending;
-  const updatingBox = updateChannelMutation.isPending;
 
   const stats = statsQuery.data ?? null;
   const users = usersQuery.data ?? [];
@@ -726,83 +679,19 @@ export function useAdminDashboard() {
     }
   };
 
-  const handleDeleteChannel = async (
-    channelId: string,
-    channelName: string,
-  ) => {
-    Modal.confirm({
-      title: `Xóa chuyên mục "${channelName}"?`,
-      content: "Chỉ có thể xóa chuyên mục chưa có bài viết nào.",
-      okText: "Xóa chuyên mục",
-      cancelText: "Hủy",
-      okButtonProps: { danger: true },
-      centered: true,
-      onOk: async () => {
-        try {
-          const res = await deleteChannelMutation.mutateAsync(channelId);
-          if (res.success) {
-            const msg = "Đã xóa chuyên mục thành công.";
-            setActionSuccess(msg);
-            message.success(msg);
-          }
-        } catch (error) {
-          message.error(getErrorMessage(error, "Không thể xóa chuyên mục."));
-        }
-      },
-    });
-  };
-
-  const handleCreateBoxChannel = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newBoxName.trim()) {
-      message.error("Vui lòng nhập tên chuyên mục.");
-      return;
-    }
-
+  // Ẩn hoặc hiện lại bài viết cộng đồng trong trang kiểm duyệt Admin
+  const handleToggleHideThread = async (postId: string) => {
     try {
-      const res = await createChannelMutation.mutateAsync({
-        name: newBoxName.trim(),
-        description: newBoxDesc.trim(),
-      });
-
-      if (res.success && res.data) {
-        const msg = "Tạo chuyên mục mới thành công.";
-        setActionSuccess(msg);
-        message.success(msg);
-        setShowChannelModal(false);
-        setNewBoxName("");
-        setNewBoxDesc("");
-      }
-    } catch (error) {
-      message.error(getErrorMessage(error, "Tạo chuyên mục thất bại."));
-    }
-  };
-
-  const handleUpdateBoxChannel = async (
-    channelId: string,
-    name: string,
-    description: string,
-  ): Promise<boolean> => {
-    if (!name.trim()) {
-      message.error("Tên chuyên mục không được để trống.");
-      return false;
-    }
-    try {
-      const res = await updateChannelMutation.mutateAsync({
-        channelId,
-        name: name.trim(),
-        description: description.trim(),
-      });
+      const res = await toggleHideThreadMutation.mutateAsync(postId);
       if (res.success) {
-        const msg = "Cập nhật chuyên mục thành công.";
+        const msg = res.message || "Đã cập nhật trạng thái hiển thị bài viết.";
         setActionSuccess(msg);
         message.success(msg);
-        return true;
       }
-      return false;
     } catch (error) {
-      message.error(getErrorMessage(error, "Cập nhật chuyên mục thất bại."));
-      return false;
+      message.error(
+        getErrorMessage(error, "Không thể cập nhật trạng thái ẩn/hiện bài viết."),
+      );
     }
   };
 
@@ -835,16 +724,6 @@ export function useAdminDashboard() {
     channels,
     threads,
     loadingForum,
-    showChannelModal,
-    setShowChannelModal,
-    newBoxName,
-    setNewBoxName,
-    newBoxDesc,
-    setNewBoxDesc,
-    newBoxCategory,
-    setNewBoxCategory,
-    creatingBox,
-    updatingBox,
     actionSuccess,
     adminAccess,
     verifiedRole,
@@ -863,8 +742,6 @@ export function useAdminDashboard() {
     handleDeleteReportedListing,
     handleDeleteThread,
     handleTogglePinThread,
-    handleDeleteChannel,
-    handleCreateBoxChannel,
-    handleUpdateBoxChannel,
+    handleToggleHideThread,
   };
 }

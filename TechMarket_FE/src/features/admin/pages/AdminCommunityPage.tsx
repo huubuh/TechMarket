@@ -1,85 +1,68 @@
 import { useMemo, useState } from "react";
 import Link from "@/components/ui/Link";
 import {
+  Eye,
+  EyeOff,
   Hash,
   Loader2,
   MessageCircle,
-  Pencil,
   Pin,
-  PlusCircle,
   Search,
-  Trash2,
 } from "lucide-react";
 import {
   Button,
   Input,
-  Modal,
   Table,
   type TableColumnsType,
 } from "@/components/ui/antd";
-import type { ChannelItem, ForumThreadItem } from "../types";
+import type { ForumThreadItem } from "../types";
 import { useAdminWorkspace } from "../hooks/useAdminWorkspace";
 
+type VisibilityFilter = "ALL" | "VISIBLE" | "HIDDEN";
+
+// Trang kiểm duyệt cộng đồng cho Admin: lọc theo chuyên mục cố định, ghim / ẩn / xóa bài viết
 export default function AdminCommunityPage() {
   const {
     channels,
     threads,
     loadingForum,
-    showChannelModal,
-    setShowChannelModal,
-    newBoxName,
-    setNewBoxName,
-    newBoxDesc,
-    setNewBoxDesc,
-    creatingBox,
-    updatingBox,
     handleDeleteThread,
     handleTogglePinThread,
-    handleDeleteChannel,
-    handleCreateBoxChannel,
-    handleUpdateBoxChannel,
+    handleToggleHideThread,
   } = useAdminWorkspace();
 
   const [channelFilter, setChannelFilter] = useState<string>("ALL");
+  const [visibilityFilter, setVisibilityFilter] =
+    useState<VisibilityFilter>("ALL");
   const [postKeyword, setPostKeyword] = useState("");
-  const [editingChannel, setEditingChannel] = useState<ChannelItem | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editDesc, setEditDesc] = useState("");
 
-  const openCreateModal = () => {
-    setNewBoxName("");
-    setNewBoxDesc("");
-    setShowChannelModal(true);
-  };
-
-  const openEditModal = (channel: ChannelItem) => {
-    setEditingChannel(channel);
-    setEditName(channel.name);
-    setEditDesc(channel.description ?? "");
-  };
-
-  const closeEditModal = () => {
-    if (updatingBox) return;
-    setEditingChannel(null);
-    setEditName("");
-    setEditDesc("");
-  };
-
-  const submitEditChannel = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingChannel) return;
-    const ok = await handleUpdateBoxChannel(editingChannel.id, editName, editDesc);
-    if (ok) {
-      setEditingChannel(null);
-      setEditName("");
-      setEditDesc("");
+  // Đếm tổng bài viết (gồm cả bài ẩn) theo từng chuyên mục để hiển thị trên dải chip lọc
+  const channelCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const thread of threads) {
+      if (thread.channelId) {
+        map.set(thread.channelId, (map.get(thread.channelId) ?? 0) + 1);
+      }
     }
-  };
+    return map;
+  }, [threads]);
 
+  const hiddenCount = useMemo(
+    () => threads.filter((t) => Boolean(t.isHidden)).length,
+    [threads],
+  );
+
+  // Lọc danh sách bài viết theo chuyên mục, trạng thái hiển thị và từ khóa
   const filteredThreads = useMemo(() => {
     const kw = postKeyword.trim().toLowerCase();
     return threads.filter((thread) => {
       if (channelFilter !== "ALL" && thread.channelId !== channelFilter) {
+        return false;
+      }
+      if (visibilityFilter === "VISIBLE" && thread.isHidden) {
+        return false;
+      }
+      if (visibilityFilter === "HIDDEN" && !thread.isHidden) {
         return false;
       }
       if (!kw) return true;
@@ -89,7 +72,7 @@ export default function AdminCommunityPage() {
         thread.channelName.toLowerCase().includes(kw)
       );
     });
-  }, [threads, channelFilter, postKeyword]);
+  }, [threads, channelFilter, visibilityFilter, postKeyword]);
 
   const threadColumns: TableColumnsType<ForumThreadItem> = [
     {
@@ -98,14 +81,24 @@ export default function AdminCommunityPage() {
       key: "title",
       render: (title: string, thread) => (
         <div className="max-w-md space-y-1">
-          <div className="flex items-center gap-1.5">
-            {thread.isPinned && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {thread.isHidden && (
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200/70">
+                <EyeOff className="h-3 w-3" />
+                Đã ẩn
+              </span>
+            )}
+            {thread.isPinned && !thread.isHidden && (
               <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700">
                 <Pin className="h-3 w-3" />
                 Ghim
               </span>
             )}
-            <span className="line-clamp-1 font-semibold text-slate-900">
+            <span
+              className={`line-clamp-1 font-semibold ${
+                thread.isHidden ? "text-slate-400 line-through" : "text-slate-900"
+              }`}
+            >
               {title}
             </span>
           </div>
@@ -140,20 +133,39 @@ export default function AdminCommunityPage() {
       key: "actions",
       align: "right",
       render: (_value, thread) => (
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-1.5">
           <Link
             href={`/community/thread/${thread.id}`}
             target="_blank"
             rel="noreferrer"
-            className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+            className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
           >
             Xem
           </Link>
           <Button
             size="small"
+            disabled={Boolean(thread.isHidden)}
+            title={
+              thread.isHidden
+                ? "Cần hiện bài viết trước khi ghim"
+                : undefined
+            }
             onClick={() => handleTogglePinThread(thread.id)}
           >
             {thread.isPinned ? "Bỏ ghim" : "Ghim"}
+          </Button>
+          <Button
+            size="small"
+            onClick={() => handleToggleHideThread(thread.id)}
+            icon={
+              thread.isHidden ? (
+                <Eye className="h-3.5 w-3.5" />
+              ) : (
+                <EyeOff className="h-3.5 w-3.5" />
+              )
+            }
+          >
+            {thread.isHidden ? "Hiện" : "Ẩn"}
           </Button>
           <Button
             danger
@@ -169,334 +181,132 @@ export default function AdminCommunityPage() {
   ];
 
   return (
-    <>
-      <div className="admin-panel min-w-0 space-y-6 rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <MessageCircle className="h-5 w-5 text-slate-700" />
-              <span>Quản lý cộng đồng</span>
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Tạo, chỉnh sửa chuyên mục thảo luận, ghim bài nổi bật và xử lý bài viết vi phạm.
-            </p>
-          </div>
-
-          <Button
-            type="primary"
-            onClick={openCreateModal}
-            className="shrink-0"
-            icon={<PlusCircle className="h-4 w-4" />}
-          >
-            Tạo chuyên mục
-          </Button>
-        </div>
-
-        {/* Danh sách chuyên mục dạng card dễ quản lý */}
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Chuyên mục cộng đồng ({channels.length})
-            </h3>
-            {channelFilter !== "ALL" && (
-              <button
-                type="button"
-                onClick={() => setChannelFilter("ALL")}
-                className="text-xs font-medium text-cyan-700 hover:underline"
-              >
-                Xem tất cả bài viết ({threads.length})
-              </button>
-            )}
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => setChannelFilter("ALL")}
-              className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition ${
-                channelFilter === "ALL"
-                  ? "border-slate-900 bg-slate-900 text-white shadow-sm"
-                  : "border-slate-200 bg-slate-50/70 text-slate-800 hover:border-slate-300 hover:bg-slate-50"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-sm font-semibold">
-                  <Hash className="h-4 w-4 opacity-70" />
-                  Tất cả chuyên mục
-                </span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    channelFilter === "ALL"
-                      ? "bg-white/15 text-white"
-                      : "bg-slate-200/80 text-slate-700"
-                  }`}
-                >
-                  {threads.length} bài
-                </span>
-              </div>
-              <p
-                className={`mt-1.5 line-clamp-2 text-xs ${
-                  channelFilter === "ALL" ? "text-slate-300" : "text-slate-500"
-                }`}
-              >
-                Hiển thị toàn bộ bài viết đang có trong cộng đồng.
-              </p>
-            </button>
-
-            {channels.map((chan) => {
-              const isActive = channelFilter === chan.id;
-              const postCount = chan.postCount ?? 0;
-              return (
-                <div
-                  key={chan.id}
-                  onClick={() => setChannelFilter(chan.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setChannelFilter(chan.id);
-                    }
-                  }}
-                  className={`group flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 transition ${
-                    isActive
-                      ? "border-slate-900 bg-slate-900 text-white shadow-sm"
-                      : "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50/70"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <Hash
-                          className={`h-4 w-4 shrink-0 ${
-                            isActive ? "text-slate-300" : "text-slate-400"
-                          }`}
-                        />
-                        <span className="truncate text-sm font-semibold">
-                          {chan.name}
-                        </span>
-                      </div>
-                      <p
-                        className={`mt-1 line-clamp-2 text-xs ${
-                          isActive ? "text-slate-300" : "text-slate-500"
-                        }`}
-                      >
-                        {chan.description || "Chưa có mô tả cho chuyên mục này."}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        isActive
-                          ? "bg-white/15 text-white"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {postCount} bài
-                    </span>
-                  </div>
-
-                  <div
-                    className={`mt-3 flex items-center justify-end gap-1.5 border-t pt-2.5 ${
-                      isActive ? "border-white/15" : "border-slate-100"
-                    }`}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(chan)}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition ${
-                        isActive
-                          ? "bg-white/10 text-white hover:bg-white/20"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                      }`}
-                    >
-                      <Pencil className="h-3 w-3" />
-                      Sửa
-                    </button>
-
-                    {postCount === 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteChannel(chan.id, chan.name)}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition ${
-                          isActive
-                            ? "bg-red-500/20 text-red-100 hover:bg-red-500/35"
-                            : "bg-red-50 text-red-600 hover:bg-red-100"
-                        }`}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        Xóa
-                      </button>
-                    ) : (
-                      <span
-                        title="Chỉ xóa được chuyên mục chưa có bài viết"
-                        className={`inline-flex cursor-not-allowed items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium opacity-50 ${
-                          isActive
-                            ? "bg-white/10 text-slate-300"
-                            : "bg-slate-100 text-slate-400"
-                        }`}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        Xóa
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Tìm kiếm + Bảng bài viết */}
-        <div className="space-y-3 border-t border-slate-100 pt-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h3 className="text-sm font-semibold text-slate-900">
-              Bài viết kiểm duyệt ({filteredThreads.length})
-            </h3>
-            <div className="w-full sm:w-72">
-              <Input
-                allowClear
-                prefix={<Search className="h-4 w-4 text-slate-400" />}
-                placeholder="Tìm tiêu đề hoặc tác giả..."
-                value={postKeyword}
-                onChange={(e) => setPostKeyword(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {loadingForum ? (
-            <div className="flex items-center justify-center gap-2 p-12 text-xs font-semibold text-slate-500">
-              <Loader2 className="h-5 w-5 animate-spin text-slate-600" />
-              Đang tải danh sách bài viết cộng đồng...
-            </div>
-          ) : filteredThreads.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs font-medium text-slate-400">
-              Không tìm thấy bài viết nào phù hợp.
-            </div>
-          ) : (
-            <Table<ForumThreadItem>
-              rowKey="id"
-              size="middle"
-              pagination={{ pageSize: 15 }}
-              scroll={{ x: "max-content" }}
-              columns={threadColumns}
-              dataSource={filteredThreads}
-            />
-          )}
-        </div>
+    <div className="admin-panel min-w-0 space-y-5 rounded-[12px] border border-slate-200 bg-white p-5 sm:p-6">
+      <div>
+        <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+          <MessageCircle className="h-5 w-5 text-slate-700" />
+          <span>Kiểm duyệt cộng đồng</span>
+        </h2>
+        <p className="mt-0.5 text-xs text-slate-500">
+          Ghim bài viết hữu ích lên đầu chuyên mục, ẩn tạm hoặc xóa bài viết vi phạm tiêu chuẩn cộng đồng.
+        </p>
       </div>
 
-      {/* Modal tạo chuyên mục mới (chỉ Tên + Mô tả) */}
-      {showChannelModal && (
-        <Modal
-          open
-          title={
-            <span className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-              <PlusCircle className="h-5 w-5 text-slate-700" />
-              Tạo chuyên mục cộng đồng
-            </span>
-          }
-          onCancel={() => setShowChannelModal(false)}
-          footer={null}
-          width={460}
-          centered
+      {/* Dải chip lọc chuyên mục cố định gọn gàng */}
+      <div className="flex flex-wrap items-center gap-2 border-y border-slate-100 py-3">
+        <button
+          type="button"
+          onClick={() => setChannelFilter("ALL")}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            channelFilter === "ALL"
+              ? "border-slate-900 bg-slate-900 text-white"
+              : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+          }`}
         >
-          <form onSubmit={handleCreateBoxChannel} className="space-y-4 pt-2 text-sm">
-            <div className="space-y-1.5">
-              <label className="block font-semibold text-slate-700">
-                Tên chuyên mục *
-              </label>
-              <Input
-                required
-                autoFocus
-                maxLength={100}
-                placeholder="VD: Góc chia sẻ cấu hình & Benchmark"
-                value={newBoxName}
-                onChange={(e) => setNewBoxName(e.target.value)}
-              />
-            </div>
+          <Hash className="h-3.5 w-3.5 opacity-70" />
+          <span>Tất cả chuyên mục</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+              channelFilter === "ALL"
+                ? "bg-white/20 text-white"
+                : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {threads.length}
+          </span>
+        </button>
 
-            <div className="space-y-1.5">
-              <label className="block font-semibold text-slate-700">
-                Mô tả chuyên mục
-              </label>
-              <Input.TextArea
-                rows={3}
-                maxLength={300}
-                showCount
-                placeholder="Mô tả ngắn gọn nội dung thảo luận của chuyên mục..."
-                value={newBoxDesc}
-                onChange={(e) => setNewBoxDesc(e.target.value)}
-              />
-            </div>
+        {channels.map((chan) => {
+          const isActive = channelFilter === chan.id;
+          const count = channelCounts.get(chan.id) ?? 0;
+          return (
+            <button
+              key={chan.id}
+              type="button"
+              onClick={() => setChannelFilter(chan.id)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                isActive
+                  ? "border-slate-900 bg-slate-900 text-white"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+              }`}
+            >
+              <span>{chan.name}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                  isActive
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button htmlType="button" onClick={() => setShowChannelModal(false)}>
-                Hủy
-              </Button>
-              <Button type="primary" htmlType="submit" loading={creatingBox}>
-                {creatingBox ? "Đang tạo..." : "Tạo chuyên mục"}
-              </Button>
+      {/* Thanh lọc trạng thái hiển thị + ô tìm kiếm */}
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Bài viết ({filteredThreads.length})
+            </h3>
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
+              {(
+                [
+                  { key: "ALL", label: "Tất cả" },
+                  { key: "VISIBLE", label: "Đang hiển thị" },
+                  { key: "HIDDEN", label: `Đã ẩn (${hiddenCount})` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setVisibilityFilter(opt.key)}
+                  className={`rounded-md px-2.5 py-1 transition ${
+                    visibilityFilter === opt.key
+                      ? "bg-white font-semibold text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
-          </form>
-        </Modal>
-      )}
+          </div>
 
-      {/* Modal chỉnh sửa chuyên mục */}
-      {editingChannel && (
-        <Modal
-          open
-          title={
-            <span className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-              <Pencil className="h-4 w-4 text-slate-700" />
-              Chỉnh sửa chuyên mục
-            </span>
-          }
-          onCancel={closeEditModal}
-          footer={null}
-          width={460}
-          centered
-        >
-          <form onSubmit={submitEditChannel} className="space-y-4 pt-2 text-sm">
-            <div className="space-y-1.5">
-              <label className="block font-semibold text-slate-700">
-                Tên chuyên mục *
-              </label>
-              <Input
-                required
-                autoFocus
-                maxLength={100}
-                placeholder="Nhập tên chuyên mục..."
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-              />
-            </div>
+          <div className="w-full sm:w-72">
+            <Input
+              allowClear
+              prefix={<Search className="h-4 w-4 text-slate-400" />}
+              placeholder="Tìm tiêu đề hoặc tác giả..."
+              value={postKeyword}
+              onChange={(e) => setPostKeyword(e.target.value)}
+            />
+          </div>
+        </div>
 
-            <div className="space-y-1.5">
-              <label className="block font-semibold text-slate-700">
-                Mô tả chuyên mục
-              </label>
-              <Input.TextArea
-                rows={3}
-                maxLength={300}
-                showCount
-                placeholder="Mô tả ngắn gọn nội dung thảo luận..."
-                value={editDesc}
-                onChange={(e) => setEditDesc(e.target.value)}
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button htmlType="button" disabled={updatingBox} onClick={closeEditModal}>
-                Hủy
-              </Button>
-              <Button type="primary" htmlType="submit" loading={updatingBox}>
-                {updatingBox ? "Đang lưu..." : "Lưu thay đổi"}
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      )}
-    </>
+        {loadingForum ? (
+          <div className="flex items-center justify-center gap-2 p-12 text-xs font-semibold text-slate-500">
+            <Loader2 className="h-5 w-5 animate-spin text-slate-600" />
+            Đang tải danh sách bài viết cộng đồng...
+          </div>
+        ) : filteredThreads.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs font-medium text-slate-400">
+            Không tìm thấy bài viết nào phù hợp.
+          </div>
+        ) : (
+          <Table<ForumThreadItem>
+            rowKey="id"
+            size="middle"
+            pagination={{ pageSize: 15 }}
+            scroll={{ x: "max-content" }}
+            columns={threadColumns}
+            dataSource={filteredThreads}
+          />
+        )}
+      </div>
+    </div>
   );
 }

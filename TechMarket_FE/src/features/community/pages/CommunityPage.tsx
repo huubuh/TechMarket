@@ -9,22 +9,23 @@ import { Button as UiButton } from '@/components/ui/button';
 import { LoadingState } from '@/components/ui/loading-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import ImageUpload from '@/components/ui/ImageUpload';
-import { Button, Input, Modal, Select, message } from '@/components/ui/antd';
+import { Modal, message } from '@/components/ui/antd';
 import {
   CheckCircle2,
   Clock,
   Cpu,
   Eye,
   Flame,
+  Image as ImageIcon,
   Laptop,
   LayoutGrid,
   Loader2,
   MessageCircle,
+  Package,
   Pin,
   PlusCircle,
   Scale,
   ShieldCheck,
-  Sparkles,
   ThumbsUp,
   Wrench,
 } from 'lucide-react';
@@ -51,10 +52,6 @@ function getChannelIcon(iconKey?: string | null, categoryName?: string) {
   if (key.includes('laptop') || key.includes('gear')) return Laptop;
   if (key.includes('shield') || key.includes('tip')) return ShieldCheck;
   return MessageCircle;
-}
-
-function openAiAssistant(prompt?: string) {
-  window.dispatchEvent(new CustomEvent('techmarket:open-ai-assistant', { detail: { prompt } }));
 }
 
 export default function CommunityPage() {
@@ -210,29 +207,24 @@ export default function CommunityPage() {
   return (
     <div className="min-h-screen bg-tm-page px-4 py-6 text-slate-900 sm:px-6 lg:py-8">
       <div className="marketplace-container space-y-6">
-        {/* Header */}
-        <header className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="space-y-1.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Cộng đồng TechMarket</h1>
-            <p className="max-w-2xl text-sm leading-6 text-slate-500">
-              Chọn chuyên mục phù hợp để hỏi đáp build PC theo ngân sách, đánh giá linh kiện, kiểm tra tương thích hoặc
-              đính kèm sản phẩm trên sàn để nhờ cộng đồng góp ý.
+        {/* Tiêu đề gọn + 1 nút Tạo bài viết nổi bật */}
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              Cộng đồng TechMarket
+            </h1>
+            <p className="max-w-2xl text-sm text-slate-500">
+              Hỏi đáp cấu hình PC, đánh giá linh kiện, kiểm tra tương thích và trao đổi kinh nghiệm mua bán.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => openAiAssistant('Tư vấn giúp mình một cấu hình PC tối ưu theo ngân sách')}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-ai-border bg-ai-button px-4 text-sm font-semibold text-ai-accent transition hover:bg-ai-button-hover"
-            >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Hỏi AI Mortal
-            </button>
-            <UiButton type="button" onClick={() => handleOpenCreateModal()} className="h-10 rounded-xl px-4">
-              <PlusCircle className="h-4 w-4" aria-hidden="true" />
-              Tạo bài viết
-            </UiButton>
-          </div>
+          <UiButton
+            type="button"
+            onClick={() => handleOpenCreateModal(selectedChannelId || undefined)}
+            className="h-10 shrink-0 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800"
+          >
+            <PlusCircle className="h-4 w-4" aria-hidden="true" />
+            Tạo bài viết
+          </UiButton>
         </header>
 
         {actionSuccess && (
@@ -245,67 +237,40 @@ export default function CommunityPage() {
           </div>
         )}
 
-        {/* Channels Grid */}
-        <section aria-labelledby="community-channels-heading" className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 id="community-channels-heading" className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-              Chuyên mục thảo luận
-            </h2>
-            {selectedChannel && (
-              <button
-                type="button"
-                onClick={() => setSelectedChannelId('')}
-                className="text-xs font-medium text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline"
-              >
-                Xem tất cả chuyên mục
-              </button>
-            )}
-          </div>
+        {/* Dải nút lọc chuyên mục cố định gọn gàng (Kiểu A) */}
+        <section aria-labelledby="community-channels-heading">
+          <h2 id="community-channels-heading" className="sr-only">
+            Chuyên mục thảo luận
+          </h2>
 
           {channelsQuery.isPending ? (
-            <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
+            <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin text-slate-600" aria-hidden="true" />
               Đang tải danh sách chuyên mục...
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {/* All Posts Card */}
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 aria-pressed={selectedChannelId === ''}
                 onClick={() => setSelectedChannelId('')}
-                className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
+                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                   selectedChannelId === ''
-                    ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                    : 'border-slate-200 bg-white text-slate-800 hover:border-slate-400'
+                    ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                      selectedChannelId === '' ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                      selectedChannelId === '' ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {totalPostCount} bài viết
-                  </span>
-                </div>
-                <div className="mt-3 space-y-1">
-                  <p className="text-sm font-semibold">Tất cả bài viết</p>
-                  <p
-                    className={`line-clamp-2 text-xs leading-5 ${
-                      selectedChannelId === '' ? 'text-slate-300' : 'text-slate-500'
-                    }`}
-                  >
-                    Tổng hợp các thảo luận mới nhất và nổi bật trên toàn cộng đồng TechMarket.
-                  </p>
-                </div>
+                <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Tất cả</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    selectedChannelId === ''
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {totalPostCount}
+                </span>
               </button>
 
               {channels.map((channel) => {
@@ -317,40 +282,23 @@ export default function CommunityPage() {
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => setSelectedChannelId(channel.id)}
-                    className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
+                    className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                       isActive
-                        ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                        : 'border-slate-200 bg-white text-slate-800 hover:border-slate-400'
+                        ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                          isActive ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-700'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          isActive ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {channel.postCount || 0} bài viết
-                      </span>
-                    </div>
-                    <div className="mt-3 space-y-1">
-                      <p className="text-sm font-semibold">{channel.name}</p>
-                      {channel.description && (
-                        <p
-                          className={`line-clamp-2 text-xs leading-5 ${
-                            isActive ? 'text-slate-300' : 'text-slate-500'
-                          }`}
-                        >
-                          {channel.description}
-                        </p>
-                      )}
-                    </div>
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{channel.name}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {channel.postCount || 0}
+                    </span>
                   </button>
                 );
               })}
@@ -402,19 +350,6 @@ export default function CommunityPage() {
                     Nổi bật
                   </button>
                 </div>
-
-                {selectedChannel && (
-                  <UiButton
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleOpenCreateModal(selectedChannel.id)}
-                    className="rounded-xl"
-                  >
-                    <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    Đăng vào mục này
-                  </UiButton>
-                )}
               </div>
             </div>
 
@@ -444,14 +379,6 @@ export default function CommunityPage() {
                   <PlusCircle className="h-4 w-4" aria-hidden="true" />
                   Tạo bài viết đầu tiên
                 </UiButton>
-                <button
-                  type="button"
-                  onClick={() => openAiAssistant('Tư vấn giúp mình chọn linh kiện PC phù hợp ngân sách')}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-ai-border bg-ai-button px-4 text-sm font-semibold text-ai-accent transition hover:bg-ai-button-hover"
-                >
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  Hỏi trợ lý AI ngay
-                </button>
               </div>
             </EmptyState>
           ) : (
@@ -540,97 +467,141 @@ export default function CommunityPage() {
         </section>
       </div>
 
-      {/* Create Post Modal */}
+      {/* Modal tạo bài viết: neo cố định từ phía trên (style top) để không bị giật khi tìm sản phẩm */}
       {showCreateModal && (
         <Modal
           open
           onCancel={() => setShowCreateModal(false)}
           title={
-            <div>
-              <h2 id="create-thread-title" className="text-lg font-semibold text-slate-900">
-                Tạo bài viết cộng đồng
+            <div className="pr-6">
+              <h2 id="create-thread-title" className="text-lg font-bold text-slate-900">
+                Tạo bài viết mới
               </h2>
-              <p className="text-sm font-normal text-slate-500">
-                Đặt câu hỏi tư vấn, đánh giá phần cứng hoặc đính kèm tin đăng trên sàn để nhờ góp ý.
+              <p className="mt-0.5 text-xs font-normal text-slate-500">
+                Chia sẻ câu hỏi, đánh giá phần cứng hoặc đính kèm sản phẩm trên sàn để mọi người cùng góp ý.
               </p>
             </div>
           }
           footer={null}
-          width={580}
-          centered
-          styles={{ body: { maxHeight: '78vh', overflowY: 'auto' } }}
+          width={660}
+          style={{ top: 32 }}
+          styles={{
+            body: { maxHeight: 'calc(100vh - 150px)', overflowY: 'auto', paddingTop: 8 },
+          }}
         >
-          <form onSubmit={handleCreatePost} className="space-y-4 pt-2">
-            <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-              Bài viết cộng đồng luôn hiển thị bằng tài khoản cá nhân của bạn.
-            </p>
-
-            <div className="space-y-1.5">
-              <label htmlFor="thread-channel" className="text-sm font-medium text-slate-700">
-                Chuyên mục <span className="text-red-500">*</span>
-              </label>
-              <Select
-                className="w-full"
-                id="thread-channel"
-                value={postChannelId}
-                onChange={(channelId: string) => setPostChannelId(channelId)}
-                options={channels.map((channel) => ({
-                  value: channel.id,
-                  label: channel.name,
-                }))}
-              />
+          <form onSubmit={handleCreatePost} className="space-y-5">
+            {/* Chọn chuyên mục bằng chip trực quan */}
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Chọn chuyên mục <span className="text-red-500">*</span>
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {channels.map((channel) => {
+                  const selected = (postChannelId || channels[0]?.id) === channel.id;
+                  const Icon = getChannelIcon(channel.iconUrl, channel.categoryName);
+                  return (
+                    <button
+                      key={channel.id}
+                      type="button"
+                      onClick={() => setPostChannelId(channel.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                        selected
+                          ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{channel.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="thread-title" className="text-sm font-medium text-slate-700">
-                Tiêu đề <span className="text-red-500">*</span>
-              </label>
-              <Input
-                id="thread-title"
-                required
-                maxLength={200}
-                placeholder="Ví dụ: Ngân sách 18 triệu nên build i5-12400F + RTX 4060 hay Ryzen 5 5600?"
-                value={newTitle}
-                onChange={(event) => setNewTitle(event.target.value)}
-              />
+            {/* Tiêu đề & Nội dung */}
+            <div className="space-y-3.5">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="thread-title" className="text-sm font-semibold text-slate-800">
+                    Tiêu đề <span className="text-red-500">*</span>
+                  </label>
+                  <span className="text-[11px] text-slate-400">{newTitle.length}/200</span>
+                </div>
+                <input
+                  id="thread-title"
+                  type="text"
+                  required
+                  maxLength={200}
+                  placeholder="VD: Ngân sách 18 triệu nên build i5-12400F + RTX 4060 hay Ryzen 5 5600?"
+                  value={newTitle}
+                  onChange={(event) => setNewTitle(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-900"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="thread-content" className="text-sm font-semibold text-slate-800">
+                    Nội dung chi tiết <span className="text-red-500">*</span>
+                  </label>
+                  <span className="text-[11px] text-slate-400">{newContent.length}/5000</span>
+                </div>
+                <textarea
+                  id="thread-content"
+                  rows={5}
+                  required
+                  maxLength={5000}
+                  placeholder="Mô tả rõ nhu cầu sử dụng, ngân sách, cấu hình hiện tại hoặc câu hỏi bạn cần cộng đồng hỗ trợ..."
+                  value={newContent}
+                  onChange={(event) => setNewContent(event.target.value)}
+                  className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm leading-6 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-900"
+                />
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="thread-content" className="text-sm font-medium text-slate-700">
-                Nội dung chi tiết <span className="text-red-500">*</span>
-              </label>
-              <Input.TextArea
-                id="thread-content"
-                rows={5}
-                required
-                maxLength={5000}
-                placeholder="Mô tả rõ nhu cầu sử dụng, ngân sách dự kiến, cấu hình hiện tại hoặc câu hỏi bạn cần cộng đồng hỗ trợ..."
-                value={newContent}
-                onChange={(event) => setNewContent(event.target.value)}
-              />
+            {/* Khu vực đính kèm tùy chọn gọn gàng */}
+            <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+              <div className="space-y-2">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <Package className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  Đính kèm sản phẩm đang bán trên sàn
+                  <span className="font-normal text-slate-400">(không bắt buộc)</span>
+                </p>
+                <ListingPickerField value={linkedListing} onChange={setLinkedListing} />
+              </div>
+
+              <div className="space-y-2 border-t border-slate-200/70 pt-3.5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <ImageIcon className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  Ảnh minh họa
+                  <span className="font-normal text-slate-400">(tối đa 1 ảnh, không bắt buộc)</span>
+                </p>
+                <ImageUpload images={newImages} onChange={setNewImages} maxFiles={1} />
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium text-slate-700">
-                Đính kèm sản phẩm đang bán trên sàn <span className="font-normal text-slate-400">(không bắt buộc)</span>
+            {/* Footer thao tác */}
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-slate-400">
+                Hiển thị dưới tên tài khoản cá nhân của bạn.
               </p>
-              <ListingPickerField value={linkedListing} onChange={setLinkedListing} />
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium text-slate-700">
-                Ảnh minh họa <span className="font-normal text-slate-400">(không bắt buộc)</span>
-              </p>
-              <ImageUpload images={newImages} onChange={setNewImages} maxFiles={1} />
-            </div>
-
-            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-              <Button htmlType="button" onClick={() => setShowCreateModal(false)}>
-                Hủy
-              </Button>
-              <Button type="primary" htmlType="submit" loading={submittingPost}>
-                {submittingPost ? 'Đang đăng...' : 'Đăng bài viết'}
-              </Button>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingPost}
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {submittingPost && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  {submittingPost ? 'Đang đăng...' : 'Đăng bài viết'}
+                </button>
+              </div>
             </div>
           </form>
         </Modal>

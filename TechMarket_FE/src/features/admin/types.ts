@@ -175,6 +175,7 @@ export interface ForumThreadItem {
   likeCount?: number;
   commentCount: number;
   isPinned?: boolean;
+  isHidden?: boolean;
   createdAt: string;
 }
 
