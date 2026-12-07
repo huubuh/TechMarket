@@ -2,8 +2,8 @@ import type { ListingCardItem } from '@/features/listing/components/ListingCard'
 import { getSpecSummary } from '@/features/listing/utils/listingSearchUtils';
 import { conditionLabel } from '@/features/listing/config/listingFormConfig';
 import { formatPrice } from '@/lib/format';
-import type { PcBuilderCheckResponse } from '../services/pcBuilderApi';
 
+/** Escape ký tự đặc biệt HTML để tránh lỗi hiển thị khi tạo phiếu báo giá. */
 function escapeHtml(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
   return String(value)
@@ -17,34 +17,29 @@ function escapeHtml(value: string | number | null | undefined): string {
 export interface PcQuoteRow {
   slotLabel: string;
   item: ListingCardItem;
+  quantity: number;
 }
 
 export interface PcBuildQuotePayload {
   rows: PcQuoteRow[];
   totalAmount: number;
   budget: number | null;
-  report: PcBuilderCheckResponse | null;
 }
 
-const STATUS_BADGE: Record<string, { label: string; color: string; bg: string }> = {
-  PASS: { label: 'ĐẠT', color: '#047857', bg: '#ecfdf5' },
-  FAIL: { label: 'XUNG ĐỘT', color: '#be123c', bg: '#fff1f2' },
-  WARN: { label: 'LƯU Ý', color: '#b45309', bg: '#fffbeb' },
-  UNKNOWN: { label: 'THIẾU TT', color: '#475569', bg: '#f1f5f9' },
-};
-
-/** Xuất phiếu báo giá cấu hình PC (In / Lưu PDF) qua iframe ẩn. */
-export function printPcBuildQuote({ rows, totalAmount, budget, report }: PcBuildQuotePayload) {
+/** Xuất phiếu báo giá cấu hình PC (In / Lưu PDF) có cột số lượng và thành tiền qua iframe ẩn. */
+export function printPcBuildQuote({ rows, totalAmount, budget }: PcBuildQuotePayload) {
   if (rows.length === 0) return;
 
   const createdTime = new Date().toLocaleString('vi-VN');
   const quoteCode = `PC-${Date.now().toString().slice(-6)}`;
   const overBudget = budget !== null && totalAmount > budget;
+  const totalQuantity = rows.reduce((sum, entry) => sum + entry.quantity, 0);
 
   const itemRowsHtml = rows
     .map((entry, idx) => {
       const specs = getSpecSummary(entry.item.categorySlug, entry.item.specifications);
       const cond = conditionLabel(entry.item.itemCondition);
+      const lineTotal = (entry.item.price || 0) * entry.quantity;
       return `<tr>
         <td class="center">${idx + 1}</td>
         <td><strong>${escapeHtml(entry.slotLabel)}</strong></td>
@@ -54,42 +49,12 @@ export function printPcBuildQuote({ rows, totalAmount, budget, report }: PcBuild
           ${entry.item.city ? `<div class="item-sub">Khu vực: ${escapeHtml(entry.item.city)}</div>` : ''}
         </td>
         <td class="center">${escapeHtml(cond || '—')}</td>
-        <td class="num"><strong>${escapeHtml(formatPrice(entry.item.price))}</strong></td>
+        <td class="center"><strong>${entry.quantity}</strong></td>
+        <td class="num">${escapeHtml(formatPrice(entry.item.price))}</td>
+        <td class="num"><strong>${escapeHtml(formatPrice(lineTotal))}</strong></td>
       </tr>`;
     })
     .join('');
-
-  const checks = report?.checks ?? [];
-  const checksHtml =
-    checks.length > 0
-      ? `<h2>Kết quả kiểm tra tương thích phần cứng (10 quy tắc)</h2>
-        <div class="compat-summary ${report?.compatible ? 'ok' : 'bad'}">
-          ${report?.compatible ? '✓ Cấu hình đạt kiểm tra tương thích phần cứng.' : '✕ Phát hiện xung đột phần cứng cần điều chỉnh trước khi lắp ráp.'}
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 64px;">Luật</th>
-              <th style="width: 96px;">Trạng thái</th>
-              <th>Chi tiết kiểm tra</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${checks
-              .map((check) => {
-                const badge = STATUS_BADGE[check.status] ?? STATUS_BADGE.UNKNOWN;
-                return `<tr>
-                  <td class="center"><strong>${escapeHtml(check.rule)}</strong></td>
-                  <td class="center">
-                    <span class="badge" style="color:${badge.color};background:${badge.bg};">${badge.label}</span>
-                  </td>
-                  <td>${escapeHtml(check.message)}</td>
-                </tr>`;
-              })
-              .join('')}
-          </tbody>
-        </table>`
-      : '';
 
   const html = `<!doctype html>
 <html lang="vi">
@@ -119,10 +84,6 @@ export function printPcBuildQuote({ rows, totalAmount, budget, report }: PcBuild
     .totals-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12.5px; }
     .totals-row.grand { border-top: 2px solid #0f172a; margin-top: 6px; padding-top: 8px; font-size: 15px; font-weight: 700; }
     .over { color: #be123c; font-weight: 600; }
-    .compat-summary { padding: 8px 12px; border-radius: 8px; font-weight: 600; font-size: 12.5px; margin-bottom: 8px; }
-    .compat-summary.ok { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-    .compat-summary.bad { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
-    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
     .footer { margin-top: 26px; border-top: 1px dashed #cbd5e1; padding-top: 10px; font-size: 11px; color: #64748b; text-align: center; }
     @media print { body { padding: 12px; } }
   </style>
@@ -137,7 +98,7 @@ export function printPcBuildQuote({ rows, totalAmount, budget, report }: PcBuild
       <div><strong>PHIẾU BÁO GIÁ CẤU HÌNH PC</strong></div>
       <div>Mã tham khảo: <strong>${escapeHtml(quoteCode)}</strong></div>
       <div>Ngày lập: ${escapeHtml(createdTime)}</div>
-      <div>Số lượng linh kiện: <strong>${rows.length} món</strong></div>
+      <div>Tổng sản phẩm: <strong>${totalQuantity} sản phẩm (${rows.length} hạng mục)</strong></div>
     </div>
   </div>
 
@@ -145,11 +106,13 @@ export function printPcBuildQuote({ rows, totalAmount, budget, report }: PcBuild
   <table>
     <thead>
       <tr>
-        <th class="center" style="width: 44px;">STT</th>
-        <th style="width: 150px;">Hạng mục</th>
+        <th class="center" style="width: 40px;">STT</th>
+        <th style="width: 140px;">Hạng mục</th>
         <th>Tên sản phẩm & Thông số</th>
-        <th class="center" style="width: 105px;">Tình trạng</th>
-        <th class="num" style="width: 130px;">Đơn giá</th>
+        <th class="center" style="width: 90px;">Tình trạng</th>
+        <th class="center" style="width: 44px;">SL</th>
+        <th class="num" style="width: 115px;">Đơn giá</th>
+        <th class="num" style="width: 120px;">Thành tiền</th>
       </tr>
     </thead>
     <tbody>
@@ -164,7 +127,7 @@ export function printPcBuildQuote({ rows, totalAmount, budget, report }: PcBuild
       <p>• Vui lòng kiểm tra kỹ thông số và trao đổi trực tiếp với người bán trước khi đặt đơn.</p>
     </div>
     <div class="totals">
-      <div class="totals-row"><span>Số hạng mục:</span><span>${rows.length} linh kiện</span></div>
+      <div class="totals-row"><span>Số lượng sản phẩm:</span><span>${totalQuantity} món (${rows.length} hạng mục)</span></div>
       ${
         budget !== null
           ? `<div class="totals-row"><span>Ngân sách mục tiêu:</span><span>${escapeHtml(formatPrice(budget))}</span></div>
@@ -174,8 +137,6 @@ export function printPcBuildQuote({ rows, totalAmount, budget, report }: PcBuild
       <div class="totals-row grand"><span>TỔNG DỰ KIẾN:</span><span>${escapeHtml(formatPrice(totalAmount))}</span></div>
     </div>
   </div>
-
-  ${checksHtml}
 
   <div class="footer">
     Phiếu báo giá được tạo tự động từ công cụ Tự Build PC — TechMarket.AI (${escapeHtml(createdTime)}).
