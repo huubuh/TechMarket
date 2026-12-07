@@ -1,8 +1,7 @@
-import { type ChangeEvent, useEffect, useState } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   Calendar,
-  Camera,
   CheckCircle2,
   ExternalLink,
   Flag,
@@ -10,25 +9,20 @@ import {
   MapPin,
   MessageCircle,
   Package,
-  Pencil,
   Phone,
-  Plus,
   Share2,
   Star,
   Store,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { useParams } from '@/app/hooks';
 import { useAuthStore } from '@/features/auth/authStore';
-import { useActiveIdentityStore } from '@/features/identity/activeIdentityStore';
 import { Button } from '@/components/ui/button';
-import { Button as AntButton, Input, Modal, message } from '@/components/ui/antd';
+import { message } from '@/components/ui/antd';
 import Link from '@/components/ui/Link';
 import { listingApi } from '@/features/listing/services/listingApi';
 import { apiRequest } from '@/services/axiosClient';
 import { shopService } from '@/features/shop/services/shopService';
 import { shopQueryKeys } from '@/features/shop/queryKeys';
-import type { ShopData, ShopUpdatePayload } from '@/features/shop/types';
 import { reviewService } from '@/features/review/services/reviewService';
 import { reviewQueryKeys } from '@/features/review/queryKeys';
 import { formatProvinceAndWard, useProvinceDetails } from '@/features/address';
@@ -74,26 +68,13 @@ const nextPageParam = <T,>(lastPage: PageData<T>) => (lastPage.last ? undefined 
 
 export default function ShopStorefrontPage() {
   const { id: shopId = '' } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
-  const setScope = useActiveIdentityStore((state) => state.setScope);
   const isOwnShop = user?.id === shopId;
   const directoryHref = '/shops';
 
   const [activeTab, setActiveTab] = useState<'products' | 'reviews'>('products');
   const [selectedStar, setSelectedStar] = useState<number | null>(null);
-  const [editModalOpen, setEditModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
-
-  // Quick edit shop form state
-  const [shopNameDraft, setShopNameDraft] = useState('');
-  const [contactPhoneDraft, setContactPhoneDraft] = useState('');
-  const [addressDetailDraft, setAddressDetailDraft] = useState('');
-  const [descDraft, setDescDraft] = useState('');
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [editError, setEditError] = useState<string | null>(null);
 
   const shopQuery = useQuery({
     queryKey: shopQueryKeys.shop(shopId),
@@ -104,104 +85,6 @@ export default function ShopStorefrontPage() {
     },
   });
   const shop = shopQuery.data ?? null;
-
-  const myShopQuery = useQuery({
-    queryKey: ['my-shop-quick-edit', user?.id ?? 'anonymous'],
-    enabled: Boolean(isOwnShop && editModalOpen),
-    queryFn: async () => {
-      const response = await shopService.getMyShop<ShopData>();
-      return response.data ?? null;
-    },
-  });
-
-  useEffect(() => {
-    if (!editModalOpen) return;
-    const src = myShopQuery.data;
-    if (src) {
-      setShopNameDraft(src.shopName || '');
-      setContactPhoneDraft(src.contactPhone || src.phone || '');
-      setAddressDetailDraft(src.addressDetail || '');
-      setDescDraft(src.description || src.bio || '');
-      setAvatarFile(null);
-      setAvatarPreview(src.avatarUrl || null);
-    } else if (shop) {
-      setShopNameDraft(shop.shopName || '');
-      setContactPhoneDraft(shop.phone || '');
-      setAddressDetailDraft(shop.addressDetail || '');
-      setDescDraft(shop.bio || '');
-      setAvatarFile(null);
-      setAvatarPreview(shop.avatarUrl || null);
-    }
-  }, [editModalOpen, myShopQuery.data, shop]);
-
-  useEffect(() => {
-    if (!avatarFile) return;
-    const url = URL.createObjectURL(avatarFile);
-    setAvatarPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [avatarFile]);
-
-  const updateShopMutation = useMutation({
-    mutationFn: async () => {
-      const existing = myShopQuery.data;
-      const provinceCode = existing?.provinceCode ?? shop?.provinceCode ?? '';
-      const wardCode = existing?.wardCode ?? shop?.wardCode ?? '';
-      if (!provinceCode || !wardCode) {
-        throw new Error('Vui lòng cập nhật đầy đủ Tỉnh/Phường trong phần Cài đặt nâng cao.');
-      }
-      const payload: ShopUpdatePayload = {
-        shopName: shopNameDraft.trim(),
-        description: descDraft.trim(),
-        provinceCode,
-        districtCode: existing?.districtCode ?? shop?.districtCode ?? '',
-        wardCode,
-        addressDetail: addressDetailDraft.trim(),
-        contactPhone: contactPhoneDraft.trim(),
-      };
-      const response = await shopService.updateMyShop<ShopData>(payload, avatarFile);
-      if (!response.success || !response.data) {
-        throw new Error(response.message || 'Không thể cập nhật thông tin cửa hàng.');
-      }
-      return response.data;
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: shopQueryKeys.shop(shopId) }),
-        queryClient.invalidateQueries({ queryKey: shopQueryKeys.shops() }),
-        queryClient.invalidateQueries({ queryKey: ['my-shop-quick-edit'] }),
-      ]);
-      message.success('Đã cập nhật hồ sơ cửa hàng!');
-      setEditModalOpen(false);
-    },
-    onError: (err) => {
-      setEditError(err instanceof Error ? err.message : 'Cập nhật cửa hàng thất bại.');
-    },
-  });
-
-  const handleAvatarChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setEditError('Vui lòng chọn tệp hình ảnh (JPG, PNG, WebP).');
-      return;
-    }
-    setAvatarFile(file);
-    setEditError(null);
-  };
-
-  const handleSaveQuickShop = () => {
-    if (!shopNameDraft.trim() || !addressDetailDraft.trim()) {
-      setEditError('Tên cửa hàng và địa chỉ chi tiết không được để trống.');
-      return;
-    }
-    if (!/^[0-9+() .-]{8,30}$/.test(contactPhoneDraft.trim())) {
-      setEditError('Số điện thoại liên hệ không hợp lệ.');
-      return;
-    }
-    setEditError(null);
-    updateShopMutation.mutate();
-  };
 
   const productsQuery = useInfiniteQuery({
     queryKey: shopQueryKeys.shopProducts(shopId, isOwnShop),
@@ -394,13 +277,11 @@ export default function ShopStorefrontPage() {
               value: `${(soldItemsQuery.data ?? []).reduce((sum, item) => sum + (item.quantity || 1), 0)} sản phẩm`,
             },
             {
-              label: 'Khu vực · Hoạt động',
+              label: 'Hoạt động từ',
               icon: <Calendar className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
-              value: `${shopLocation || 'Toàn quốc'}${
-                shop.createdAt
-                  ? ` · ${new Date(shop.createdAt).toLocaleDateString('vi-VN')}`
-                  : ''
-              }`,
+              value: shop.createdAt
+                ? new Date(shop.createdAt).toLocaleDateString('vi-VN')
+                : 'Đang hoạt động',
             },
           ]}
           footer={
@@ -421,42 +302,15 @@ export default function ShopStorefrontPage() {
           }
           actions={
             isOwnShop ? (
-              <>
-                <Link
-                  href="/seller-center/listings/create"
-                  onClick={() => setScope('SHOP')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Đăng sản phẩm
-                </Link>
-                <Link
-                  href="/seller-center"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-lavender-200 bg-lavender-100/70 px-3.5 py-2 text-xs font-semibold text-lavender-900 transition hover:bg-lavender-100"
-                >
-                  <Store className="h-3.5 w-3.5" aria-hidden="true" />
-                  Kênh Cửa hàng
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditError(null);
-                    setEditModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  Chỉnh sửa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleShareShop()}
-                  title="Sao chép liên kết gian hàng"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-                >
-                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => void handleShareShop()}
+                title="Sao chép liên kết gian hàng"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+              >
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Chia sẻ
+              </button>
             ) : (
               <>
                 <Link
@@ -556,7 +410,7 @@ export default function ShopStorefrontPage() {
                   searchPlaceholder="Tìm sản phẩm theo tên, danh mục, cấu hình..."
                   emptyMessage={
                     isOwnShop
-                      ? 'Gian hàng của bạn chưa có sản phẩm nào. Hãy bấm Đăng sản phẩm để bắt đầu bán.'
+                      ? 'Gian hàng của bạn chưa có sản phẩm nào. Hãy bấm "+ Đăng tin" ở thanh trên để bắt đầu bán.'
                       : 'Gian hàng chưa có sản phẩm.'
                   }
                 />
@@ -645,136 +499,6 @@ export default function ShopStorefrontPage() {
           </section>
         )}
       </div>
-
-      {/* Modal Chỉnh sửa nhanh cửa hàng tại chỗ */}
-      <Modal
-        open={editModalOpen}
-        centered
-        width={540}
-        title="Chỉnh sửa thông tin cửa hàng"
-        okText="Lưu thay đổi"
-        cancelText="Hủy"
-        confirmLoading={updateShopMutation.isPending}
-        okButtonProps={{ disabled: myShopQuery.isPending }}
-        cancelButtonProps={{ disabled: updateShopMutation.isPending }}
-        onCancel={() => {
-          if (!updateShopMutation.isPending) setEditModalOpen(false);
-        }}
-        onOk={handleSaveQuickShop}
-      >
-        {myShopQuery.isPending ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin" />
-            Đang tải thông tin cửa hàng...
-          </div>
-        ) : (
-          <div className="space-y-4 pt-2 text-sm">
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-cyan-50 text-cyan-700">
-                {avatarPreview ? (
-                  <img src={avatarPreview} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <Store className="h-7 w-7" />
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-                  <Camera className="h-3.5 w-3.5" />
-                  Đổi ảnh đại diện shop
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleAvatarChange}
-                  />
-                </label>
-                <p className="text-[11px] text-slate-400">JPG, PNG hoặc WebP tối đa 5MB.</p>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="quick-shop-name" className="block font-medium text-slate-700">
-                Tên cửa hàng *
-              </label>
-              <Input
-                id="quick-shop-name"
-                value={shopNameDraft}
-                onChange={(e) => {
-                  setShopNameDraft(e.target.value);
-                  setEditError(null);
-                }}
-                maxLength={100}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="quick-shop-phone" className="block font-medium text-slate-700">
-                Số điện thoại liên hệ *
-              </label>
-              <Input
-                id="quick-shop-phone"
-                value={contactPhoneDraft}
-                onChange={(e) => {
-                  setContactPhoneDraft(e.target.value);
-                  setEditError(null);
-                }}
-                maxLength={30}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="quick-shop-address" className="block font-medium text-slate-700">
-                Địa chỉ chi tiết (số nhà, tên đường) *
-              </label>
-              <Input
-                id="quick-shop-address"
-                value={addressDetailDraft}
-                onChange={(e) => {
-                  setAddressDetailDraft(e.target.value);
-                  setEditError(null);
-                }}
-                maxLength={255}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="quick-shop-desc" className="block font-medium text-slate-700">
-                Mô tả gian hàng
-              </label>
-              <Input.TextArea
-                id="quick-shop-desc"
-                rows={3}
-                maxLength={500}
-                showCount
-                value={descDraft}
-                placeholder="Giới thiệu chuyên môn, giờ mở cửa, chính sách bảo hành của gian hàng..."
-                onChange={(e) => setDescDraft(e.target.value)}
-              />
-            </div>
-
-            {editError && (
-              <p role="alert" className="text-xs text-status-danger-strong">
-                {editError}
-              </p>
-            )}
-
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-              <span>Cần thay đổi Tỉnh/Thành phố hoặc Phường/Xã?</span>
-              <AntButton
-                type="link"
-                size="small"
-                onClick={() => {
-                  setEditModalOpen(false);
-                  setScope('SHOP');
-                  navigate('/seller-center/profile');
-                }}
-              >
-                Cài đặt nâng cao →
-              </AntButton>
-            </div>
-          </div>
-        )}
-      </Modal>
 
       {!isOwnShop && (
         <ReportModal

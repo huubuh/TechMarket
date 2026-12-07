@@ -14,6 +14,7 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   Store,
   Heart,
@@ -534,16 +535,6 @@ export default function Header() {
                         </Link>
                       </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem
-                      onSelect={openBoughtOrders}
-                      className="gap-2.5 px-3 py-2"
-                    >
-                      <FileText
-                        className="h-4 w-4 text-slate-500"
-                        aria-hidden="true"
-                      />
-                      Đơn mua & Đơn bán
-                    </DropdownMenuItem>
                     <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
                       <Link href="/my/listings?scope=PERSONAL" onClick={closeMenus}>
                         <Package
@@ -551,6 +542,25 @@ export default function Header() {
                           aria-hidden="true"
                         />
                         Tin đăng
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={openBoughtOrders}
+                      className="gap-2.5 px-3 py-2"
+                    >
+                      <ShoppingBag
+                        className="h-4 w-4 text-slate-500"
+                        aria-hidden="true"
+                      />
+                      Đơn mua
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
+                      <Link href="/my/sales?scope=PERSONAL" onClick={closeMenus}>
+                        <FileText
+                          className="h-4 w-4 text-slate-500"
+                          aria-hidden="true"
+                        />
+                        Đơn bán
                       </Link>
                     </DropdownMenuItem>
                   </>
@@ -567,7 +577,17 @@ export default function Header() {
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
-                {!isShop && (
+                {isShop ? (
+                  <DropdownMenuItem asChild className="gap-2.5 px-3 py-2">
+                    <Link href="/seller-center/profile" onClick={closeMenus}>
+                      <Settings
+                        className="h-4 w-4 text-slate-500"
+                        aria-hidden="true"
+                      />
+                      Chỉnh sửa cửa hàng
+                    </Link>
+                  </DropdownMenuItem>
+                ) : (
                   <DropdownMenuItem
                     onSelect={() => {
                       closeMenus();

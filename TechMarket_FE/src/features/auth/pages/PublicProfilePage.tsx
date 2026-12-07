@@ -8,8 +8,6 @@ import {
   Loader2,
   MessageCircle,
   Package,
-  Pencil,
-  Plus,
   Share2,
   Star,
   UserRound,
@@ -20,9 +18,7 @@ import { useParams } from "@/app/hooks";
 import { useAuthStore } from "@/features/auth/authStore";
 import { authApi } from "@/features/auth/services/authApi";
 import { authQueryKeys } from "@/features/auth/queryKeys";
-import EditProfileModal from "@/features/auth/components/EditProfileModal";
 import ReportModal from "@/features/report/components/ReportModal";
-import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
 import { listingApi } from "@/features/listing/services/listingApi";
 import { apiRequest } from "@/services/axiosClient";
 import { reviewService } from "@/features/review/services/reviewService";
@@ -58,14 +54,10 @@ export default function PublicProfilePage() {
   const { id = "" } = useParams<{ id: string }>();
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const scope = useActiveIdentityStore((state) => state.scope);
-  const isShop = scope === "SHOP";
-  const setScope = useActiveIdentityStore((state) => state.setScope);
   const isOwnProfile = isAuthenticated && user?.id === id;
 
   const [activeTab, setActiveTab] = useState<"listings" | "reviews">("listings");
   const [selectedStar, setSelectedStar] = useState<number | null>(null);
-  const [editModalOpen, setEditModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
 
   const profileQuery = useQuery({
@@ -181,9 +173,6 @@ export default function PublicProfilePage() {
     );
   }
 
-  const areaText =
-    [profile.district, profile.city].filter(Boolean).join(", ") || "Chưa cập nhật";
-
   return (
     <main className="marketplace-container pb-12 pt-4 text-slate-900">
       <div className="space-y-6">
@@ -213,13 +202,11 @@ export default function PublicProfilePage() {
               value: `${soldListingCount} sản phẩm`,
             },
             {
-              label: "Khu vực · Tham gia",
+              label: "Tham gia từ",
               icon: <Calendar className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />,
-              value: `${areaText}${
-                profile.createdAt
-                  ? ` · ${new Date(profile.createdAt).toLocaleDateString("vi-VN")}`
-                  : ""
-              }`,
+              value: profile.createdAt
+                ? new Date(profile.createdAt).toLocaleDateString("vi-VN")
+                : "Thành viên mới",
             },
           ]}
           footer={
@@ -240,41 +227,15 @@ export default function PublicProfilePage() {
           }
           actions={
             isOwnProfile ? (
-              <>
-                <Link
-                  href="/listings/create"
-                  onClick={() => {
-                    if (isShop) setScope("PERSONAL");
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Đăng tin
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setEditModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  Chỉnh sửa hồ sơ
-                </button>
-                <Link
-                  href="/my/listings?scope=PERSONAL"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  <Package className="h-3.5 w-3.5" aria-hidden="true" />
-                  Quản lý tin
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => void handleShareProfile()}
-                  title="Sao chép liên kết trang cá nhân"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-                >
-                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => void handleShareProfile()}
+                title="Sao chép liên kết trang cá nhân"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+              >
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Chia sẻ
+              </button>
             ) : (
               <>
                 <Link
@@ -432,11 +393,6 @@ export default function PublicProfilePage() {
           </section>
         )}
       </div>
-
-      <EditProfileModal
-        open={editModalOpen}
-        onClose={() => setEditModalOpen(false)}
-      />
 
       {!isOwnProfile && (
         <ReportModal
