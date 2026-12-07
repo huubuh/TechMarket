@@ -1,15 +1,7 @@
 import { type ChangeEvent, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Camera,
-  ChevronDown,
-  Loader2,
-  MapPin,
-  Trash2,
-  UserCheck,
-  UserRound,
-} from "lucide-react";
-import { Input, Modal, Select, Tabs, message } from "@/components/ui/antd";
+import { Camera, Loader2, MapPin, Trash2, UserRound } from "lucide-react";
+import { Input, Modal, Tabs, message } from "@/components/ui/antd";
 import AddressBook from "@/features/address/components/AddressBook";
 import { useAuthStore } from "@/features/auth/authStore";
 import { authApi } from "@/features/auth/services/authApi";
@@ -21,13 +13,8 @@ interface FullProfileData {
   email?: string;
   fullName: string;
   phone?: string;
-  gender?: string;
-  dateOfBirth?: string | null;
   bio?: string;
   avatarUrl?: string;
-  identityNumber?: string;
-  identityIssueDate?: string | null;
-  identityIssuePlace?: string;
 }
 
 interface EditProfileModalProps {
@@ -36,6 +23,7 @@ interface EditProfileModalProps {
   initialTab?: "info" | "address";
 }
 
+/** Hộp thoại chỉnh sửa hồ sơ cá nhân (ảnh đại diện, họ tên, số điện thoại, giới thiệu) và sổ địa chỉ nhận hàng. */
 export default function EditProfileModal({
   open,
   onClose,
@@ -48,13 +36,8 @@ export default function EditProfileModal({
   const [activeTab, setActiveTab] = useState<"info" | "address">("info");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
-  const [gender, setGender] = useState("MALE");
-  const [dateOfBirth, setDateOfBirth] = useState("");
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
-  const [identityNumber, setIdentityNumber] = useState("");
-  const [identityIssueDate, setIdentityIssueDate] = useState("");
-  const [identityIssuePlace, setIdentityIssuePlace] = useState("");
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -81,13 +64,8 @@ export default function EditProfileModal({
     if (!open || !data) return;
     setFullName(data.fullName || "");
     setPhone(data.phone || "");
-    setGender(data.gender || "MALE");
-    setDateOfBirth(data.dateOfBirth || "");
     setBio(data.bio || "");
     setAvatarUrl(data.avatarUrl || "");
-    setIdentityNumber(data.identityNumber || "");
-    setIdentityIssueDate(data.identityIssueDate || "");
-    setIdentityIssuePlace(data.identityIssuePlace || "");
   }, [open, profileQuery.data]);
 
   const updateMutation = useMutation({
@@ -95,13 +73,8 @@ export default function EditProfileModal({
       const payload = {
         fullName: fullName.trim(),
         phone: phone.trim(),
-        gender,
-        dateOfBirth: dateOfBirth || null,
         bio: bio.trim(),
         avatarUrl,
-        identityNumber: identityNumber.trim(),
-        identityIssueDate: identityIssueDate || null,
-        identityIssuePlace: identityIssuePlace.trim(),
       };
       const res = await authApi.updateProfile<FullProfileData>(payload);
       if (!res.success || !res.data) {
@@ -135,6 +108,7 @@ export default function EditProfileModal({
     },
   });
 
+  /** Tải tệp ảnh đại diện lên Cloudinary và gán đường dẫn mới cho hồ sơ. */
   const handleAvatarFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -158,6 +132,7 @@ export default function EditProfileModal({
     }
   };
 
+  /** Kiểm tra hợp lệ họ tên, số điện thoại và gửi yêu cầu lưu hồ sơ cá nhân. */
   const handleSave = () => {
     if (fullName.trim().length < 2) {
       setFormError("Họ và tên phải có ít nhất 2 ký tự.");
@@ -165,10 +140,6 @@ export default function EditProfileModal({
     }
     if (phone.trim() && !/^0[35789]\d{8}$/.test(phone.trim())) {
       setFormError("Số điện thoại không đúng định dạng Việt Nam (10 số).");
-      return;
-    }
-    if (identityNumber.trim() && !/^\d{12}$/.test(identityNumber.trim())) {
-      setFormError("Số CCCD phải gồm đúng 12 chữ số.");
       return;
     }
     setFormError(null);
@@ -210,12 +181,12 @@ export default function EditProfileModal({
               label: (
                 <span className="inline-flex items-center gap-1.5">
                   <UserRound className="h-3.5 w-3.5" />
-                  Thông tin & CCCD
+                  Thông tin cơ bản
                 </span>
               ),
               children: (
                 <div className="space-y-4 pt-1 text-sm">
-                  {/* Avatar */}
+                  {/* Ảnh đại diện */}
                   <div className="flex items-center gap-4">
                     <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-xl font-bold text-slate-700">
                       {avatarUrl ? (
@@ -256,7 +227,7 @@ export default function EditProfileModal({
                     </div>
                   </div>
 
-                  {/* Basic info */}
+                  {/* Thông tin cơ bản */}
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <div className="space-y-1">
                       <label htmlFor="modal-profile-name" className="block text-xs font-semibold text-slate-700">
@@ -274,7 +245,7 @@ export default function EditProfileModal({
                     </div>
                     <div className="space-y-1">
                       <label htmlFor="modal-profile-phone" className="block text-xs font-semibold text-slate-700">
-                        Số điện thoại
+                        Số điện thoại cá nhân
                       </label>
                       <Input
                         id="modal-profile-phone"
@@ -286,37 +257,13 @@ export default function EditProfileModal({
                           setFormError(null);
                         }}
                       />
-                    </div>
-                    <div className="space-y-1">
-                      <label htmlFor="modal-profile-gender" className="block text-xs font-semibold text-slate-700">
-                        Giới tính
-                      </label>
-                      <Select
-                        id="modal-profile-gender"
-                        className="w-full"
-                        value={gender}
-                        onChange={(value: string) => setGender(value)}
-                        options={[
-                          { value: "MALE", label: "Nam" },
-                          { value: "FEMALE", label: "Nữ" },
-                          { value: "OTHER", label: "Khác" },
-                        ]}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label htmlFor="modal-profile-dob" className="block text-xs font-semibold text-slate-700">
-                        Ngày sinh
-                      </label>
-                      <Input
-                        id="modal-profile-dob"
-                        type="date"
-                        value={dateOfBirth}
-                        onChange={(e) => setDateOfBirth(e.target.value)}
-                      />
+                      <p className="text-[11px] text-slate-400">
+                        Dùng cho đơn mua hàng và giao dịch cá nhân (tách riêng với hotline cửa hàng).
+                      </p>
                     </div>
                   </div>
 
-                  {/* Bio */}
+                  {/* Giới thiệu ngắn */}
                   <div className="space-y-1">
                     <label htmlFor="modal-profile-bio" className="block text-xs font-semibold text-slate-700">
                       Giới thiệu ngắn
@@ -331,56 +278,6 @@ export default function EditProfileModal({
                       onChange={(e) => setBio(e.target.value)}
                     />
                   </div>
-
-                  {/* Collapsible CCCD */}
-                  <details className="group rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
-                    <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold text-slate-700 [&::-webkit-details-marker]:hidden">
-                      <UserCheck className="h-4 w-4 text-slate-500" />
-                      <span>Thông tin định danh (CCCD — không bắt buộc)</span>
-                      <ChevronDown className="ml-auto h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" />
-                    </summary>
-                    <div className="mt-3 space-y-3">
-                      <div className="space-y-1">
-                        <label htmlFor="modal-profile-cccd" className="block text-xs font-semibold text-slate-700">
-                          Số CCCD (12 chữ số)
-                        </label>
-                        <Input
-                          id="modal-profile-cccd"
-                          maxLength={12}
-                          placeholder="001204012345"
-                          value={identityNumber}
-                          onChange={(e) => {
-                            setIdentityNumber(e.target.value);
-                            setFormError(null);
-                          }}
-                        />
-                      </div>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="space-y-1">
-                          <label htmlFor="modal-profile-cccd-date" className="block text-xs font-semibold text-slate-700">
-                            Ngày cấp
-                          </label>
-                          <Input
-                            id="modal-profile-cccd-date"
-                            type="date"
-                            value={identityIssueDate}
-                            onChange={(e) => setIdentityIssueDate(e.target.value)}
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label htmlFor="modal-profile-cccd-place" className="block text-xs font-semibold text-slate-700">
-                            Nơi cấp
-                          </label>
-                          <Input
-                            id="modal-profile-cccd-place"
-                            placeholder="Cục CSQLHC về TTXH"
-                            value={identityIssuePlace}
-                            onChange={(e) => setIdentityIssuePlace(e.target.value)}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </details>
 
                   {formError && (
                     <p role="alert" className="text-xs font-medium text-status-danger-strong">
@@ -399,7 +296,12 @@ export default function EditProfileModal({
                 </span>
               ),
               children: (
-                <div className="pt-1">
+                <div className="space-y-3 pt-1">
+                  <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600">
+                    Lưu tối đa 5 địa chỉ nhận hàng cá nhân (địa chỉ mặc định cũng dùng làm khu vực khi bạn đăng bán đồ
+                    cá nhân). Địa chỉ mặt bằng kinh doanh của cửa hàng được quản lý riêng tại trang{" "}
+                    <strong className="text-slate-800">Quản lý cửa hàng</strong>.
+                  </p>
                   <AddressBook />
                 </div>
               ),
