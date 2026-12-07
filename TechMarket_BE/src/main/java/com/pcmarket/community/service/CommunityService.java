@@ -42,7 +42,6 @@ public class CommunityService {
     private final UserRepository userRepository;
     private final ListingRepository listingRepository;
     private final NotificationService notificationService;
-    private final ProfanityFilter profanityFilter;
 
     @Transactional
     public CommunityChannelDto createChannel(CreateCommunityChannelDto dto) {
@@ -123,8 +122,8 @@ public class CommunityService {
                 .channel(channel)
                 .author(author)
                 .linkedListing(linkedListing)
-                .title(profanityFilter.censor(dto.getTitle().trim()))
-                .content(profanityFilter.censor(dto.getContent().trim()))
+                .title(dto.getTitle().trim())
+                .content(dto.getContent().trim())
                 .imageUrl(dto.getImageUrl() != null && !dto.getImageUrl().isBlank() ? dto.getImageUrl().trim() : null)
                 .isEdited(false)
                 .build();
@@ -154,8 +153,8 @@ public class CommunityService {
             post.setChannel(channel);
         }
 
-        post.setTitle(profanityFilter.censor(dto.getTitle().trim()));
-        post.setContent(profanityFilter.censor(dto.getContent().trim()));
+        post.setTitle(dto.getTitle().trim());
+        post.setContent(dto.getContent().trim());
         post.setImageUrl(dto.getImageUrl() != null && !dto.getImageUrl().isBlank() ? dto.getImageUrl().trim() : null);
         post.setLinkedListing(resolveLinkedListing(dto.getLinkedListingId()));
         post.setIsEdited(true);
@@ -295,7 +294,7 @@ public class CommunityService {
                 .author(author)
                 .parentComment(rootParent)
                 .replyToAuthorName(replyToAuthorName)
-                .content(profanityFilter.censor(dto.getContent().trim()))
+                .content(dto.getContent().trim())
                 .isEdited(false)
                 .build();
 
@@ -306,10 +305,9 @@ public class CommunityService {
 
     private void notifyOnComment(CommunityPost post, User commenter, CommunityComment replyTarget) {
         String targetUrl = "/community/thread/" + post.getId();
-        String safeTitle = profanityFilter.censor(post.getTitle());
-        String shortTitle = safeTitle.length() > 60
-                ? safeTitle.substring(0, 60) + "…"
-                : safeTitle;
+        String shortTitle = post.getTitle().length() > 60
+                ? post.getTitle().substring(0, 60) + "…"
+                : post.getTitle();
 
         UUID postAuthorId = post.getAuthor().getId();
         UUID replyTargetAuthorId = replyTarget != null ? replyTarget.getAuthor().getId() : null;
@@ -344,7 +342,7 @@ public class CommunityService {
             throw new AccessDeniedException("Bạn chỉ có thể chỉnh sửa bình luận của chính mình.");
         }
 
-        comment.setContent(profanityFilter.censor(dto.getContent().trim()));
+        comment.setContent(dto.getContent().trim());
         comment.setIsEdited(true);
         comment = commentRepository.save(comment);
         return toCommentDto(comment);
@@ -379,7 +377,7 @@ public class CommunityService {
                 .authorId(comment.getAuthor().getId().toString())
                 .authorFullName(comment.getAuthor().getFullName())
                 .authorAvatarUrl(comment.getAuthor().getAvatarUrl())
-                .content(profanityFilter.censor(comment.getContent()))
+                .content(comment.getContent())
                 .edited(Boolean.TRUE.equals(comment.getIsEdited()))
                 .createdAt(comment.getCreatedAt())
                 .updatedAt(comment.getUpdatedAt())
@@ -439,8 +437,8 @@ public class CommunityService {
                 .authorId(post.getAuthor().getId().toString())
                 .authorFullName(post.getAuthor().getFullName())
                 .authorAvatarUrl(post.getAuthor().getAvatarUrl())
-                .title(profanityFilter.censor(post.getTitle()))
-                .content(profanityFilter.censor(post.getContent()))
+                .title(post.getTitle())
+                .content(post.getContent())
                 .imageUrl(post.getImageUrl())
                 .linkedListing(toLinkedListingDto(post.getLinkedListing()))
                 .viewCount(post.getViewCount() != null ? post.getViewCount() : 0)
