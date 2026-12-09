@@ -1,0 +1,33 @@
+name: Frontend
+
+# Vercel tự deploy qua Git integration; workflow này chỉ kiểm tra lint và build.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "TechMarket_FE/**"
+      - ".github/workflows/frontend.yml"
+  pull_request:
+    paths:
+      - "TechMarket_FE/**"
+      - ".github/workflows/frontend.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: TechMarket_FE
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: TechMarket_FE/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

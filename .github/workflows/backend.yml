@@ -1,0 +1,51 @@
+name: Backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "TechMarket_BE/**"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "TechMarket_BE/**"
+      - ".github/workflows/backend.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: TechMarket_BE
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: TechMarket_BE/pom.xml
+
+      # Test trong src/test chỉ giữ ở máy local nên trên CI bước này
+      # chủ yếu kiểm tra compile + đóng gói JAR.
+      - name: Build and test
+        run: mvn -B verify
+
+  # Render chỉ build lại khi test trên main đã qua.
+  # Trên Render đặt Auto-Deploy = Off để không deploy 2 lần.
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::warning::Chưa có secret RENDER_DEPLOY_HOOK_URL, bỏ qua deploy"
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"

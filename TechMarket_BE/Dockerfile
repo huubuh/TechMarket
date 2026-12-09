@@ -25,4 +25,7 @@ USER pcmarket
 
 EXPOSE 8080
 
+# Mặc định JVM chỉ lấy 25% RAM container làm heap, quá ít với gói 512MB của Render.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70"
+
 ENTRYPOINT ["java", "-jar", "app.jar"]
