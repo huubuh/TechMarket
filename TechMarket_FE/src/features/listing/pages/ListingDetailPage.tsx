@@ -1,0 +1,885 @@
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { Navigate } from 'react-router-dom';
+import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  Check,
+  Edit3,
+  ExternalLink,
+  Flag,
+  ImageIcon,
+  MapPin,
+  MessageCircle,
+  PackageCheck,
+  Phone,
+  Share2,
+  ShieldCheck,
+  ShoppingBag,
+  Store,
+  Video,
+} from "lucide-react";
+import { useParams, useRouter } from "@/app/hooks";
+import { useAuthStore } from "@/features/auth/authStore";
+import Link from "@/components/ui/Link";
+import PageHeader from "@/components/ui/PageHeader";
+import FavoriteButton from "@/features/favorite/components/FavoriteButton";
+import { listingApi } from "@/features/listing/services/listingApi";
+import { listingQueryKeys } from "@/features/listing/queryKeys";
+import { useChatRealtime } from "@/features/chat/realtime/ChatRealtimeContext";
+import CheckoutModal from "@/features/order/components/CheckoutModal";
+import { formatProvinceAndWard, useProvinceDetails } from "@/features/address";
+import { Button, Input, Modal, Select } from "@/components/ui/antd";
+
+interface SpecField {
+  key: string;
+  label: string;
+}
+
+interface ListingDetail {
+  id: string;
+  title: string;
+  description: string;
+  price: number;
+  itemCondition: string;
+  status: string;
+  listingScope?: "PERSONAL" | "SHOP";
+  specifications?: Record<string, unknown>;
+  quantity?: number;
+  city: string;
+  viewCount: number;
+  createdAt: string;
+  category: {
+    id: number;
+    name: string;
+    slug: string;
+    specTemplate?: { fields?: SpecField[] };
+  };
+  seller: {
+    id: string;
+    fullName: string;
+    avatarUrl?: string;
+    phone?: string;
+    city?: string;
+    district?: string;
+    ward?: string;
+    address?: string;
+    fullAddress?: string;
+    isVerified: boolean;
+    hasShop: boolean;
+    joinedAt: string;
+  };
+  shop?: {
+    id: string;
+    shopName: string;
+    avatarUrl?: string;
+    contactPhone?: string;
+    provinceCode?: string;
+    districtCode?: string;
+    wardCode?: string;
+    addressDetail?: string;
+  };
+  images: Array<{
+    id: string;
+    url: string;
+    isPrimary: boolean;
+  }>;
+}
+
+const CONDITION_LABELS: Record<string, string> = {
+  NEW: "Mới",
+  LIKE_NEW: "Như mới",
+  GOOD: "Tốt",
+  FAIR: "Khá",
+};
+
+const FALLBACK_SPEC_LABELS: Record<string, string> = {
+  brand: "Thương hiệu",
+  model: "Model",
+  socket: "Socket",
+  vram: "Dung lượng VRAM",
+  storageCapacity: "Dung lượng",
+  busSpeed: "Bus / Chuẩn giao tiếp",
+  cpuCoresClock: "Số nhân / Xung nhịp",
+  additionalSpecs: "Thông số phụ khác",
+  psuPower: "Công suất nguồn",
+  warrantyText: "Bảo hành",
+  distributor: "Nhà phân phối",
+  testDaysText: "Bao test",
+  allowInPersonTest: "Kiểm tra trực tiếp",
+};
+
+const HIDDEN_SPEC_KEYS = new Set([
+  "contactPhone",
+  "warrantyMonths",
+  "testDays",
+  "allowCodShipping",
+]);
+
+function formatPrice(price: number) {
+  return new Intl.NumberFormat("vi-VN").format(Number(price) || 0) + " ₫";
+}
+
+function formatSpecValue(value: unknown) {
+  if (typeof value === "boolean") return value ? "Có" : "Không";
+  return String(value);
+}
+
+function formatDisplayLocation(
+  cityRaw?: string,
+  seller?: { fullAddress?: string; city?: string },
+) {
+  const full = seller?.fullAddress || cityRaw || seller?.city;
+  if (!full || full === "Toàn quốc") return "Khu vực người đăng";
+  const parts = full
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const uniqueParts = parts.filter(
+    (part, idx) =>
+      idx === 0 || part.toLowerCase() !== parts[idx - 1].toLowerCase(),
+  );
+  if (uniqueParts.length > 2) {
+    return uniqueParts.slice(-2).join(", ");
+  }
+  return uniqueParts.join(", ");
+}
+
+function getYoutubeEmbedUrl(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.includes("youtu.be"))
+      return `https://www.youtube.com/embed/${parsed.pathname.slice(1)}`;
+    if (parsed.hostname.includes("youtube.com")) {
+      const videoId =
+        parsed.searchParams.get("v") ||
+        parsed.pathname.split("/").filter(Boolean).pop();
+      return videoId ? `https://www.youtube.com/embed/${videoId}` : "";
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+export default function ListingDetailPage() {
+  const { id = "" } = useParams<{ id: string }>();
+  const router = useRouter();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const user = useAuthStore((state) => state.user);
+  const { openDock } = useChatRealtime();
+  const listingQuery = useQuery({
+    queryKey: listingQueryKeys.detail(id),
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const response = await listingApi.getListing<ListingDetail>(id);
+      if (!response.data) throw new Error("Bài đăng không tồn tại.");
+      return response.data;
+    },
+  });
+  const listing = listingQuery.data ?? null;
+  const [activeImage, setActiveImage] = useState("");
+  const [previewImage, setPreviewImage] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [shareStatus, setShareStatus] = useState("");
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportReason, setReportReason] = useState("SCAM_FRAUD");
+  const [reportDescription, setReportDescription] = useState("");
+  const [reportSuccess, setReportSuccess] = useState(false);
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const reportMutation = useMutation({
+    mutationFn: (payload: {
+      listingId: string;
+      sellerId: string;
+      reason: string;
+      description: string;
+    }) => listingApi.reportListing(payload),
+  });
+  const submittingReport = reportMutation.isPending;
+  const shop = listing?.listingScope === "SHOP" ? listing.shop : undefined;
+  const shopLocationQuery = useProvinceDetails(
+    shop?.provinceCode,
+    Boolean(shop?.provinceCode && !shop.districtCode),
+  );
+  const shopLocation = shopLocationQuery.province
+    ? formatProvinceAndWard(shopLocationQuery.province, shop?.wardCode)
+    : "";
+  const loading = listingQuery.isPending;
+  const pageError =
+    error ??
+    (listingQuery.error instanceof Error
+      ? listingQuery.error.message
+      : listingQuery.isError
+        ? "Không thể tải bài đăng."
+        : null);
+
+  const handleBuyClick = () => {
+    if (!isAuthenticated) {
+      router.push(
+        `/login?redirect=${encodeURIComponent(window.location.pathname)}`,
+      );
+      return;
+    }
+    setShowCheckoutModal(true);
+  };
+
+  useEffect(() => {
+    setActiveImage("");
+    setPreviewImage("");
+  }, [id]);
+
+  useEffect(() => {
+    if (!listing) return;
+    const primary =
+      listing.images?.find((image) => image.isPrimary) ?? listing.images?.[0];
+    setActiveImage((current) => current || primary?.url || "");
+    setPreviewImage("");
+  }, [listing]);
+
+  const displayedImage = previewImage || activeImage;
+
+  const specEntries = useMemo(() => {
+    if (!listing?.specifications) return [];
+    const labels = new Map(
+      listing.category?.specTemplate?.fields?.map((field) => [
+        field.key,
+        field.label,
+      ]) ?? [],
+    );
+
+    return Object.entries(listing.specifications)
+      .filter(
+        ([key, value]) =>
+          !HIDDEN_SPEC_KEYS.has(key) &&
+          key !== "customSpecs" &&
+          key !== "videoUrl" &&
+          value !== "" &&
+          value !== null &&
+          value !== undefined &&
+          typeof value !== "object",
+      )
+      .map(([key, value]) => ({
+        key,
+        label:
+          labels.get(key) ??
+          FALLBACK_SPEC_LABELS[key] ??
+          key.replace(/([A-Z])/g, " $1").trim(),
+        value: formatSpecValue(value),
+      }));
+  }, [listing]);
+
+  const handleShare = async () => {
+    if (!listing) return;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: listing.title,
+          url: window.location.href,
+        });
+        setShareStatus("Đã chia sẻ");
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+        setShareStatus("Đã sao chép liên kết");
+      }
+    } catch {
+      return;
+    }
+    window.setTimeout(() => setShareStatus(""), 1800);
+  };
+
+  const handleSendReport = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!listing || !isAuthenticated) return;
+
+    try {
+      const response = await reportMutation.mutateAsync({
+        listingId: listing.id,
+        sellerId: listing.seller.id,
+        reason: reportReason,
+        description: reportDescription.trim(),
+      });
+      if (response.success) {
+        setReportSuccess(true);
+        setReportDescription("");
+      }
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Không thể gửi báo cáo.",
+      );
+    }
+  };
+
+  const closeReport = () => {
+    setShowReportModal(false);
+    setReportSuccess(false);
+  };
+
+  const isOwnListing = Boolean(
+    user && listing && user.id === listing.seller.id,
+  );
+  const listingLocation =
+    listing?.listingScope === "SHOP" && listing.shop
+      ? [listing.shop.addressDetail, shopLocation].filter(Boolean).join(", ")
+      : listing?.city;
+
+  const openListingChat = () => {
+    if (!listing) return;
+    if (!isAuthenticated) {
+      router.push(
+        `/login?redirect=${encodeURIComponent(window.location.pathname)}`,
+      );
+      return;
+    }
+    openDock({
+      listingId: listing.id,
+      listing: {
+        id: listing.id,
+        title: listing.title,
+        price: listing.price,
+        imageUrl:
+          listing.images?.find((image) => image.isPrimary)?.url ??
+          listing.images?.[0]?.url,
+      },
+    });
+  };
+
+  const openEdit = () => {
+    if (!listing) return;
+    router.push(`/listings/${listing.id}/edit`);
+  };
+
+  if (loading) {
+    return (
+      <div className="px-4 py-24 mx-auto text-sm text-center max-w-7xl text-slate-500">
+        Đang tải bài đăng...
+      </div>
+    );
+  }
+
+  if (pageError || !listing) {
+    return (
+      <div className="max-w-xl px-4 py-20 mx-auto text-center">
+        <div className="p-8 bg-white border rounded-2xl border-slate-200">
+          <p className="text-sm font-medium text-slate-700">
+            {pageError || "Bài đăng không tồn tại."}
+          </p>
+          <div className="flex justify-center gap-3 mt-4">
+            <button
+              type="button"
+              onClick={() => void listingQuery.refetch()}
+              className="px-4 py-2 text-sm font-medium border rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
+            >
+              Thử lại
+            </button>
+            <Link
+              href="/listings"
+              className="px-4 py-2 text-sm font-semibold text-white rounded-lg bg-cyan-600 hover:bg-cyan-700"
+            >
+              Về danh sách
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (listing.seller.id === user?.id && listing.status !== 'ACTIVE') {
+    return <Navigate to={`/listings/${listing.id}/edit`} replace />;
+  }
+
+  const contactPhone = String(
+    listing.specifications?.contactPhone || (listing.listingScope === "SHOP" ? listing.shop?.contactPhone : listing.seller.phone) || "",
+  );
+  const displayName = listing.listingScope === "SHOP" ? listing.shop?.shopName || listing.seller.fullName : listing.seller.fullName;
+  const displayAvatar = listing.listingScope === "SHOP" ? listing.shop?.avatarUrl : listing.seller.avatarUrl;
+  const condition =
+    CONDITION_LABELS[listing.itemCondition] ?? listing.itemCondition;
+  const videoUrl =
+    typeof listing.specifications?.videoUrl === "string"
+      ? listing.specifications.videoUrl
+      : "";
+  const warrantyInfo = String(
+    listing.specifications?.warrantyText ||
+      listing.specifications?.warrantyMonths ||
+      "",
+  );
+  const testInfo = String(
+    listing.specifications?.testDaysText ||
+      listing.specifications?.testDays ||
+      "",
+  );
+  const customSpecs =
+    listing.specifications?.customSpecs &&
+    typeof listing.specifications.customSpecs === "object"
+      ? Object.entries(
+          listing.specifications.customSpecs as Record<string, unknown>,
+        ).filter(
+          ([, value]) => value !== "" && value !== null && value !== undefined,
+        )
+      : [];
+
+  return (
+    <div className="marketplace-container py-6">
+      <PageHeader
+        title="Chi tiết tin đăng"
+        actions={
+          <>
+            {!isOwnListing && <FavoriteButton listingId={listing.id} variant="labeled" />}
+            <button
+              type="button"
+              onClick={() => void handleShare()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            >
+              {shareStatus ? (
+                <Check className="w-4 h-4 text-status-success" />
+              ) : (
+                <Share2 className="w-4 h-4" />
+              )}
+              {shareStatus || "Chia sẻ"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowReportModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-500 hover:bg-status-danger-soft-strong hover:text-status-danger"
+            >
+              <Flag className="w-4 h-4" /> Báo cáo
+            </button>
+          </>
+        }
+      />
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.8fr)]">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+          {listing.images?.length > 1 && (
+            <div className="order-2 flex max-w-full gap-2 overflow-x-auto pb-1 lg:order-1 lg:max-h-[36rem] lg:w-20 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
+              {listing.images.map((image, index) => {
+                const isActive = activeImage === image.url;
+                return (
+                  <button
+                    key={image.id}
+                    type="button"
+                    aria-label={`Xem ảnh ${index + 1} của sản phẩm`}
+                    aria-current={isActive ? "true" : undefined}
+                    onClick={() => {
+                      setActiveImage(image.url);
+                      setPreviewImage("");
+                    }}
+                    onMouseEnter={() => setPreviewImage(image.url)}
+                    onMouseLeave={() => setPreviewImage("")}
+                    onFocus={() => setPreviewImage(image.url)}
+                    onBlur={() => setPreviewImage("")}
+                    className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600/30 ${isActive ? "border-cyan-600" : "border-transparent hover:border-slate-300"}`}
+                  >
+                    <img
+                      src={image.url}
+                      alt={`Ảnh ${index + 1} của ${listing.title}`}
+                      className="object-cover w-full h-full"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex-1 order-1 min-w-0 overflow-hidden bg-white border rounded-2xl border-slate-200 lg:order-2">
+            <div className="relative aspect-[4/3] bg-slate-100">
+              {displayedImage ? (
+                <img
+                  src={displayedImage}
+                  alt={listing.title}
+                  onError={() => {
+                    if (previewImage) {
+                      setPreviewImage("");
+                    } else {
+                      setActiveImage("");
+                    }
+                  }}
+                  className="object-cover w-full h-full"
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center h-full gap-2 text-slate-400">
+                  <ImageIcon className="w-10 h-10" strokeWidth={1.4} />
+                  <span className="text-sm">Tin đăng chưa có ảnh</span>
+                </div>
+              )}
+              <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-cyan-700">
+                Cần bán
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <div className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
+            <p className="text-xs font-medium text-cyan-700">
+              {listing.category.name}
+            </p>
+            <h1 className="mt-2 text-xl font-semibold leading-snug text-slate-900">
+              {listing.title}
+            </h1>
+            <p className="mt-4 text-2xl font-semibold tm-price">
+              {formatPrice(listing.price)}
+            </p>
+
+            <dl className="pt-4 mt-5 space-y-3 text-sm border-t border-slate-100">
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Tình trạng</dt>
+                <dd className="font-medium text-slate-800">{condition}</dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-slate-500 shrink-0">Khu vực</dt>
+                <dd className="flex items-start justify-end gap-1 text-xs font-medium text-right sm:text-sm text-slate-800">
+                  <MapPin className="h-4 w-4 shrink-0 text-slate-400 mt-0.5" />
+                  <span
+                    className="leading-tight text-right break-words max-w-[210px]"
+                    title={listingLocation}
+                  >
+                    {listing.listingScope === "SHOP"
+                      ? listingLocation || "Địa chỉ gian hàng"
+                      : formatDisplayLocation(listing.city, listing.seller)}
+                  </span>
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Đăng ngày</dt>
+                <dd className="font-medium text-slate-800">
+                  {new Date(listing.createdAt).toLocaleDateString("vi-VN")}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Lượt xem</dt>
+                <dd className="font-medium text-slate-800">
+                  {listing.viewCount || 0}
+                </dd>
+              </div>
+              {listing.quantity !== undefined && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Số lượng</dt>
+                  <dd className="flex items-center gap-1 font-medium text-slate-800">
+                    <PackageCheck className="w-4 h-4 text-status-success" />
+                    {listing.quantity}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            {isOwnListing ? (
+              <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={openEdit}
+                  className="flex items-center justify-center w-full gap-2 px-4 py-3 text-sm font-semibold text-white rounded-lg bg-cyan-600 hover:bg-cyan-700"
+                >
+                  <Edit3 className="w-4 h-4" /> Chỉnh sửa tin
+                </button>
+              </div>
+            ) : (
+              <div className="mt-5 space-y-2.5">
+                {listing.status === "ACTIVE" &&
+                (listing.quantity === undefined || listing.quantity > 0) ? (
+                  <button
+                    type="button"
+                    onClick={handleBuyClick}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-status-danger px-4 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-status-danger-strong transition"
+                  >
+                    <ShoppingBag className="w-5 h-5" /> Đặt mua ngay
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-200 px-4 py-3.5 text-sm font-semibold text-slate-500 cursor-not-allowed"
+                  >
+                    <ShoppingBag className="w-5 h-5" /> Sản phẩm đã hết hàng
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={openListingChat}
+                  className="flex items-center justify-center w-full gap-2 px-4 py-3 text-sm font-semibold text-white rounded-lg bg-cyan-600 hover:bg-cyan-700"
+                >
+                  <MessageCircle className="w-4 h-4" /> Chat trao đổi
+                </button>
+                {contactPhone && (
+                  <a
+                    href={`tel:${contactPhone}`}
+                    className="flex items-center justify-center w-full gap-2 px-4 py-3 text-sm font-medium border rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
+                  >
+                    <Phone className="w-4 h-4" /> {contactPhone}
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="p-5 bg-white border rounded-2xl border-slate-200">
+            <p className="mb-3 text-xs font-medium text-slate-500">
+              Người đăng
+            </p>
+            <div className="flex items-center gap-3">
+              <span className="flex items-center justify-center overflow-hidden font-semibold h-11 w-11 shrink-0 rounded-xl bg-cyan-50 text-cyan-700">
+                {displayAvatar ? (
+                  <img
+                    src={displayAvatar}
+                    alt=""
+                    className="object-cover w-full h-full"
+                  />
+                ) : (
+                  displayName?.charAt(0).toUpperCase() || "U"
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-slate-900">
+                  {displayName}
+                  {listing.seller.isVerified && (
+                    <ShieldCheck
+                      aria-label="Đã xác thực"
+                      className="w-4 h-4 shrink-0 text-status-success"
+                    />
+                  )}
+                </p>
+                <p
+                  className="mt-0.5 text-xs text-slate-500 flex items-center gap-1 truncate"
+                  title={listingLocation || listing.seller.city}
+                >
+                  <MapPin className="w-3 h-3 shrink-0 text-slate-400" />
+                  <span className="truncate">
+                    {listingLocation ||
+                      listing.seller.city ||
+                      "Thành viên TechMarket"}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <Link
+              href={
+                listing.listingScope === "SHOP"
+                  ? `/shops/${listing.seller.id}`
+                  : `/users/${listing.seller.id}`
+              }
+              className="mt-4 flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-cyan-200 hover:bg-cyan-50 hover:text-cyan-700"
+            >
+              {listing.listingScope === "SHOP" ? (
+                <>
+                  <Store className="w-4 h-4" /> Xem gian hàng
+                </>
+              ) : (
+                <>Xem hồ sơ người đăng</>
+              )}{" "}
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </aside>
+      </div>
+
+      <div className="grid gap-6 mt-6 lg:grid-cols-2">
+        <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900">Mô tả</h2>
+          <p className="mt-4 text-sm leading-7 whitespace-pre-line text-slate-700">
+            {listing.description}
+          </p>
+        </section>
+
+        <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900">
+            Thông tin sản phẩm
+          </h2>
+          {specEntries.length > 0 ? (
+            <dl className="mt-4 text-sm divide-y divide-slate-100">
+              {specEntries.map((spec) => (
+                <div
+                  key={spec.key}
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-4 py-3 first:pt-0 last:pb-0"
+                >
+                  <dt className="text-slate-500">{spec.label}</dt>
+                  <dd className="font-medium text-right text-slate-800">
+                    {spec.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-4 text-sm text-slate-500">
+              Người đăng chưa bổ sung thông số chi tiết.
+            </p>
+          )}
+        </section>
+      </div>
+
+      {(videoUrl || customSpecs.length > 0) && (
+        <div className="grid gap-6 mt-6 lg:grid-cols-2">
+          {videoUrl && (
+            <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                <Video className="w-5 h-5 text-cyan-600" /> Video sản phẩm
+              </h2>
+              <div className="mt-4 overflow-hidden rounded-xl bg-slate-100">
+                {getYoutubeEmbedUrl(videoUrl) ? (
+                  <div className="aspect-video">
+                    <iframe
+                      title="Video sản phẩm"
+                      src={getYoutubeEmbedUrl(videoUrl)}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : (
+                  <video controls className="w-full max-h-96">
+                    <source src={videoUrl} />
+                    Trình duyệt không hỗ trợ video.
+                  </video>
+                )}
+              </div>
+            </section>
+          )}
+          {customSpecs.length > 0 && (
+            <section className="p-5 bg-white border rounded-2xl border-slate-200 sm:p-6 lg:col-span-2">
+              <h2 className="text-base font-semibold text-slate-900">
+                Thông số bổ sung
+              </h2>
+              <dl className="grid mt-4 text-sm divide-y gap-x-8 divide-slate-100 sm:grid-cols-2 sm:divide-y-0">
+                {customSpecs.map(([key, value]) => (
+                  <div
+                    key={key}
+                    className="flex justify-between gap-4 py-3 border-b border-slate-100"
+                  >
+                    <dt className="text-slate-500">{key}</dt>
+                    <dd className="font-medium text-right text-slate-800">
+                      {formatSpecValue(value)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+        </div>
+      )}
+
+      {(warrantyInfo || testInfo) && (
+        <section className="p-5 mt-6 border rounded-2xl border-cyan-100 bg-cyan-50/60 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900">
+            Chính sách sản phẩm
+          </h2>
+          <div className="grid gap-3 mt-4 sm:grid-cols-2">
+            {warrantyInfo && (
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="w-5 h-5 shrink-0 text-status-success" />
+                <div>
+                  <p className="text-xs text-slate-500">Bảo hành</p>
+                  <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                    {warrantyInfo}
+                  </p>
+                </div>
+              </div>
+            )}
+            {testInfo && (
+              <div className="flex items-center gap-3">
+                <PackageCheck className="w-5 h-5 shrink-0 text-cyan-600" />
+                <div>
+                  <p className="text-xs text-slate-500">Bao test</p>
+                  <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                    {testInfo}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {showReportModal && (
+        <Modal
+          open
+          onCancel={closeReport}
+          title={
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Báo cáo tin đăng
+              </h2>
+              <p className="text-xs font-normal text-slate-500">
+                Thông tin của bạn sẽ được gửi tới quản trị viên.
+              </p>
+            </div>
+          }
+          footer={null}
+          width={448}
+          centered
+        >
+          {reportSuccess ? (
+            <div className="p-4 mt-5 text-sm rounded-xl bg-status-success-soft text-status-success">
+              Báo cáo đã được gửi. Cảm ơn bạn đã hỗ trợ cộng đồng.
+            </div>
+          ) : !isAuthenticated ? (
+            <div className="p-4 mt-5 text-sm rounded-xl bg-slate-50 text-slate-600">
+              Vui lòng{" "}
+              <Link href="/login" className="font-medium text-cyan-700">
+                đăng nhập
+              </Link>{" "}
+              để gửi báo cáo.
+            </div>
+          ) : (
+            <form onSubmit={handleSendReport} className="pt-2 space-y-4">
+              <label className="block text-sm font-medium text-slate-700">
+                Lý do
+                <Select
+                  className="mt-1.5 block w-full"
+                  value={reportReason}
+                  onChange={(reason: string) => setReportReason(reason)}
+                  options={[
+                    { value: "SCAM_FRAUD", label: "Nghi ngờ lừa đảo" },
+                    {
+                      value: "FAKE_HARDWARE",
+                      label: "Sản phẩm không đúng mô tả",
+                    },
+                    {
+                      value: "MISLEADING_PRICE",
+                      label: "Giá hoặc nội dung gây hiểu nhầm",
+                    },
+                    { value: "SPAM_OTHER", label: "Spam hoặc lý do khác" },
+                  ]}
+                />
+              </label>
+              <label className="block text-sm font-medium text-slate-700">
+                Mô tả
+                <Input.TextArea
+                  required
+                  minLength={10}
+                  rows={4}
+                  value={reportDescription}
+                  onChange={(event) => setReportDescription(event.target.value)}
+                  placeholder="Nêu ngắn gọn vấn đề bạn gặp phải..."
+                />
+              </label>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button htmlType="button" onClick={closeReport}>
+                  Hủy
+                </Button>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  loading={submittingReport}
+                >
+                  {submittingReport ? "Đang gửi..." : "Gửi báo cáo"}
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+      )}
+
+      {showCheckoutModal && listing && (
+        <CheckoutModal
+          listing={listing}
+          onClose={() => setShowCheckoutModal(false)}
+          onSuccess={(createdOrder) => {
+            setShowCheckoutModal(false);
+            router.push(
+              `/profile?tab=orders&createdOrder=${createdOrder.orderCode}`,
+            );
+          }}
+        />
+      )}
+    </div>
+  );
+}
