@@ -1,0 +1,300 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  Bell,
+  CheckCheck,
+  PackageCheck,
+  ShoppingBag,
+  MessageCircle,
+  Info,
+  Loader2,
+} from 'lucide-react';
+
+import Link from '@/components/ui/Link';
+import { useAuthStore } from '@/features/auth/authStore';
+import { useActiveIdentity } from '@/features/identity/useActiveIdentity';
+import { useActiveIdentityStore } from "@/features/identity/activeIdentityStore";
+import { useRouteActionGuard } from '@/features/identity/hooks/useRouteActionGuard';
+import { useShopScopeAction } from '@/features/identity/hooks/useShopScopeAction';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { notificationApi, type NotificationItem } from '../services/notificationApi';
+import { notificationQueryKeys } from '../queryKeys';
+import {
+  formatNotificationTime,
+  navigateToNotificationTarget,
+} from '../utils/notificationHelpers';
+
+export default function NotificationBell() {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const user = useAuthStore((state) => state.user);
+  const identity = useActiveIdentity();
+  const setScope = useActiveIdentityStore((state) => state.setScope);
+  const scope = useActiveIdentityStore((state) => state.scope);
+  const isShop = scope === 'SHOP';
+  const activateShop = useShopScopeAction({
+    ensureShop: identity.ensureShop,
+    setScope,
+  });
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const [isOpen, setIsOpen] = useState(false);
+  const beginRouteAction = useRouteActionGuard();
+  const userId = user?.id ?? 'anonymous';
+  const unreadCountQuery = useQuery({
+    queryKey: notificationQueryKeys.unreadCount(userId, scope),
+    enabled: isAuthenticated,
+    queryFn: async () => {
+      const response = await notificationApi.getUnreadCount<{ unreadCount: number }>(scope);
+      return response.data?.unreadCount ?? 0;
+    },
+  });
+  const notificationsQuery = useQuery({
+    queryKey: notificationQueryKeys.list(userId, scope),
+    enabled: isAuthenticated && isOpen,
+    staleTime: 0,
+    queryFn: async () => {
+      const response = await notificationApi.getNotifications<{ content: NotificationItem[] }>({
+        page: 0,
+        size: 15,
+        scope,
+      });
+      return Array.isArray(response.data) ? response.data : response.data?.content ?? [];
+    },
+  });
+  const unreadCount = unreadCountQuery.data ?? 0;
+  const notifications = notificationsQuery.data ?? [];
+  const loading = notificationsQuery.isPending;
+
+  const markReadMutation = useMutation({
+    mutationFn: (id: number) => notificationApi.markAsRead(id),
+    onMutate: async (id) => {
+      const listKey = notificationQueryKeys.list(userId, scope);
+      const countKey = notificationQueryKeys.unreadCount(userId, scope);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: listKey }),
+        queryClient.cancelQueries({ queryKey: countKey }),
+      ]);
+      const previousList = queryClient.getQueryData<NotificationItem[]>(listKey);
+      const previousCount = queryClient.getQueryData<number>(countKey);
+      const target = previousList?.find((item) => item.id === id);
+      if (!target || target.isRead) return { previousList, previousCount, alreadyRead: true };
+      queryClient.setQueryData<NotificationItem[]>(listKey, (current) =>
+        current?.map((item) => item.id === id ? { ...item, isRead: true } : item),
+      );
+      queryClient.setQueryData<number>(countKey, (current) =>
+        Math.max(0, (current ?? 0) - 1),
+      );
+      return { previousList, previousCount, alreadyRead: false };
+    },
+    onError: (_error, _id, context) => {
+      if (!context) return;
+      queryClient.setQueryData(notificationQueryKeys.list(userId, scope), context.previousList);
+      queryClient.setQueryData(notificationQueryKeys.unreadCount(userId, scope), context.previousCount);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount(userId, scope) });
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId, scope) });
+    },
+  });
+  const markAllReadMutation = useMutation({
+    mutationFn: () => notificationApi.markAllAsRead(scope),
+    onMutate: async () => {
+      const listKey = notificationQueryKeys.list(userId, scope);
+      const countKey = notificationQueryKeys.unreadCount(userId, scope);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: listKey }),
+        queryClient.cancelQueries({ queryKey: countKey }),
+      ]);
+      const previousList = queryClient.getQueryData<NotificationItem[]>(listKey);
+      const previousCount = queryClient.getQueryData<number>(countKey);
+      queryClient.setQueryData<NotificationItem[]>(listKey, (current) =>
+        current?.map((item) => ({ ...item, isRead: true })),
+      );
+      queryClient.setQueryData<number>(countKey, 0);
+      return { previousList, previousCount };
+    },
+    onError: (_error, _variables, context) => {
+      if (!context) return;
+      queryClient.setQueryData(notificationQueryKeys.list(userId, scope), context.previousList);
+      queryClient.setQueryData(notificationQueryKeys.unreadCount(userId, scope), context.previousCount);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.unreadCount(userId, scope) });
+      void queryClient.invalidateQueries({ queryKey: notificationQueryKeys.list(userId, scope) });
+    },
+  });
+
+  const handleNotificationClick = async (item: NotificationItem) => {
+    const isCurrentAction = beginRouteAction();
+    if (!item.isRead) {
+      try {
+        await markReadMutation.mutateAsync(item.id);
+      } catch {
+        // Ignore read mark error
+      }
+    }
+    if (!isCurrentAction()) return;
+    setIsOpen(false);
+    await navigateToNotificationTarget({
+      item,
+      userId: user?.id,
+      isShop,
+      setScope,
+      activateShop,
+      isCurrentAction,
+      navigate,
+    });
+  };
+
+  const handleMarkAllAsRead = async () => {
+    try {
+      await markAllReadMutation.mutateAsync();
+    } catch {
+      // Ignore
+    }
+  };
+
+  if (!isAuthenticated) return null;
+
+  return (
+    <DropdownMenu
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+      }}
+    >
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Thông báo"
+          className="relative rounded-xl p-2 text-slate-600 hover:bg-slate-100 hover:text-cyan-700"
+        >
+          <Bell className="!size-5" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-status-danger px-1 text-xs font-bold text-white shadow-xs">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-2rem)] p-0 sm:w-96">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Bell className="h-4 w-4 text-cyan-600" />
+              <h3 className="text-sm font-bold text-slate-900">
+                {isShop ? 'Thông báo Cửa hàng' : 'Thông báo'}
+              </h3>
+              {unreadCount > 0 && (
+                <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-semibold text-cyan-700">
+                  {unreadCount} mới
+                </span>
+              )}
+            </div>
+            {unreadCount > 0 && (
+              <Button
+                type="button"
+                onClick={handleMarkAllAsRead}
+                variant="ghost"
+                size="sm"
+                className="h-auto gap-1 px-1.5 py-1 text-xs font-semibold text-cyan-600 hover:bg-cyan-50 hover:text-cyan-800"
+              >
+                <CheckCheck className="h-3.5 w-3.5" /> Đọc tất cả
+              </Button>
+            )}
+          </div>
+
+          {/* List */}
+          <div className="max-h-96 overflow-y-auto divide-y divide-slate-100">
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin text-cyan-600" /> Đang tải thông báo...
+              </div>
+            ) : notifications.length === 0 ? (
+              <div className="py-12 text-center text-xs text-slate-400">
+                Bạn chưa có thông báo nào.
+              </div>
+            ) : (
+              notifications.map((item) => {
+                const isOrderCreated = item.type === 'ORDER_CREATED';
+                const isStatusChanged = item.type === 'ORDER_STATUS_CHANGED';
+                const isMessage = item.type === 'NEW_MESSAGE';
+
+                return (
+                  <DropdownMenuItem
+                    key={item.id}
+                    onSelect={() => void handleNotificationClick(item)}
+                    className={`w-full items-start gap-3 rounded-none border-b border-slate-100 px-3.5 py-3.5 text-left transition focus:bg-slate-50 ${
+                      !item.isRead ? 'bg-cyan-50/40 font-medium' : 'bg-white'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        isOrderCreated
+                          ? 'bg-status-warning-soft text-status-warning'
+                          : isStatusChanged
+                          ? 'bg-status-success-soft text-status-success'
+                          : isMessage
+                          ? 'bg-cyan-100 text-cyan-700'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {isOrderCreated ? (
+                        <ShoppingBag className="h-4 w-4" />
+                      ) : isStatusChanged ? (
+                        <PackageCheck className="h-4 w-4" />
+                      ) : isMessage ? (
+                        <MessageCircle className="h-4 w-4" />
+                      ) : (
+                        <Info className="h-4 w-4" />
+                      )}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className={`text-xs font-semibold truncate ${!item.isRead ? 'text-slate-900' : 'text-slate-700'}`}>
+                          {item.title}
+                        </p>
+                        <span className="text-xs text-slate-400 shrink-0">{formatNotificationTime(item.createdAt)}</span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                        {item.message}
+                      </p>
+                    </div>
+
+                    {!item.isRead && (
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-600 mt-1.5" />
+                    )}
+                  </DropdownMenuItem>
+                );
+              })
+            )}
+          </div>
+
+          {/* Footer mở trang thông báo đầy đủ */}
+          <div className="border-t border-slate-100 bg-slate-50/70 p-2">
+            <Link
+              href="/notifications"
+              onClick={() => setIsOpen(false)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-slate-700 transition hover:bg-white hover:text-slate-900"
+            >
+              Xem tất cả thông báo
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
