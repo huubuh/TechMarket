@@ -133,7 +133,7 @@ export default function SearchableSelect({
         </div>
         <PopoverContent
           align="start"
-          className="z-[1100] w-[var(--radix-popover-trigger-width)] p-0"
+          className="z-[2000] w-[var(--radix-popover-trigger-width)] p-0"
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
           <Command.List

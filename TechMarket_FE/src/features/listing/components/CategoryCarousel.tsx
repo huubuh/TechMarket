@@ -265,9 +265,9 @@ export default function CategoryCarousel({
 
   return (
     <div>
-      <div className="mb-5 flex items-center justify-between gap-4">
-        <h2 id="category-title" className="text-xl font-semibold text-slate-900">
-          Khám phá linh kiện
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h2 id="category-title" className="text-lg font-bold tracking-tight text-slate-900">
+          Khám phá danh mục
         </h2>
         <div className="flex shrink-0 items-center gap-2">
           {[-1, 1].map((direction) => {

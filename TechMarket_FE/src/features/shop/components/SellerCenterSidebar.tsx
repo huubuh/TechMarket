@@ -137,7 +137,7 @@ export default function SellerCenterSidebar({
           className="flex min-h-10 w-full items-center gap-3 rounded-xl bg-slate-100/80 px-3.5 py-2 text-left text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-200/80"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Về sàn (chế độ Cá nhân)</span>
+          <span>Về trang chủ</span>
         </button>
       </div>
     </div>

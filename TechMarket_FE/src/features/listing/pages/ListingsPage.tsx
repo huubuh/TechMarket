@@ -165,8 +165,6 @@ export default function ListingsPage() {
     />
   );
 
-  const visibleSpecFields = specFilterFields.slice(0, 3);
-  const hiddenSpecCount = Math.max(0, specFilterFields.length - visibleSpecFields.length);
 
   return (
     <div className="marketplace-container pb-10 pt-3">
@@ -243,19 +241,19 @@ export default function ListingsPage() {
       </div>
 
       {/* Thanh bộ lọc gọn 1 hàng, không tràn nhiều dòng */}
-      <div className="z-30 mt-3 lg:sticky lg:top-[108px]">
-        <div className="flex items-center gap-2 rounded-2xl border border-slate-200/90 bg-white/95 px-3 py-2 shadow-xs backdrop-blur">
+      <div className="z-30 mt-3 bg-[var(--tm-page)] lg:sticky lg:top-[108px]">
+        <div className="flex items-center gap-2 py-2">
           <div className="tm-horizontal-scroll flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:flex-wrap lg:overflow-visible">
             <Button
               variant="ghost"
               type="button"
               onClick={() => setFilterOpen(true)}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-200/80"
+              className="inline-flex h-8 shrink-0 items-center gap-2 rounded-full bg-slate-100 px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-200/80"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="h-4 w-4" />
               <span>Bộ lọc</span>
               {activeFilterCount > 0 && (
-                <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-slate-900 px-1 text-[11px] font-bold text-white">
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-900 px-1 text-xs font-bold text-white">
                   {activeFilterCount}
                 </span>
               )}
@@ -304,7 +302,7 @@ export default function ListingsPage() {
               {provinceSection}
             </FilterChip>
 
-            {visibleSpecFields.map((field) => {
+            {specFilterFields.map((field) => {
               const selected = filters.specs[field.key] ?? [];
               return (
                 <FilterChip
@@ -320,22 +318,12 @@ export default function ListingsPage() {
               );
             })}
 
-            {hiddenSpecCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setFilterOpen(true)}
-                className="h-8 shrink-0 rounded-full border border-dashed border-slate-300 px-3 text-xs font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900"
-              >
-                +{hiddenSpecCount} thông số khác
-              </button>
-            )}
-
             {(activeFilterCount > 0 || filters.listingScope) && (
               <Button
                 variant="ghost"
                 type="button"
                 onClick={resetAllFilters}
-                className="ml-auto h-8 shrink-0 px-2 text-xs font-medium text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline"
+                className="h-8 shrink-0 px-2 text-sm font-normal text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline"
               >
                 Xóa lọc
               </Button>
