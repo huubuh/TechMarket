@@ -1,0 +1,25 @@
+# Compiled class file
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# Maven
+.mvn/wrapper/maven-wrapper.jar
+
+# Logs
+logs/
+*.log
+
+# Environment & Secrets
+.env
+.env.local
+firebase-service-account.json
+src/main/resources/firebase-service-account.json
+
+# OS
+.DS_Store
+Thumbs.db

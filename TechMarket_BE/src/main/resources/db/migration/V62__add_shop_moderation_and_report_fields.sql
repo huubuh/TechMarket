@@ -1,0 +1,15 @@
+ALTER TABLE shops
+    ADD COLUMN IF NOT EXISTS suspension_reason TEXT NULL,
+    ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMP NULL,
+    ADD COLUMN IF NOT EXISTS warning_count INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS last_warning_reason TEXT NULL,
+    ADD COLUMN IF NOT EXISTS last_warned_at TIMESTAMP NULL;
+
+ALTER TABLE reports
+    ADD COLUMN IF NOT EXISTS admin_note TEXT NULL,
+    ADD COLUMN IF NOT EXISTS action_taken VARCHAR(50) NULL,
+    ADD COLUMN IF NOT EXISTS resolved_by UUID NULL REFERENCES users(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMP NULL;
+
+CREATE INDEX IF NOT EXISTS idx_shops_status ON shops(status);
+CREATE INDEX IF NOT EXISTS idx_reports_status_created ON reports(status, created_at DESC);

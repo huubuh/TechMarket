@@ -1,0 +1,7 @@
+package com.pcmarket.listing.entity;
+
+public enum ListingAction {
+    DRAFT_SAVED, SUBMITTED, WITHDRAWN, UPDATED,
+    APPROVED, REJECTED, HIDDEN, RESTORED, ADMIN_HIDDEN, SOLD, ARCHIVED,
+    AUTO_APPROVED, AUTO_FLAGGED
+}
