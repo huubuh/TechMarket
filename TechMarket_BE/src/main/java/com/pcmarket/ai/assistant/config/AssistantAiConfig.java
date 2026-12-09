@@ -30,6 +30,8 @@ public class AssistantAiConfig {
                         .apiKey(properties.getApiKey())
                         .modelName(model)
                         .temperature(0.2)
+                        // Chặn model lặp chữ quá dài.
+                        .maxOutputTokens(4000)
                         // Lỗi thì chuyển model, không thử lại model hiện tại.
                         .timeout(Duration.ofSeconds(10))
                         .maxRetries(0)
@@ -39,7 +41,7 @@ public class AssistantAiConfig {
                         .build());
         Stream<ChatModel> fallbacks = AiFallback.models(properties.getFallbacks(), 2000, Duration.ofSeconds(20), null);
         List<ChatModel> models = Stream.concat(gemini, fallbacks).toList();
-        // Câu lẫn chữ nước ngoài thì thử model kế tiếp.
-        return AiServices.create(AssistantAi.class, new FallbackChatModel(models, FollowUps::foreignScript));
+        // Câu lẫn chữ nước ngoài hoặc bị lặp chữ thì thử model kế tiếp.
+        return AiServices.create(AssistantAi.class, new FallbackChatModel(models, FollowUps::unusable));
     }
 }

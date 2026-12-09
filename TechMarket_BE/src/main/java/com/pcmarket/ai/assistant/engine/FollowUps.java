@@ -29,12 +29,20 @@ public final class FollowUps {
     private static final Pattern FOREIGN_SCRIPT = Pattern.compile("[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}"
             + "\\p{IsCyrillic}\\p{IsArabic}\\p{IsThai}\\p{IsHebrew}\\p{IsDevanagari}]");
 
+    // Một cụm chữ rất dài liền nhau, dấu hiệu model bị kẹt lặp chữ.
+    private static final Pattern GARBLED = Pattern.compile("[^\\s\"',:;{}\\[\\]|=-]{50,}");
+
     private FollowUps() {
     }
 
     // Model đôi khi lẫn chữ nước ngoài vào câu tiếng Việt, ví dụ ghi giá thành "3,39万円" hay viết tiếp bằng tiếng Kazakh.
     public static boolean foreignScript(String text) {
         return text != null && FOREIGN_SCRIPT.matcher(text).find();
+    }
+
+    // Câu trả lời lẫn chữ nước ngoài hoặc bị lặp chữ thì không dùng được.
+    public static boolean unusable(String text) {
+        return foreignScript(text) || text != null && GARBLED.matcher(text).find();
     }
 
     // Dùng để so câu người dùng gửi với nhãn nút, và để bỏ chip trùng nhau.

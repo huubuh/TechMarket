@@ -129,7 +129,7 @@ public class ProductAdvisor {
                 """.formatted(question.replaceAll("[<>]", ""), needs, table);
         try {
             String reply = ai.answer(prompt);
-            return reply == null || reply.isBlank() || FollowUps.foreignScript(reply) ? Optional.empty()
+            return reply == null || reply.isBlank() || FollowUps.unusable(reply) ? Optional.empty()
                     : Optional.of(reply.replace("<<<", "").replace(">>>", "").strip());
         } catch (RuntimeException exception) {
             log.warn("AI viết lời khuyên so sánh lỗi: {}", exception.getMessage());
@@ -171,7 +171,7 @@ public class ProductAdvisor {
                 if (part != null && !parts.contains(part) && parts.size() < MAX_PICKS) {
                     parts.add(part);
                     String reason = pick.substring(ref.end()).replaceFirst("^[\\s:|.\\-]+", "").strip();
-                    reasons.put(part.listingId(), reason.isEmpty() || FollowUps.foreignScript(reason) ? null
+                    reasons.put(part.listingId(), reason.isEmpty() || FollowUps.unusable(reason) ? null
                             : Character.toUpperCase(reason.charAt(0)) + reason.substring(1));
                 }
             }
@@ -180,7 +180,7 @@ public class ProductAdvisor {
             }
             // Tóm tắt còn mã tin hoặc quá ngắn thì bỏ, dùng câu mặc định.
             String summary = answer.summary() == null || REF.matcher(answer.summary()).find()
-                    || answer.summary().strip().length() < MIN_SUMMARY || FollowUps.foreignScript(answer.summary()) ? null
+                    || answer.summary().strip().length() < MIN_SUMMARY || FollowUps.unusable(answer.summary()) ? null
                     : oneClosingQuestion(answer.summary().replace("<<<", "").replace(">>>", "").strip());
             return Optional.of(new Advice(parts, reasons, summary,
                     answer.followUps() == null ? List.of() : answer.followUps()));
