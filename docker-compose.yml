@@ -1,62 +1,10 @@
+name: techmarket_backend
+
 services:
-  # ===== BACKEND (Spring Boot) =====
-  api:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: pcmarket-api
-    ports:
-      - "8080:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      mongodb:
-        condition: service_started
-      redis:
-        condition: service_started
-    environment:
-      - SPRING_PROFILES_ACTIVE=docker
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_NAME=pcmarket
-      - DB_USERNAME=postgres
-      - DB_PASSWORD=postgres
-      - MONGO_HOST=mongodb
-      - MONGO_PORT=27017
-      - MONGO_DB=pcmarket
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - JWT_SECRET=${JWT_SECRET:-pcmarket-super-secret-key-that-is-at-least-256-bits-long-for-hs256}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
-      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
-      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET:-}
-      - CORS_ORIGINS=http://localhost:3000,http://frontend:3000
-    networks:
-      - pcmarket-network
-    restart: unless-stopped
-
-  # ===== FRONTEND (Next.js) =====
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: pcmarket-frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8080/api
-      - NEXT_PUBLIC_WS_URL=ws://localhost:8080/ws-chat
-    depends_on:
-      - api
-    networks:
-      - pcmarket-network
-    restart: unless-stopped
-
   # ===== PostgreSQL + pgvector =====
   postgres:
     image: pgvector/pgvector:pg17
-    container_name: pcmarket-postgres
+    container_name: techmarket-postgres
     environment:
       POSTGRES_DB: pcmarket
       POSTGRES_USER: postgres
@@ -71,56 +19,71 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - pcmarket-network
+      - techmarket-network
     restart: unless-stopped
 
   # ===== MongoDB =====
   mongodb:
     image: mongo:8
-    container_name: pcmarket-mongodb
+    container_name: techmarket-mongodb
     environment:
       MONGO_INITDB_DATABASE: pcmarket
     volumes:
       - mongo_data:/data/db
+      - mongo_config:/data/configdb
     ports:
       - "27017:27017"
     networks:
-      - pcmarket-network
+      - techmarket-network
     restart: unless-stopped
 
   # ===== Redis =====
   redis:
     image: redis:7-alpine
-    container_name: pcmarket-redis
+    container_name: techmarket-redis
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
     ports:
       - "6379:6379"
     networks:
-      - pcmarket-network
+      - techmarket-network
     restart: unless-stopped
 
-  # ===== Nginx Reverse Proxy =====
-  nginx:
-    image: nginx:alpine
-    container_name: pcmarket-nginx
-    ports:
-      - "80:80"
+  # ===== PostgreSQL GUI (pgAdmin) =====
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: techmarket-pgadmin
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - pgadmin_data:/var/lib/pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@pcmarket.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
     depends_on:
-      - frontend
-      - api
+      - postgres
     networks:
-      - pcmarket-network
+      - techmarket-network
     restart: unless-stopped
 
 volumes:
   postgres_data:
+    external: true
+    name: techmarket_backend_postgres_data
   mongo_data:
+    external: true
+    name: techmarket_backend_mongo_data
   redis_data:
+    external: true
+    name: techmarket_backend_redis_data
+  mongo_config:
+    external: true
+    name: techmarket_backend_mongo_config
+  pgadmin_data:
+    external: true
+    name: techmarket_backend_pgadmin_data
 
 networks:
-  pcmarket-network:
+  techmarket-network:
     driver: bridge
