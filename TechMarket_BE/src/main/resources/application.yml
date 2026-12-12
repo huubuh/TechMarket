@@ -125,8 +125,8 @@ app:
 
   # ===== Cloudinary =====
   cloudinary:
-    cloud-name: ${CLOUDINARY_CLOUD_NAME:gacfipie}
-    api-key: ${CLOUDINARY_API_KEY:996713235198557}
+    cloud-name: ${CLOUDINARY_CLOUD_NAME}
+    api-key: ${CLOUDINARY_API_KEY}
     api-secret: ${CLOUDINARY_API_SECRET}
 
   # ===== CORS =====
