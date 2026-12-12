@@ -194,11 +194,11 @@ function filterCompatibleParts(
       });
     }
   } else if (slotSlug === 'psu') {
-    // Công suất nguồn đủ gánh tổng TDP của CPU + VGA đã chọn
+    // Nguồn tối thiểu tính như backend để gợi ý và kiểm tra cho cùng kết quả
     const cpuTdp = readSpecNumber(cpu?.specifications, 'tdp') ?? 0;
     const vgaTdp = readSpecNumber(vga?.specifications, 'tdp') ?? 0;
     if (cpuTdp > 0 || vgaTdp > 0) {
-      const minWatt = Math.ceil(((cpuTdp + vgaTdp) * 1.3 + 100) / 50) * 50;
+      const minWatt = Math.ceil(((cpuTdp + vgaTdp + 100) * 12) / 10);
       reasons.push(`Công suất ≥ ${minWatt}W`);
       filtered = filtered.filter((item) => {
         const watt = readSpecNumber(item.specifications, 'wattage');
