@@ -50,13 +50,13 @@ export default function CategoryChipRail({ activeKey, children }: CategoryChipRa
       <div
         ref={railRef}
         onScroll={updateScrollState}
-        className="tm-horizontal-scroll flex items-center gap-2 overflow-x-auto"
+        className="tm-horizontal-scroll flex items-center gap-2 overflow-x-auto py-1"
       >
         {children}
       </div>
 
       {canScrollLeft && (
-        <div className="pointer-events-none absolute inset-y-0 left-0 flex w-16 items-center bg-gradient-to-r from-[var(--tm-page)] via-[var(--tm-page)] to-transparent">
+        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center bg-[var(--tm-page)] pr-2">
           <Button variant="ghost"
             type="button"
             aria-label="Xem danh mục phía trước"
@@ -69,7 +69,7 @@ export default function CategoryChipRail({ activeKey, children }: CategoryChipRa
       )}
 
       {canScrollRight && (
-        <div className="pointer-events-none absolute inset-y-0 right-0 flex w-16 items-center justify-end bg-gradient-to-l from-[var(--tm-page)] via-[var(--tm-page)] to-transparent">
+        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-[var(--tm-page)] pl-2">
           <Button variant="ghost"
             type="button"
             aria-label="Xem thêm danh mục"

@@ -451,13 +451,7 @@ export default function PcBuilderPage() {
       <div className="marketplace-container space-y-6">
         {/* Header */}
         <header className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Tự Build PC thông minh</h1>
-            <p className="max-w-2xl text-sm leading-6 text-slate-500">
-              Chọn linh kiện đang bán thật trên sàn — hệ thống tự động lọc các linh kiện tương thích theo cấu hình bạn
-              đang dựng (Socket, chuẩn RAM, công suất nguồn, kích thước vỏ máy) và lưu tạm trên trình duyệt.
-            </p>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Tự Build PC thông minh</h1>
           {selectedList.length > 0 && (
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -482,9 +476,9 @@ export default function PcBuilderPage() {
               <h2 className="text-base font-bold text-slate-900">
                 Linh kiện cấu hình ({selectedList.length}/{PC_SLOTS.length})
               </h2>
-              <span className="text-xs text-slate-500">
-                {totalUnits > 0 ? `Tổng ${totalUnits} sản phẩm` : 'Dữ liệu kho hàng thật trên TechMarket'}
-              </span>
+              {totalUnits > 0 && (
+                <span className="text-xs text-slate-500">Tổng {totalUnits} sản phẩm</span>
+              )}
             </div>
 
             <div className="divide-y divide-slate-100">
@@ -657,11 +651,11 @@ export default function PcBuilderPage() {
 
               <div className="space-y-2 border-t border-slate-100 pt-4">
                 <label htmlFor="pc-builder-budget" className="text-xs font-semibold text-slate-700">
-                  Ngân sách mục tiêu (VNĐ — không bắt buộc)
+                  Ngân sách dự kiến (không bắt buộc)
                 </label>
                 <Input
                   id="pc-builder-budget"
-                  placeholder="VD: 20000000"
+                  placeholder="VD: 20000000 VNĐ"
                   value={budgetText}
                   onChange={(event) => setBudgetText(event.target.value.replace(/[^\d]/g, ''))}
                 />
