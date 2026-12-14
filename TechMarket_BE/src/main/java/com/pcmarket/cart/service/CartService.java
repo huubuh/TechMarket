@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -283,7 +284,10 @@ public class CartService {
             orderReq.setPaymentMethod(request.paymentMethod());
             orderReq.setBuyerNote(request.buyerNote());
 
-            String itemKey = baseKey + ":" + item.getId();
+            // Băm tất định về UUID 36 ký tự để không vượt quá cột orders.idempotency_key VARCHAR(64)
+            String itemKey = UUID.nameUUIDFromBytes(
+                    (baseKey + ":" + item.getId()).getBytes(StandardCharsets.UTF_8)
+            ).toString();
             OrderResponse created = orderService.createOrder(userId, orderReq, itemKey);
             createdOrders.add(created);
             purchasedCartItemIds.add(item.getId());

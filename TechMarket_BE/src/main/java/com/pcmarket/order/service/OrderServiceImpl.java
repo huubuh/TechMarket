@@ -55,6 +55,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -202,8 +203,11 @@ public class OrderServiceImpl implements OrderService {
         Listing listing = listingRepository.findByIdForUpdate(request.getListingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Bài đăng không tồn tại"));
 
-        // Gửi lại yêu cầu thì trả về đơn đã tạo.
-        String key = StringUtils.hasText(idempotencyKey) ? idempotencyKey.trim() : null;
+        // Gửi lại yêu cầu thì trả về đơn đã tạo; tự rút gọn về UUID 36 ký tự nếu key vượt quá VARCHAR(64).
+        String rawKey = StringUtils.hasText(idempotencyKey) ? idempotencyKey.trim() : null;
+        String key = rawKey == null ? null : (rawKey.length() <= 64
+                ? rawKey
+                : UUID.nameUUIDFromBytes(rawKey.getBytes(StandardCharsets.UTF_8)).toString());
         if (key != null) {
             var existing = orderRepository.findByBuyer_IdAndIdempotencyKey(buyerId, key);
             if (existing.isPresent()) return toOrderResponse(existing.get(), true, null);
