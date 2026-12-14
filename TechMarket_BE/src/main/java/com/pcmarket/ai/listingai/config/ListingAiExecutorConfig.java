@@ -32,17 +32,19 @@ public class ListingAiExecutorConfig {
     @Lazy
     public ChatModel listingAiChatModel(ListingAiProperties properties) {
         List<ChatModel> models = Stream.concat(
-                properties.isGeminiConfigured() ? Stream.of(gemini(properties)) : Stream.<ChatModel>empty(),
+                properties.isGeminiConfigured()
+                        ? properties.getModels().stream().map(model -> (ChatModel) gemini(properties, model))
+                        : Stream.<ChatModel>empty(),
                 AiFallback.models(properties.getFallbacks(), 4096, Duration.ofSeconds(90), responseFormat())).toList();
         return new FallbackChatModel(models, text -> false);
     }
 
-    GoogleAiGeminiChatModel gemini(ListingAiProperties properties) {
+    GoogleAiGeminiChatModel gemini(ListingAiProperties properties, String model) {
         return GoogleAiGeminiChatModel.builder()
-                .apiKey(properties.getApiKey()).modelName(properties.getModel())
+                .apiKey(properties.getApiKey()).modelName(model)
                 .temperature(0.2).maxOutputTokens(4096)
                 .httpClientBuilder(HttpClientBuilderLoader.loadHttpClientBuilder().connectTimeout(Duration.ofSeconds(5)))
-                .timeout(Duration.ofSeconds(90)).maxRetries(1)
+                .timeout(Duration.ofSeconds(30)).maxRetries(1)
                 .thinkingConfig(GeminiThinkingConfig.builder()
                         .thinkingLevel(GeminiThinkingConfig.GeminiThinkingLevel.LOW).build())
                 .returnThinking(true) // Giữ suy luận ở trường riêng, không trộn vào JSON kết quả.
