@@ -20,6 +20,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 
 @Slf4j
 @Component
@@ -102,10 +103,13 @@ public class GhnShippingProvider implements ShippingProvider {
             return response.path("data");
         } catch (RestClientResponseException exception) {
             log.warn("GHN request {} failed with {}: {}", path, exception.getStatusCode(), exception.getResponseBodyAsString());
+            if (exception.getResponseBodyAsString().contains("deadline exceeded")) {
+                throw new AppException(ErrorCode.SHIPPING_PROVIDER_UNAVAILABLE, exception);
+            }
             throw new AppException(ErrorCode.SHIPPING_PROVIDER_ERROR, exception);
-        } catch (RestClientException exception) {
+        } catch (RestClientException | CancellationException exception) {
             log.warn("GHN request {} failed: {}", path, exception.getMessage());
-            throw new AppException(ErrorCode.SHIPPING_PROVIDER_ERROR, exception);
+            throw new AppException(ErrorCode.SHIPPING_PROVIDER_UNAVAILABLE, exception);
         }
     }
 

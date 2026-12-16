@@ -74,7 +74,13 @@ public class ShippingServiceImpl implements ShippingService {
     @Override
     public BigDecimal quoteFee(Order order) {
         ShippingProvider provider = provider();
-        return provider.quote(toRequest(order, provider));
+        try {
+            return provider.quote(toRequest(order, provider));
+        } catch (AppException exception) {
+            if (exception.getErrorCode() != ErrorCode.SHIPPING_PROVIDER_UNAVAILABLE) throw exception;
+            log.warn("Đơn vị vận chuyển không phản hồi, dùng phí giả lập cho đơn {}", order.getOrderCode());
+            return mockProvider.quote(toRequest(order, mockProvider));
+        }
     }
 
     @Override

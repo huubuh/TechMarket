@@ -84,6 +84,7 @@ public enum ErrorCode {
     // ===== SHIPPING =====
     SHIPPING_ADDRESS_INVALID(HttpStatus.BAD_REQUEST, "Vui lòng chọn địa chỉ nhận hàng."),
     SHIPPING_PROVIDER_ERROR(HttpStatus.BAD_GATEWAY, "Đơn vị vận chuyển chưa xử lý được yêu cầu. Vui lòng kiểm tra địa chỉ hoặc thử lại sau."),
+    SHIPPING_PROVIDER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Đơn vị vận chuyển đang gián đoạn. Vui lòng thử lại sau."),
     SHIPPING_PARCEL_TOO_LARGE(HttpStatus.BAD_REQUEST, "Đơn vượt giới hạn vận chuyển (tối đa "
             + ListingLimits.PACKAGE_WEIGHT_MAX_GRAMS / 1000 + "kg, mỗi cạnh " + ListingLimits.PACKAGE_SIDE_MAX_CM
             + "cm). Hãy giảm số lượng hoặc chọn nhận trực tiếp."),
